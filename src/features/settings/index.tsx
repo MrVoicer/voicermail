@@ -124,8 +124,10 @@ export function SettingsPage() {
             </NavList>
           </View>
         </If>
-        <Scroll class="flex-1 min-w-0" contentClass={cx(narrow() ? "px-4" : "px-6", "pb-6")}>
-          <View class={cx("w-full", sizedBox("max-w-[880px]", "max-w", 880))} style={motion.style}>
+        {/* Rows run to the header's right spine (24pt), so the controls end on
+            the edge Compose and the reader's tools do; no column cap. */}
+        <Scroll class="flex-1 min-w-0" contentClass={cx(narrow() ? "px-4" : sizedBox("px-6", "px", 24), "pb-6")}>
+          <View class="w-full" style={motion.style}>
           <SettingSection testID="settings-section-general" title="General" viewRef={ref("general")}>
             <GeneralSection />
           </SettingSection>

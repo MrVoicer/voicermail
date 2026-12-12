@@ -16,7 +16,7 @@
 //
 // Collapsed rows keep their icon and active state and move their name to a
 // tooltip. The open row is the selected fill, the foreground and bold, never
-// color alone. Mailbox rows carry no count, as in Qt; a label's unread is a
+// color alone. Mailbox rows carry no count but Unread's, as in its narrow tab; a label's unread is a
 // count and bold (a corner dot on the rail). Holding Ctrl
 // shows each row's digit, from the same slots Ctrl+1 to Ctrl+9 open. Label
 // and folder names are the server's: plain text everywhere.
@@ -79,6 +79,13 @@ function combinedLabelGroups(folds: readonly string[]): LabelGroup[] {
 }
 
 function MailboxRow(props: { box: MailboxEntry; collapsed: boolean }) {
+  // Unread carries the inbox's unread count, as its narrow tab does (the
+  // other mailboxes none, as in Qt).
+  const unread = () => {
+    if (props.box.key !== "unread") return 0;
+    if (app.unified()) return app.accounts().reduce((n, a) => n + mailboxStore.inboxUnread(a.id), 0);
+    return app.account() ? mailboxStore.inboxUnread(app.account()!.id) : 0;
+  };
   const selected = () =>
     app.page() === "mail" && app.mailbox() === props.box.key && app.query() === "" && !app.calendarVisible();
   return (
@@ -89,6 +96,7 @@ function MailboxRow(props: { box: MailboxEntry; collapsed: boolean }) {
         label={props.box.label}
         icon={iconKey(props.box.icon)}
         selected={selected()}
+        count={unread() > 0 ? unread() : undefined}
         slotKey={slotKey("mailbox", props.box.key) || undefined}
         collapsed={props.collapsed}
         dropActive={messageDrag.isOver("mailbox", props.box.key)}
