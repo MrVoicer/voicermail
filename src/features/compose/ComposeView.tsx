@@ -312,11 +312,10 @@ export function ComposeView(props: ComposeViewProps) {
           </FieldRow>
 
           {/* The body is the page (Folio): no box, its text on the fields' edge
-              (past the 56pt caption column and its 8pt gap, less the 3pt the
-              editor's 12pt inset exceeds a field's 9). */}
+              (past the 56pt caption column and its 8pt gap). */}
           <View
             onLayout={(e) => editorH.set(e.bounds.size.height)}
-            style={mobile ? undefined : { marginLeft: scaled(56 + 8 - 3) }}
+            style={mobile ? undefined : { marginLeft: scaled(56 + 8) }}
           >
           <TextEditor
             testID="compose-body"

@@ -135,7 +135,9 @@ function NarrowToolbar() {
         <ToolButton testID="calendar-new-event" label="Create event..." icon="addEvent" iconOnly shortcut={shortcut("createEvent")}
           disabled={controller.noCalendars()} onPress={() => composer.begin()} />
       </ActionBar>
-      <View class="px-3 pb-2">
+      {/* The switch hugs its four tabs on the period's left edge (a track
+          wider than its tabs reads as a broken control). */}
+      <View class="px-3 pb-2 items-start">
         <ViewSwitch />
       </View>
     </View>

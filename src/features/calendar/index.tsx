@@ -20,7 +20,7 @@ import { ReminderPanel } from "./ReminderPanel";
 import { narrow, setPageWidth } from "./layout";
 import { TimeGrid } from "./TimeGrid";
 import { CalendarErrors, CalendarToolbar } from "./Toolbar";
-import { controller, deletion, registerCalendarKeys, startCalendar, view } from "./service";
+import { controller, deletion, registerCalendarKeys, reminders, startCalendar, view } from "./service";
 
 export { EventComposerSurface } from "./EventComposer";
 /** Settings → Calendars; takes no props. */
@@ -71,7 +71,9 @@ export function CalendarView() {
           if (link) openUrl(link).catch(() => controller.reportError("Could not open the link"));
         }}
       />
-      <If when={!view.detailOpen()}>
+      {/* Padded only when there is a reminder: an empty band would hang the
+          grid's day lines 8pt below the toolbar's divider. */}
+      <If when={!view.detailOpen() && (reminders.inbox.records().length > 0 || reminders.inbox.lastError() !== "")}>
         <View class="px-3 pt-2">
           <ReminderPanel />
         </View>

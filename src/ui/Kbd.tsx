@@ -140,9 +140,10 @@ export function chordLabel(chord: string): string {
       label = key.length === 1 ? key.toUpperCase() : key;
     }
   }
-  // "Ctrl++" reads as a typo: after a written-out modifier the plus key is
-  // named ("Ctrl+Plus"); Apple's glyph prefixes ("⌘+") need no separator.
-  if (label === "+" && prefix.endsWith("+")) label = "Plus";
+  // The plus key, as written (the layout's own label for it is the unshifted
+  // "="). "Ctrl++" reads as a typo: after a written-out modifier it is named
+  // ("Ctrl+Plus"); Apple's glyph prefixes ("⌘+") need no separator.
+  if (plusKey || key === "+") label = prefix.endsWith("+") ? "Plus" : "+";
   return prefix + label + range;
 }
 
@@ -160,7 +161,9 @@ export function keyCaps(text: string): string[] {
     const cap = part.split(/\s+then\s+/).map(chordLabel).join(" ");
     if (cap !== "" && !out.includes(cap)) out.push(cap);
   }
-  return out;
+  // "=" is the plus key unshifted (one key, two spellings): with its "Plus"
+  // listed, the "=" cap would repeat it.
+  return out.filter((cap) => !(cap.endsWith("+=") && out.includes(cap.slice(0, -1) + "Plus")));
 }
 
 /** One key or chord, a mono key cap. `keys` may be a chord in any spelling ("mod-k"): it is shown as this platform writes it. */

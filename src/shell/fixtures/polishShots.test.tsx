@@ -32,10 +32,6 @@ async function home(app: App) {
 
 async function scenes(app: App, tag: string) {
   await home(app);
-  // A message left open by the last theme's narrow scenes: back to the list,
-  // so the first shot is the empty reader.
-  await k(app, "escape", 500);
-  await k(app, "escape", 500);
   await shot(app, tag + "-0-inbox");
   await k(app, "enter", 600);
   await k(app, "mod+shift+o", 800);
@@ -63,6 +59,9 @@ async function scenes(app: App, tag: string) {
   await shot(app, tag + "-8-narrow-list");
   await k(app, "enter", 600);
   await shot(app, tag + "-7-narrow-reader");
+  // Close the message (Esc with nothing open would close the window), so the
+  // next theme's first shot is the empty reader.
+  await k(app, "escape", 600);
   await home(app);
   await app.screenshot(DIR + tag + "-wide-request.png");
   await app.wait(2500);
