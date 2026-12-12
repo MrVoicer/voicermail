@@ -21,7 +21,6 @@ const MAIL_ANSWERS = [
 const GUESTS_SHOWN = 6;
 
 // Titled-border panels (DESIGN.md, Visual language v2), not filled cards.
-const BODY = "px-3 pt-3 pb-3 gap-1.5";
 
 function Line(props: { icon: IconKey; text: string; testID?: string }) {
   return (
@@ -72,8 +71,10 @@ export function InviteCard(props: InviteCardProps) {
   });
   const attendees = computed<any[]>(() => (Array.isArray(props.invite.attendees) ? props.invite.attendees : []));
   const meet = computed(() => String(props.invite.meetLink || ""));
+  const showGuests = signal(false);
   return (
-    <Titled testID="eventCard" role="group" title={String(Calendar.headline(props.invite) || "Event")} bodyClass={BODY}>
+    // The title sits close under its heading: one card, not two blocks.
+    <Titled testID="eventCard" role="group" title={String(Calendar.headline(props.invite) || "Event")} bodyClass="px-3 pt-1.5 pb-3 gap-1.5">
       <Text testID="invite-title" class={TEXT.title}>{String(props.invite.summary || "(no title)")}</Text>
       <If when={when() !== ""}>
         <Text class={TEXT.body}>{when()}</Text>
@@ -85,9 +86,19 @@ export function InviteCard(props: InviteCardProps) {
         <Line icon="pin" text={String(props.invite.location || "")} />
       </If>
       <If when={people() !== ""}>
-        <Line icon="people" text={people()} />
+        {/* The summary says how many and who is awaited; each guest's own
+            answer is a click away rather than a line each. */}
+        <View testID="invite-guests" role={attendees().length > 0 ? "button" : undefined} focusable={attendees().length > 0}
+          accessibilityLabel={attendees().length > 0 ? (showGuests() ? "Hide guests" : "Show guests") : undefined}
+          onPress={() => { if (attendees().length > 0) showGuests.set(!showGuests()); }}
+          class={cx("flex-row items-center gap-1.5 self-start", attendees().length > 0 ? "group cursor-pointer" : "")}>
+          <Line icon="people" text={people()} />
+          <If when={attendees().length > 0}>
+            <Icon name={showGuests() ? "chevronUp" : "chevronDown"} size={12} class={cx(TEXT.secondary, "group-hover:text-foreground")} />
+          </If>
+        </View>
       </If>
-      <If when={attendees().length > 0}>
+      <If when={attendees().length > 0 && showGuests()}>
         <View class="gap-0.5 pl-5">
           <Each of={attendees().slice(0, GUESTS_SHOWN)} key="index">
             {(guest) => (
@@ -116,6 +127,7 @@ export function InviteCard(props: InviteCardProps) {
             label="Going?"
             options={ANSWERS.map((a) => ({ value: a.answer as string, label: a.label, disabled: props.sending }))}
             value={props.response ?? ""}
+            onRaised
             onChange={(answer) => props.onRespond(answer as (typeof ANSWERS)[number]["answer"])}
           />
         </View>

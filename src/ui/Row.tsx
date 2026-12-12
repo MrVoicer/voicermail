@@ -113,6 +113,10 @@ export interface NavListProps {
  * one row. Set `focusable` on the stop row only (NavRow's `focusable`) so
  * Tab enters and leaves the list in one step.
  */
+/** Secondary text on a selected row: the plain secondary color loses contrast
+ * on the selection fill (4.2:1), so it is lifted from the foreground. */
+const SELECTED_CAPTION = "text-foreground/80";
+
 export function NavList(props: NavListProps) {
   const state: NavListState = { moved: false, roving: props.roving };
   const onKeyDown = (e: KeyEvent) => {
@@ -530,7 +534,7 @@ export function ListRow(props: ListRowProps) {
           >
             {props.meta}
             <If when={props.time}>
-              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures)}>
+              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : "")}>
                 {props.time}
               </Text>
             </If>
@@ -578,7 +582,7 @@ export function ListRow(props: ListRowProps) {
           {props.actions}
         </View>
         <If when={props.detail}>
-          <Text class={cx(TEXT.caption, "line-clamp-1")}>{props.detail}</Text>
+          <Text class={cx(TEXT.caption, "line-clamp-1", props.selected ? SELECTED_CAPTION : "")}>{props.detail}</Text>
         </If>
       </View>
     </View>

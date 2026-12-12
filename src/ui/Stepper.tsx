@@ -8,7 +8,7 @@
 import { Text, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Icon } from "./Icon";
-import { cx, LINE, RADIUS, sizedBox, TEXT, TYPE } from "./tokens";
+import { cx, RADIUS, sizedBox, TEXT, TYPE } from "./tokens";
 
 export interface StepperProps {
   /** What is stepped, for screen readers ("Font size"). */
@@ -48,7 +48,8 @@ export function Stepper(props: StepperProps) {
     <View
       testID={props.testID}
       accessibilityLabel={props.name}
-      class={cx("flex-row self-start items-stretch bg-background overflow-hidden", LINE.border, RADIUS, sizedBox("h-[26px]", "h", 26))}
+      // The segmented control's track: a quiet fill, no frame.
+      class={cx("flex-row self-start items-stretch bg-surface-raised/70 overflow-hidden", RADIUS, sizedBox("h-[26px]", "h", 26))}
     >
       <StepButton
         dir={-1}
@@ -59,7 +60,7 @@ export function Stepper(props: StepperProps) {
       />
       <View
         class={cx(
-          "items-center justify-center border-x border-border",
+          "items-center justify-center",
           sizedBox("min-w-[64px]", "min-w", 64),
           sizedBox("px-[8px]", "px", 8),
           props.disabled ? "opacity-50" : "",

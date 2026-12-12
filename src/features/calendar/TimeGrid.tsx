@@ -37,7 +37,7 @@ function railLabel(hour: number, cycle: string): string {
  * all-day row and the day columns all end this far before it, so the three
  * share their column spines and no event runs under the bar. */
 const GUTTER = () => scaled(12);
-const HEADER = () => scaled(44);
+const HEADER = () => scaled(36);
 const ALL_DAY_ROW = () => scaled(24);
 const CAPTION = () => scaled(11);
 const HOURS = 24;
@@ -629,6 +629,13 @@ function EventCard(props: {
   const timeText = () => (props.saving ? "Saving · " : "") + cardRangeLabel(event());
   const timeWidth = () => timeText().length * scaled(11) * (interfaceFontChoice() === "mono" ? 0.62 : 0.55) + 3 + 2 * props.cardMargin + 4;
   const showsTime = () => height() >= scaled(34) && width() >= timeWidth();
+  // A title wraps only where its longest word fits whole on a line (a narrow
+  // card would otherwise break "Overlap" into "Overla / p").
+  const charWidth = () => scaled(13) * (interfaceFontChoice() === "mono" ? 0.62 : 0.56);
+  const wordsFit = () => {
+    const longest = Math.max(0, ...eventTitle(event()).split(/\s+/).map((w) => w.length));
+    return longest * charWidth() <= width() - 3 - 2 * props.cardMargin - 2;
+  };
   const tight = () => height() - 2 < scaled(16) + 4;
   const canMove = () => controller.rescheduleRefusal(event()) === "";
   const edgeAt = (y: number): "" | "start" | "end" => !canMove() ? ""
@@ -666,7 +673,7 @@ function EventCard(props: {
         <Text class={cx(TYPE.sm, selected() ? "text-bright font-semibold" : "text-foreground font-medium",
           // A second title line wherever the card is tall enough for it, but
           // never in a narrow one, where it would break a word in two.
-          width() >= scaled(72) && (height() >= scaled(52) || (!showsTime() && height() >= scaled(40))) ? "line-clamp-2" : "line-clamp-1")}
+          wordsFit() && (height() >= scaled(52) || (!showsTime() && height() >= scaled(40))) ? "line-clamp-2" : "line-clamp-1")}
           style={tight() ? { lineHeight: Math.max(scaled(16), height() - 4) } : undefined}>
           {eventTitle(event())}
         </Text>

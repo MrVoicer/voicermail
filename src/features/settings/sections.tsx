@@ -6,7 +6,7 @@ import { MailClient } from "omamail-native";
 import { app } from "../../app/store";
 import { AGENTS } from "../../mail/agent/options";
 import * as Google from "../../mail/providers/google";
-import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast } from "../../ui";
+import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast, scaled } from "../../ui";
 import { diagnose } from "../assistant";
 import { googleClient } from "../accounts/flows";
 import { accountsStore } from "../../mail/accounts-store";
@@ -29,7 +29,7 @@ export function GeneralSection() {
 
   return (
     <View>
-      <SettingRow title="Version" description="Voicermail has no in-app updates: a new version is built from its source.">
+      <SettingRow title="Version" description="Updates come from rebuilding Voicermail.">
         {/* One control group: under the words on a narrow page, the number stays beside its button. */}
         <View class="flex-row items-center gap-6">
           <Text testID="settings-version-label" class={cx(TEXT.caption, TEXT.figures)}>
@@ -41,15 +41,17 @@ export function GeneralSection() {
         title="Diagnose"
         description="A report with no addresses or message text, for your AI agent."
       >
-        <Button
-          testID="settings-diagnose"
-          size="small"
-          variant="ghost"
-          label="Diagnose with AI…"
-          loading={diagnosing()}
-          disabled={diagnosing()}
-          onPress={() => void runDiagnosis()}
-        />
+        <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
+          <Button
+            testID="settings-diagnose"
+            size="small"
+            variant="ghost"
+            label="Diagnose with AI…"
+            loading={diagnosing()}
+            disabled={diagnosing()}
+            onPress={() => void runDiagnosis()}
+          />
+        </View>
       </SettingRow>
     </View>
   );
@@ -61,7 +63,7 @@ export function AppearanceSection() {
   return (
     <SettingRow
       title="Theme"
-      description="System follows the desktop's light or dark setting. Omarchy follows the desktop's theme."
+      description="System follows light or dark mode; Omarchy follows the desktop theme."
       testID="settings-theme"
     >
       <SegmentedControl
@@ -131,7 +133,7 @@ export function ReadingSection() {
     <View>
       <SettingRow
         title="Show messages as"
-        description="Reader keeps the words and pictures in one quiet column; Original draws the sender's layout. A message can still be switched in the reader."
+        description="Reader simplifies a message; Original keeps the sender's layout."
       >
         <SegmentedControl
           label="Show messages as"
@@ -140,7 +142,7 @@ export function ReadingSection() {
           onChange={(value) => settings.setBodyMode(value)}
         />
       </SettingRow>
-      <SettingRow title="Text size" description="How large message bodies are drawn. The interface is unaffected.">
+      <SettingRow title="Text size" description="Message text only; the interface is unaffected.">
         <View class="flex-row items-center gap-2">
           <Stepper
             testID="settings-body-zoom"
@@ -148,23 +150,25 @@ export function ReadingSection() {
             value={zoomPercent() + "%"}
             onStep={(dir) => settings.setBodyZoom(Model.zoomAfterStep(settings.bodyZoom(), dir * 0.1))}
           />
-          <Button
-            size="small"
-            variant="ghost"
-            label="Reset"
-            disabled={zoomPercent() === 100}
-            onPress={() => settings.resetBodyZoom()}
-          />
+          <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
+            <Button
+              size="small"
+              variant="ghost"
+              label="Reset"
+              disabled={zoomPercent() === 100}
+              onPress={() => settings.resetBodyZoom()}
+            />
+          </View>
         </View>
       </SettingRow>
       <CheckRow
         testID="settings-always-render-heavy"
         title="Always render heavy messages"
-        description="Renders without falling back first; layout can stall the shell while it works"
+        description="Renders it directly; a heavy layout can stall the app"
         checked={settings.alwaysRenderHeavyMessages()}
         onChange={(e) => settings.setAlwaysRenderHeavy(e.checked)}
       />
-      <SettingRow title="Message direction" description="Auto reads it from the message's own text. The interface is unaffected.">
+      <SettingRow title="Message direction" description="Auto reads it from the message's text.">
         <SegmentedControl
           label="Message direction"
           options={Model.DIRECTION.map((value) => ({ value, label: value }))}
@@ -175,7 +179,7 @@ export function ReadingSection() {
       <CheckRow
         testID="settings-suggest-events"
         title="Suggest calendar events from mail"
-        description="Uses the selected AI agent and model: a message from a person that names a time is sent to it once when opened, which spends tokens. Notifications, newsletters and lists are skipped. Nothing is written until you Add."
+        description="Your AI agent reads a person's message that names a time, once, when opened (this spends tokens). Lists are skipped; nothing is saved until you Add."
         checked={settings.suggestEvents()}
         onChange={(e) => settings.set("suggestEvents", e.checked)}
       />
@@ -203,7 +207,7 @@ export function UndoSendRow() {
   return (
     <SettingRow
       title="Undo send window"
-      description="Voicermail waits before delivery. Press alt+z or select Undo to cancel. Set 0 to send now."
+      description="A pause before delivery, to undo with Alt+Z. 0 sends at once."
     >
       <View>
         <Stepper
@@ -318,22 +322,24 @@ export function MailClientSection() {
       <SettingRow
         testID="settings-mail-client"
         title={isDefault() ? "Voicermail is the default mail client" : "Set up Voicermail as the default mail client"}
-        description="Opens mailto: links, SUPER+SHIFT+E, and SUPER+SHIFT+ALT+E for a new message."
+        description="For mailto: links and SUPER+SHIFT+E."
       >
-        <Button
-          testID="settings-mail-client-toggle"
-          size="small"
-          variant="ghost"
-          label={isDefault() ? "Undo" : "Set as default"}
-          accessibilityLabel={
-            isDefault()
-              ? "Give SUPER+SHIFT+E back to Omarchy's own email binding"
-              : "Make Voicermail open mailto: links and SUPER+SHIFT+E"
-          }
-          loading={busy()}
-          disabled={busy() || state() === ""}
-          onPress={toggle}
-        />
+        <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
+          <Button
+            testID="settings-mail-client-toggle"
+            size="small"
+            variant="ghost"
+            label={isDefault() ? "Undo" : "Set as default"}
+            accessibilityLabel={
+              isDefault()
+                ? "Give SUPER+SHIFT+E back to Omarchy's own email binding"
+                : "Make Voicermail open mailto: links and SUPER+SHIFT+E"
+            }
+            loading={busy()}
+            disabled={busy() || state() === ""}
+            onPress={toggle}
+          />
+        </View>
       </SettingRow>
       <If when={error() !== ""}>
         <Hint tone="danger" text={error()} />

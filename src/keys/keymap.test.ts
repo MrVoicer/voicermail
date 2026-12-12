@@ -109,7 +109,8 @@ test("the sheet and the bar write keys their own way", () => {
 });
 
 test("hints offer what the place can do", () => {
-  expect(labels(keymap.hintsFor("list"))).toEqual(["j / k move", "e archive", "d trash", "Space select", "c compose", "? shortcuts"]);
+  // With nothing selected, only what can act without a message.
+  expect(labels(keymap.hintsFor("list"))).toEqual(["j / k move", "c compose", "? shortcuts"]);
   const selected = keymap.hintsFor("list", [], true);
   expect(labels(selected)).toEqual(["j / k move", "e archive", "d trash", "v move to", "Space select", "c compose", "? shortcuts"]);
   expect(keymap.hintsFor("list", ["move"], true).some((h) => h.key === "v")).toBe(false);

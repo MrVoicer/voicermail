@@ -37,6 +37,8 @@ export interface SegmentedControlProps<T extends string = string> {
   size?: Extract<Size, "small" | "medium">;
   /** Options share the width (`fill`), or each takes its label's (`hug`); unset, `fill` in a `ControlFill` column, else `hug`. */
   width?: "hug" | "fill";
+  /** On a raised card: the track is cut from the page color, or it vanishes. */
+  onRaised?: boolean;
   testID?: string;
 }
 
@@ -55,13 +57,15 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
       // The chosen fill, sliding from one option to the next natively (and at
       // once under reduced motion, which the core honors for indicators).
       // Folio: a soft track with the pick as a raised chip in accent text, not a primary slab.
-      indicatorClass={cx("inset-y-[2px] bg-background", RADIUS)}
+      // The pick in the list's selection: the accent fill and accent text.
+      indicatorClass={cx("inset-y-[2px] bg-selection/85", RADIUS)}
       // No frame of its own: each segment draws its part of the one outline,
       // and the pick draws its part in primary, so the fill reaches the
       // silhouette (never an inset box). Hugging, it leaves its cross-axis
       // placement to the parent (a row's items-center centres it).
       class={cx(
-        "flex-row items-stretch overflow-hidden bg-surface-raised/70 px-[2px]",
+        "flex-row items-stretch overflow-hidden px-[2px]",
+        props.onRaised ? "bg-background/80" : "bg-surface-raised/70",
         HEIGHT[size()],
         RADIUS,
         width() === "fill" ? "w-full" : "",
@@ -88,20 +92,20 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
               RADIUS,
               // Nothing chosen yet (an unanswered invitation): every option
               // is an action, in full text, not three dim and disabled-looking.
-              unchosen() ? "text-foreground hover:text-bright" : "text-text-secondary hover:text-foreground",
+              unchosen() ? "text-foreground hover:text-bright" : "text-foreground/75 hover:text-foreground",
               "selected:text-primary selected:hover:bg-transparent",
               "focus-visible:outline focus-visible:outline-primary disabled:opacity-40",
               CLASS.wash,
             )}
           >
             <If when={option().icon}>
-              <Icon name={option().icon!} size={14} class={props.value === option().value ? "text-primary" : unchosen() ? "text-foreground" : "text-text-secondary"} />
+              <Icon name={option().icon!} size={14} class={props.value === option().value ? "text-primary" : unchosen() ? "text-foreground" : "text-foreground/75"} />
             </If>
             <Text
               class={cx(
                 TEXT_SIZE[size()],
                 props.value === option().value ? "text-primary"
-                  : unchosen() ? "text-foreground group-hover:text-bright" : "text-text-secondary group-hover:text-foreground",
+                  : unchosen() ? "text-foreground group-hover:text-bright" : "text-foreground/75 group-hover:text-foreground",
               )}
             >
               {option().label}

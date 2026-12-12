@@ -84,7 +84,7 @@ export function Tabs(props: TabsProps) {
           : "items-end border-b border-border",
         own.class ?? "",
       )}
-      indicatorClass={segmented() ? "bg-background rounded-(--radius)" : "bottom-0 bg-primary"}
+      indicatorClass={segmented() ? "bg-selection/85 rounded-(--radius)" : "bottom-0 bg-primary"}
       indicatorStyle={segmented() ? { top: scaled(2), bottom: scaled(2) } : { bottom: 0, height: scaled(2) }}
     >
       <TabsContext.Provider value={state}>{own.children}</TabsContext.Provider>
@@ -124,10 +124,10 @@ export function Tab(props: TabProps) {
       accessibilityLabel={own.label}
       onPress={() => tabs?.request(own.value)}
       class={cx(
-        "flex-row items-center justify-center text-text-secondary transition-colors duration-[120ms] motion-reduce:transition-none",
+        "flex-row items-center justify-center transition-colors duration-[120ms] motion-reduce:transition-none",
         `h-[${px(HEIGHT[size()])}] px-[${px(PADDING[size()])}] gap-[${px(8)}]`,
-        // Segmented (Folio): a soft track, the pick a chip of the page color in accent text.
-        segmented() ? "rounded-(--radius)" : "",
+        // Segmented (Folio): a soft track, the pick in the selection fill and accent text.
+        segmented() ? "rounded-(--radius) text-foreground/75" : "text-text-secondary",
         selected() ? "" : segmented() ? "hover:text-foreground" : "hover:bg-surface-raised hover:text-foreground active:bg-selection",
         "focus-visible:outline focus-visible:outline-primary",
         segmented() ? "selected:text-primary" : "selected:text-bright",

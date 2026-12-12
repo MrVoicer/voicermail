@@ -140,9 +140,10 @@ export const TEXT = {
   get listTitle(): string { return `${TYPE.body} text-foreground`; },
   /** Pane titles: 16pt, semibold. */
   get title(): string { return `${TYPE.lg} text-bright font-semibold`; },
-  /** The reader's subject: 20pt, semibold, in the message's own family (it is
-   * the message's title, set above its sans text), whatever the interface font. */
-  get subject(): string { return `${TYPE.xl} font-[family-name:sans-serif] text-bright font-semibold`; },
+  /** The reader's subject: 20pt, semibold, in the interface font like the rest
+   * of the header and its cards: under Mono the one change of face is where
+   * the message's own text begins. */
+  get subject(): string { return `${TYPE.xl} text-bright font-semibold`; },
   /** Message text: 15pt with 1.6 lines. */
   get message(): string { return `${TYPE.message} text-foreground`; },
   /** A section heading (Folio): 11pt letter-spaced capitals, muted, regular weight. */

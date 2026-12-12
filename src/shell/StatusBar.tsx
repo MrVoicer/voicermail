@@ -35,7 +35,7 @@ export function StatusBar(props: StatusBarProps) {
     return report().lastError ?? "";
   };
   const isError = () => app.notice() === "" && (report().lastError ?? "") !== "";
-  const hints = () => Keys.hintsFor(keyContext(), report().unavailable ?? [], app.cursorId() !== "", report().actions ?? null)
+  const hints = () => Keys.hintsFor(keyContext(), report().unavailable ?? [], app.cursorId() !== "" || app.checked().length > 0, report().actions ?? null)
     .map((h) => ({ caps: keyCaps(h.key), label: h.label }));
   // Hints are a nicety and the address a fact: they step off whole rather
   // than arrive cut in half.

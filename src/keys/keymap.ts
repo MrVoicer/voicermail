@@ -74,11 +74,11 @@ export const BINDINGS: readonly Binding[] = [
 
   { id: "archive", keys: ["e"], contexts: MAIL,
     group: "Acting", label: "Archive, or back to Inbox",
-    hint: { list: "archive", reader: "archive" },
+    hint: { list: "archive", reader: "archive" }, hintNeedsSelection: true,
     inverse: { action: "unarchive", hint: "move to inbox" } },
   { id: "trash", keys: ["d"], contexts: MAIL,
     group: "Acting", label: "Trash, or restore",
-    hint: { list: "trash", reader: "trash" },
+    hint: { list: "trash", reader: "trash" }, hintNeedsSelection: true,
     inverse: { action: "untrash", hint: "restore" } },
   { id: "star", keys: ["s"], contexts: MAIL, group: "Acting", label: "Star or unstar" },
   { id: "moveToLabel", keys: ["v"], contexts: MAIL,
@@ -88,7 +88,7 @@ export const BINDINGS: readonly Binding[] = [
   { id: "markRead", keys: ["Shift+I"], contexts: MAIL, group: "Acting", label: "Mark read" },
   { id: "markUnread", keys: ["Shift+U"], contexts: MAIL, group: "Acting", label: "Mark unread" },
   { id: "toggleCheck", keys: ["x", "Space"], contexts: MAIL,
-    group: "Acting", label: "Select or deselect", hintKey: "Space", hint: { list: "select" } },
+    group: "Acting", label: "Select or deselect", hintKey: "Space", hint: { list: "select" }, hintNeedsSelection: true },
   { id: "checkAll", keys: ["Ctrl+A"], contexts: ["list"],
     group: "Acting", label: "Select all, or none" },
 

@@ -488,8 +488,8 @@ function Message() {
             />
           </If>
           <If when={reader.painted()} else={<ReaderSkeleton testID="reader-body-skeleton" />}>
-            {/* Cards above the body: the body starts a paragraph's space (24pt) below. */}
-            <View class={sizedBox("pt-3", "pt", 12)}>
+            {/* Cards above the body: the body starts 16pt below (the column's gap and this). */}
+            <View class={sizedBox("pt-1", "pt", 4)}>
               <Body width={bodyWidth()} onLink={onLink} />
             </View>
           </If>

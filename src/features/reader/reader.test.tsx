@@ -210,6 +210,10 @@ test("an invitation on IMAP is answered with an RFC 5546 reply, sent on the pres
   await app.waitFor("text:Planning");
   await app.press("id:invite-accepted");
   // The card reads the answer back out of the invitation it rewrote.
+  // Each guest's answer is folded under the summary until asked for.
+  await app.waitFor("id:invite-guests");
+  expect(app.shows("text:jane@example.com — Yes")).toBe(false);
+  await app.press("id:invite-guests");
   await app.waitFor("text:jane@example.com — Yes");
   const built = log.find((r) => r.method === "message.compose")!.params.fields;
   expect(built.to).toBe("ann@example.com");
@@ -247,6 +251,10 @@ test("a Gmail invitation follows Calendar: the event's fields and the owner's an
     }),
   });
   await app.waitFor("text:Planning, moved");
+  // Each guest's answer is folded under the summary until asked for.
+  await app.waitFor("id:invite-guests");
+  expect(app.shows("text:jane@example.com — Yes")).toBe(false);
+  await app.press("id:invite-guests");
   await app.waitFor("text:jane@example.com — Yes");
   const asked = log.find((r) => r.method === "calendar.attendance")!.params;
   expect(asked).toMatchObject({ accountId: "jane@example.com", uid: "u1@example.com", organizer: "ann@example.com" });

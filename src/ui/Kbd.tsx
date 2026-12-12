@@ -181,11 +181,9 @@ export function Kbd(props: KbdProps) {
         compact() ? sizedBox("px-[3px]", "px", 3) : sizedBox("px-[5px]", "px", 5),
         // The mono face's caps sit low in a short line box: a 1pt lift centres them.
         compact() ? sizedBox("pb-[1px]", "pb", 1) : "",
-        // Folio: a quiet fill, no frame; a small corner so a short cap is not a
-        // pill. A compact cap sits on the status line's inset (muted) band,
-        // where a raised fill all but vanishes in light themes: it is cut from
-        // the page color with a hairline instead.
-        compact() ? "bg-background border border-divider" : FILL.raised,
+        // One cap everywhere: a raised fill with a hairline, so it holds on the
+        // status line's band and on a popup, in dark and light themes alike.
+        FILL.raised, "border border-divider",
         "rounded-[3px]",
       )}
     >
