@@ -5,7 +5,7 @@ test("chords read as this platform writes them, never mod", () => {
   const apple = isApple();
   expect(chordLabel("Shift+J")).toBe(apple ? "⇧J" : "Shift+J");
   expect(chordLabel("Ctrl+Enter")).toBe(apple ? "⌘↩" : "Ctrl+Enter");
-  expect(chordLabel("Ctrl++")).toBe(apple ? "⌘+" : "Ctrl++");
+  expect(chordLabel("Ctrl++")).toBe(apple ? "⌘+" : "Ctrl+Plus");
   expect(chordLabel("Ctrl+1…9")).toBe(apple ? "⌘1…9" : "Ctrl+1…9");
   expect(chordLabel("Alt+1…0")).toBe(apple ? "⌥1…0" : "Alt+1…0");
   expect(chordLabel("Esc")).toBe("Esc");

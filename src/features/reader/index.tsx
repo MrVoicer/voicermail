@@ -488,7 +488,10 @@ function Message() {
             />
           </If>
           <If when={reader.painted()} else={<ReaderSkeleton testID="reader-body-skeleton" />}>
-            <Body width={bodyWidth()} onLink={onLink} />
+            {/* Cards above the body: the body starts a paragraph's space (24pt) below. */}
+            <View class={sizedBox("pt-3", "pt", 12)}>
+              <Body width={bodyWidth()} onLink={onLink} />
+            </View>
           </If>
           <Attachments onOpen={openAttachment} />
           <If when={reader.threadDrafts().length > 0}>

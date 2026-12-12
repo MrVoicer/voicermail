@@ -1,16 +1,18 @@
 // The sheet's rows on screen: in every section the actions line up one lane
-// width after the sheet's widest row of caps, and no row of caps wraps.
+// width after its column's widest row of caps, and no row of caps wraps.
 import { expect, open, test } from "nsh/test";
 import * as Keys from "../keys/keymap";
 
-test("every section's actions line up 16pt after the sheet's widest caps, caps on one line", async () => {
+test("every section's actions line up 16pt after its column's widest caps, caps on one line", async () => {
   const app = await open("./fixtures/WholeApp.tsx", { width: 1280, height: 800, platform: "macos" });
   await app.waitFor("text:Ada Lovelace");
   await app.keyboard.press("shift+/");
   await app.waitFor("id:help-action-Moving-0");
   await app.wait(300);
-  const all = Keys.helpGroups().flatMap((g) => g.rows.map((_, i) => app.layout(`id:help-keys-${g.name}-${i}`)?.width ?? 0));
-  const sheetWidest = Math.max(...all);
+  // The groups whose first caps start at one x share a column, and its lane.
+  const columnWidest = (x: number) => Math.max(...Keys.helpGroups()
+    .filter((g) => Math.abs((app.layout(`id:help-keys-${g.name}-0`)?.x ?? -999) - x) <= 1)
+    .flatMap((g) => g.rows.map((_, i) => app.layout(`id:help-keys-${g.name}-${i}`)?.width ?? 0)));
   for (const group of ["Moving", "Acting", "Going", "Reading", "Mailbox"]) {
     const rows = Keys.helpGroups().find((g) => g.name === group)!.rows;
     const keys = rows.map((_, i) => app.layout(`id:help-keys-${group}-${i}`)!);
@@ -20,6 +22,6 @@ test("every section's actions line up 16pt after the sheet's widest caps, caps o
       expect(`${group} ${i} one line: ${keys[i].height <= 24}`).toBe(`${group} ${i} one line: true`);
       expect(Math.abs(actions[i].x - actions[0].x) <= 1).toBe(true);
     }
-    expect(Math.abs(actions[0].x - (left + sheetWidest + 16)) <= 2).toBe(true);
+    expect(Math.abs(actions[0].x - (left + columnWidest(left) + 16)) <= 2).toBe(true);
   }
 });

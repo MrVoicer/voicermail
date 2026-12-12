@@ -256,7 +256,8 @@ export function NavRow(props: NavRowProps) {
               : props.dimmed
                 ? "text-text-secondary opacity-60"
                 : props.unread
-                  ? "text-foreground font-semibold"
+                  // One signal for unread: the brighter name and the count (no bold, Folio's single weight).
+                  ? "text-foreground"
                   : "text-text-secondary",
           )}
         >
@@ -587,7 +588,7 @@ export function ThreadCount(props: ThreadCountProps) {
     <View
       testID={props.testID}
       accessibilityLabel={`${props.count} messages`}
-      class={cx("h-4 min-w-4 px-1 items-center justify-center", FILL.raised, "rounded-[3px]")}
+      class={cx("h-4 items-center justify-center")}
     >
       <Text class={cx(TYPE.xs, TEXT.figures, "text-text-secondary leading-[135%]")}>{String(props.count)}</Text>
     </View>

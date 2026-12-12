@@ -32,6 +32,10 @@ async function home(app: App) {
 
 async function scenes(app: App, tag: string) {
   await home(app);
+  // A message left open by the last theme's narrow scenes: back to the list,
+  // so the first shot is the empty reader.
+  await k(app, "escape", 500);
+  await k(app, "escape", 500);
   await shot(app, tag + "-0-inbox");
   await k(app, "enter", 600);
   await k(app, "mod+shift+o", 800);

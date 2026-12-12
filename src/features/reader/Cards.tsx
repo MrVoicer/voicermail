@@ -2,7 +2,7 @@
 // the agent found in it (EventSuggestionCard.qml). Application UI built from
 // the calendar part and the agent's job: every value is still plain text.
 import { computed, signal, Text, View, effect, untracked } from "nsh";
-import { Button, Icon, TEXT, Titled, cx, type IconKey } from "../../ui";
+import { Button, Icon, SegmentedControl, TEXT, Titled, cx, type IconKey } from "../../ui";
 import * as Calendar from "../../mail/message/calendar";
 import { suggestionWhen, type EventSuggestion } from "../../mail/agent/events";
 import { relativeTime } from "../../mail/listModel";
@@ -109,21 +109,15 @@ export function InviteCard(props: InviteCardProps) {
       <If when={props.canRespond && !props.fallbackAvailable}>
         <View testID="invite-rsvp" class="flex-row flex-wrap items-center gap-1.5 pt-1" role="group" accessibilityLabel="Going?">
           <Text class={TEXT.body}>Going?</Text>
-          <Each of={ANSWERS} key={(a) => a.answer}>
-            {(choice) => (
-              <Button
-                testID={"invite-" + choice().answer}
-                label={choice().label}
-                size="small"
-                // On the card's raised fill a raised chip vanishes: the page color stands out.
-                class="bg-background"
-                icon={props.response === choice().answer ? "check" : null}
-                selected={props.response === choice().answer}
-                disabled={props.sending}
-                onPress={() => props.onRespond(choice().answer)}
-              />
-            )}
-          </Each>
+          {/* One choice of three: the app's segmented control (a track, the
+              answer given as its chip), not a third style of button. */}
+          <SegmentedControl
+            testID="invite"
+            label="Going?"
+            options={ANSWERS.map((a) => ({ value: a.answer as string, label: a.label, disabled: props.sending }))}
+            value={props.response ?? ""}
+            onChange={(answer) => props.onRespond(answer as (typeof ANSWERS)[number]["answer"])}
+          />
         </View>
       </If>
       <If when={props.fallbackAvailable && props.canRespond}>

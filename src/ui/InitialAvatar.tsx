@@ -25,7 +25,7 @@ export function initialOf(name?: string | null, email?: string | null): string {
 
 export type AvatarSize = "small" | "medium" | "large";
 const BOX: Record<AvatarSize, string> = {
-  get small() { return sizedBox("size-[18px]", "size", 18); },
+  get small() { return sizedBox("size-4", "size", 16); },
   get medium() { return sizedBox("size-[22px]", "size", 22); },
   get large() { return sizedBox("size-8", "size", 32); },
 };
@@ -45,7 +45,7 @@ export interface InitialAvatarProps {
   src?: string | null;
   /** An icon in place of the initial, for a row that is nobody's address. */
   icon?: IconKey;
-  /** `small` 18pt, `medium` 22pt (default, the switcher's), `large` 32pt. */
+  /** `small` 16pt (a nav row's icon slot, so names line up), `medium` 22pt (default, the switcher's), `large` 32pt. */
   size?: AvatarSize;
   /** Hidden from screen readers: the name is beside it. */
   decorative?: boolean;

@@ -6,7 +6,7 @@
 // until asked, and the full time), and the choice is remembered.
 import { fullTime } from "../../mail/listModel";
 import { Clipboard, computed, signal, Text, View, effect, untracked } from "nsh";
-import { ContextMenuArea, MenuItem, ToolButton, FILL, TEXT, cx } from "../../ui";
+import { ContextMenuArea, MenuItem, ToolButton, FILL, TEXT, cx, scaled } from "../../ui";
 import { readerPrefs } from "./prefs";
 import * as Mime from "../../mail/message/mime";
 import * as Direction from "../../mail/message/direction";
@@ -127,7 +127,9 @@ export function Header(props: HeaderProps) {
             )}
           </ContextMenuArea>
         </View>
-        <View class="flex-row items-center gap-1" selectable={false}>
+        {/* The glyphs, not their 30pt hit boxes, end on the content's right
+            edge (with the date and the cards): the button's 7pt inset hangs out. */}
+        <View class="flex-row items-center gap-1" selectable={false} style={{ marginRight: -scaled(7) }}>
           <If when={props.summary.isDraft === true}>
             <ToolButton testID="reader-continue-draft" label="Continue editing" icon="edit" onPress={props.onContinueDraft} />
           </If>
@@ -155,7 +157,7 @@ export function Header(props: HeaderProps) {
           </ContextMenuArea>
         </View>
         <If when={hasRecipients()}>
-          <View selectable={false}>
+          <View selectable={false} style={{ marginRight: -scaled(7) }}>
             <ToolButton
               testID="reader-details"
               label={details() ? "Hide details" : "Show details"}
@@ -177,7 +179,7 @@ export function Header(props: HeaderProps) {
         </If>
       </If>
       <If when={!details() && (summaryLine() !== "" || time() !== "")}>
-        <View testID="reader-recipients" class="flex-row items-baseline gap-2">
+        <View testID="reader-recipients" class="flex-row items-baseline gap-4">
           <If when={summaryLine() !== ""}>
             <View class="flex-1 min-w-0">
               <ContextMenuArea

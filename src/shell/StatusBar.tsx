@@ -66,8 +66,10 @@ export function StatusBar(props: StatusBarProps) {
             }}
           />
         </If>
-        {/* No sidebar here to name the mailbox: the line does. */}
-        <If when={!props.sidebarToggle}>
+        {/* No sidebar here to name the mailbox: the line does, in mail (a
+            narrow window). A page or compose names its own context, so the
+            line's left stays clear there rather than meaning a third thing. */}
+        <If when={!props.sidebarToggle && !app.showPage() && app.overlay() !== "compose"}>
           <AccountMenu />
         </If>
         <If when={selecting()}>

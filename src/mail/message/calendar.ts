@@ -3,6 +3,7 @@
 // function; the comments are the original's.
 /* eslint-disable */
 import * as Mail from "./mime";
+import { formatTime } from "../calendar/format";
 // A meeting invitation, out of the message that carried it.
 //
 // Google Calendar does not send a special kind of mail. It sends an ordinary
@@ -1018,8 +1019,12 @@ export function fromAttachment(part?: any, data?: any): any {
 
 export function clockOf(ms?: any, utc?: any): any {
   var at: any = new Date(ms)
-  return twoDigits(utc ? at.getUTCHours() : at.getHours()) + ":"
-    + twoDigits(utc ? at.getUTCMinutes() : at.getMinutes())
+  // The app's one clock (12- or 24-hour, format.ts); a UTC time is read as
+  // its wall-clock fields.
+  var wall: any = utc
+    ? new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), at.getUTCHours(), at.getUTCMinutes())
+    : at
+  return formatTime(wall)
 }
 
 export function dayOf(ms?: any, utc?: any): any {

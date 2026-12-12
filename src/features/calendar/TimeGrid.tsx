@@ -289,7 +289,7 @@ export function TimeGrid() {
           {(day) => {
             const today = () => day().isoDate === view.todayIso();
             return (
-              <View class="flex-1 flex-row items-center justify-center gap-1.5 border-l border-border"
+              <View class="flex-1 flex-row items-center justify-center gap-1.5 border-l border-divider"
                 accessibilityLabel={WEEKDAYS[new Date(day().startMs).getDay()] + " " + day().day + (today() ? ", today" : "")}>
                 <Text class={TEXT.caption}>{weekday(day())}</Text>
                 <View class={cx(sizedBox("min-w-[22px]", "min-w", 22), sizedBox("h-[20px]", "h", 20), "px-1 items-center justify-center rounded-(--radius)",
@@ -302,7 +302,7 @@ export function TimeGrid() {
             );
           }}
         </Each>
-        <View class="border-l border-border" style={{ width: GUTTER() }} />
+        <View style={{ width: GUTTER() }} />
       </View>
 
       {/* All-day lane */}
@@ -335,7 +335,7 @@ export function TimeGrid() {
                 const drag = () => allDayDrag();
                 const chosen = () => !!drag() && index() >= Math.min(drag()!.from, drag()!.to)
                   && index() <= Math.max(drag()!.from, drag()!.to);
-                return <View class={cx("flex-1 border-l border-border", CLASS.wash, chosen() ? "bg-primary/15" : "")} />;
+                return <View class={cx("flex-1 border-l border-divider", CLASS.wash, chosen() ? "bg-primary/15" : "")} />;
               }}
             </Each>
           </View>
@@ -343,7 +343,7 @@ export function TimeGrid() {
             {(segment) => <AllDayBar segment={segment()} columnWidth={columnWidth()} />}
           </Each>
         </View>
-        <View class="border-l border-border" style={{ width: GUTTER() }} />
+        <View style={{ width: GUTTER() }} />
       </View>
 
       {/* Timeline */}
@@ -461,7 +461,7 @@ export function TimeGrid() {
               )}
             </If>
           </View>
-          <View class="border-l border-border" style={{ width: GUTTER() }} />
+          <View style={{ width: GUTTER() }} />
         </View>
       </Scroll>
     </View>
@@ -531,7 +531,7 @@ function DayColumn(props: {
   return (
     <View
       style={{ zIndex: holdsDrag() ? 2 : 0 }}
-      class={cx("flex-1 relative border-l border-border", today() ? "bg-primary/5" : "")}
+      class={cx("flex-1 relative border-l border-divider", today() ? "bg-primary/5" : "")}
       onLayout={(e) => width.set(e.bounds.size.width)}
       onPressDown={(e) => props.onSlotDown(e.position.y)}
       accessibilityLabel={"Create an event on " + WEEKDAYS[new Date(props.day.startMs).getDay()] + " " + props.day.day}
@@ -633,7 +633,8 @@ function EventCard(props: {
       onPanEnd={(e) => settle(props.onPanEnd(e.translation, e.cancelled))}
       onMouseMove={(e) => props.onHover({ key: eventKey(event()), edge: edgeAt(e.position.y) })}
       onMouseLeave={() => props.onHover(null)}
-      style={{ position: "absolute", top: top() + 1, height: Math.max(2, height() - 2), left: left(), width: width(),
+      // At least a caption line tall (20pt), so a half hour's title keeps its descenders.
+      style={{ position: "absolute", top: top() + 1, height: Math.max(scaled(20), height() - 2), left: left(), width: width(),
         opacity: props.dragging ? 0.35 : 1, translate: [panX, panY], zIndex: props.dragging ? 3 : 0,
         cursor: props.hoveredEdge ? "ns-resize" : canMove() ? "grab" : "pointer" }}
       // Opaque under its tint: the hour lines never show through a card.
@@ -650,7 +651,7 @@ function EventCard(props: {
           paddingTop: tight() ? 0 : Math.min(props.cardMargin, Math.max(0, (height() - scaled(16)) / 2)) }}>
         <Text class={cx(TYPE.sm, selected() ? "text-bright font-semibold" : "text-foreground font-medium",
           showsTime() && !narrow() && height() >= scaled(52) ? "line-clamp-2" : "line-clamp-1")}
-          style={tight() ? { lineHeight: Math.max(scaled(12), height() - 4) } : undefined}>
+          style={tight() ? { lineHeight: Math.max(scaled(16), height() - 4) } : undefined}>
           {eventTitle(event())}
         </Text>
         <If when={showsTime()}>

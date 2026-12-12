@@ -5,7 +5,7 @@
 import { cleanup, signal, Text, View, type JSX } from "nsh";
 import { app } from "../app/store";
 import { hasCommand, keyReport, runCommand } from "../keys/commands";
-import { Button, cx, LINE, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
+import { Button, cx, LINE, scaled, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
 import { AppMenu } from "./AppMenu";
 import type { Mode } from "./layout";
 import { releaseSearchFocus, SearchBar } from "./SearchBar";
@@ -73,6 +73,7 @@ function Breadcrumb(props: { compact: boolean; mailbox?: () => string }) {
 }
 
 export function Header(props: HeaderProps) {
+  const wide = () => props.mode !== "compact";
   cleanup(() => height.set(0));
   const mailTools = () => !app.showPage() && !app.composing() && !app.calendarVisible();
   const ready = () => app.accounts().length > 0;
@@ -81,7 +82,7 @@ export function Header(props: HeaderProps) {
     <View onLayout={(e) => height.set(e.bounds.size.height)}>
     <TitleBar title={null} class={cx(sizedBox("h-11", "h", 44), LINE.divider)}>
       <View class={cx("flex-1 flex-row items-center gap-3")}>
-        <View class={cx("flex-row items-center gap-2 min-w-0")}>
+        <View class={cx("flex-row items-center gap-2 min-w-0", wide() ? "flex-1 basis-0" : "")}>
           {/* One column with a message open: the way back to the list takes
               the menu's place, instead of a bar of its own over the reader. */}
           <If
@@ -96,15 +97,20 @@ export function Header(props: HeaderProps) {
           </If>
           <Breadcrumb compact={props.mode === "compact"} mailbox={props.mailbox} />
         </View>
-        <View class="flex-1 flex-row justify-center">
+        {/* Wide: the search sits on the window's centre line (the two sides
+            share the rest equally), wherever the breadcrumb ends. */}
+        <View class={cx("flex-row justify-center", wide() ? "" : "flex-1")} style={wide() ? { flexBasis: scaled(340), flexShrink: 1, flexGrow: 0 } : undefined}>
           <If when={mailTools()}>
             <View class={"w-full " + sizedBox("max-w-[340px]", "max-w", 340) + " " + sizedBox("min-w-[120px]", "min-w", 120)}>
               <SearchBar />
             </View>
           </If>
         </View>
+        <If when={wide() && !mailTools()}>
+          <View class="flex-1 basis-0" />
+        </If>
         <If when={mailTools()}>
-          <View class={cx("flex-row items-center gap-2")}>
+          <View class={cx("flex-row items-center justify-end gap-2", wide() ? "flex-1 basis-0" : "")}>
             <ReleasesSearch>
               <ToolButton
                 icon="refresh"

@@ -1,6 +1,6 @@
 // The mailboxes as one row of tabs above the list, for compact windows
 // (MailboxTabs.qml, docs/DESIGN.md "Compact mode"). The row scrolls sideways
-// instead of dropping Archive, Junk and Trash, is centred while it fits, and
+// instead of dropping Archive, Junk and Trash, starts on the list's edge, and
 // keeps the open tab on screen. Only Unread carries a count.
 import { batch, effect, untracked, Scroll, type ViewRef } from "nsh";
 import { app } from "../../app/store";
@@ -31,7 +31,7 @@ export function MailboxTabs(props: MailboxTabsProps) {
     untracked(() => refs.get(key)?.reveal({ horizontal: "nearest" }));
   });
   return (
-    <Scroll horizontal testID={props.testID ?? "mailbox-tabs"} class="border-b border-border" contentClass="min-w-full flex-row justify-center px-2 py-1.5">
+    <Scroll horizontal testID={props.testID ?? "mailbox-tabs"} class="border-b border-border" contentClass="min-w-full flex-row justify-start px-1.5 py-1.5">
       <Tabs
         value={current()}
         variant="segmented"

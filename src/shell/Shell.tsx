@@ -31,6 +31,12 @@ import { animateNextLayout } from "./motion";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { hidesOnClose } from "./windowFocus";
 import { StatusBar } from "./StatusBar";
+import { localeHourCycle } from "../features/calendar/time";
+import { setDefaultHourCycle } from "../mail/calendar/format";
+
+// One clock everywhere: mail times follow the system's 12- or 24-hour
+// setting, as the calendar does (format.ts defaults to 24-hour in unit tests).
+setDefaultHourCycle(localeHourCycle());
 
 export interface ShellProps {
   /** The window is the app's own, so the menu offers Quit. */

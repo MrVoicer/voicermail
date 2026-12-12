@@ -142,7 +142,8 @@ export function ComposeView(props: ComposeViewProps) {
           <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly onPress={() => discard()} />
         </Releases>
         <Releases>
-          <View class="justify-center">
+          {/* A step apart from Discard: the two must never be one mis-click away. */}
+          <View class={cx("justify-center", mobile ? "" : sizedBox("pl-2", "pl", 8))}>
             <Button
               testID="compose-send"
               label="Send"
@@ -310,13 +311,19 @@ export function ComposeView(props: ComposeViewProps) {
             </View>
           </FieldRow>
 
-          <View onLayout={(e) => editorH.set(e.bounds.size.height)}>
+          {/* The body is the page (Folio): no box, its text on the fields' edge
+              (past the 56pt caption column and its 8pt gap, less the 3pt the
+              editor's 12pt inset exceeds a field's 9). */}
+          <View
+            onLayout={(e) => editorH.set(e.bounds.size.height)}
+            style={mobile ? undefined : { marginLeft: scaled(56 + 8 - 3) }}
+          >
           <TextEditor
             testID="compose-body"
             label="Message"
             size="message"
             placeholder="Write your message"
-            plain={mobile}
+            plain
             value={compose.draft().body}
             minHeight={bodyMin()}
             pasteMaxSize={Draft.MAX_ATTACHMENT_BYTES}

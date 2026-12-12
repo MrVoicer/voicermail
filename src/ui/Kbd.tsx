@@ -140,6 +140,9 @@ export function chordLabel(chord: string): string {
       label = key.length === 1 ? key.toUpperCase() : key;
     }
   }
+  // "Ctrl++" reads as a typo: after a written-out modifier the plus key is
+  // named ("Ctrl+Plus"); Apple's glyph prefixes ("⌘+") need no separator.
+  if (label === "+" && prefix.endsWith("+")) label = "Plus";
   return prefix + label + range;
 }
 

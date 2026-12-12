@@ -20,7 +20,9 @@ import { listStore } from "./store";
 /** A message row's height (ListRow's `fixedHeight`, scaled with the base size):
  * 96pt with a snippet, 74pt without, so a row without one leaves no blank line.
  * Known from the row's content, so the cursor's reveal needs no measuring. */
-export const rowHeightOf = (row: { snippet?: string | null }): number => listRowHeight(!!row.snippet);
+// One pitch for every row (a row without a preview keeps its line, empty),
+// so the list reads at an even rhythm.
+export const rowHeightOf = (_row: { snippet?: string | null }): number => listRowHeight(true);
 /** The estimate for rows not laid out yet: the common row, with a snippet. */
 export const rowHeight = (): number => listRowHeight(true);
 
@@ -188,7 +190,7 @@ export function MessageRow(props: MessageRowProps) {
       time={row().time}
       timeTooltip={<ShortcutTooltip label={M.fullTime(row().date)} />}
       title={row().subject || "(no subject)"}
-      detail={row().snippet}
+      detail={row().snippet || "\u00a0"}
       unread={row().unread}
       // As Qt's MessageRow: one fill for the reader's row, the cursor, checked
       // rows and the menu's row (so ListRow's cursor bar stays off; hover is its own wash).

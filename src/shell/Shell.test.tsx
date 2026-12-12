@@ -170,7 +170,8 @@ test("a narrow window drops the sidebar and its switch", async () => {
 test("no account sends the window to setup", async () => {
   const app = await open("../../App.tsx", { modules: backend([]), width: 1280, height: 820 });
   await app.waitFor("status-bar");
-  await app.waitFor("text:No mailbox");
+  // The setup page names what is missing; the status line repeats nothing.
+  await app.waitFor("text:Add a mailbox to start");
   expect(app.shows("label:Search mail")).toBe(false);
 });
 
