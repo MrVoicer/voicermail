@@ -104,7 +104,7 @@ export function SettingsPage() {
       <View class="flex-1 flex-row min-h-0">
         <If when={wide()}>
           <View
-            class={cx(sizedBox("w-57.5", "w", 230), "pt-1.5 bg-muted border-r", LINE.divider)}
+            class={cx(sizedBox("w-46", "w", 184), "pt-1.5 bg-muted border-r", LINE.divider)}
             role="navigation"
             accessibilityLabel="Settings sections"
           >
