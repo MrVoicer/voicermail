@@ -386,7 +386,8 @@ export function TimeGrid() {
                   // in view is named too.
                   && hour() * hourHeight() >= scrolledTo() - 1}>
                   <Text class={cx(TEXT.caption, TEXT.figures, "absolute right-2 line-clamp-1")}
-                    style={{ top: Math.max(Math.round(hour() * hourHeight()) - scaled(9), scrolledTo()) }}>
+                    // Clamped 4pt inside the edge, clear of the all-day divider.
+                    style={{ top: Math.max(Math.round(hour() * hourHeight()) - scaled(9), scrolledTo() + scaled(4)) }}>
                     {railLabel(hour(), localeHourCycle())}
                   </Text>
                 </If>

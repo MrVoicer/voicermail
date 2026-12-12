@@ -150,15 +150,17 @@ export function ReadingSection() {
             value={zoomPercent() + "%"}
             onStep={(dir) => settings.setBodyZoom(Model.zoomAfterStep(settings.bodyZoom(), dir * 0.1))}
           />
-          <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
-            <Button
-              size="small"
-              action
-              label="Reset"
-              disabled={zoomPercent() === 100}
-              onPress={() => settings.resetBodyZoom()}
-            />
-          </View>
+          {/* Only where there is something to reset (a disabled one is a ghost box). */}
+          <If when={zoomPercent() !== 100}>
+            <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
+              <Button
+                size="small"
+                action
+                label="Reset"
+                onPress={() => settings.resetBodyZoom()}
+              />
+            </View>
+          </If>
         </View>
       </SettingRow>
       <CheckRow

@@ -40,9 +40,12 @@ export function StatusBar(props: StatusBarProps) {
   // Hints are a nicety and the address a fact: they step off whole rather
   // than arrive cut in half.
   const hintsFit = () => barWidth() - leftWidth() - 24 >= hintsWidth();
-  // Narrow, the last two (the context's way out and its key action, or
-  // "? shortcuts"): still keyboard-first where the sidebar has gone.
-  const shown = () => (props.mode === "compact" ? hints().slice(-2) : hints());
+  // Narrow, the first (how to move) and the last two (the way out and the key
+  // action, or "? shortcuts"): still keyboard-first where the sidebar has gone.
+  const shown = () => {
+    const all = hints();
+    return props.mode === "compact" && all.length > 3 ? [all[0], ...all.slice(-2)] : all;
+  };
   const selecting = () => app.checked().length > 0 && !app.showPage() && !app.composing();
   return (
     <View

@@ -492,7 +492,7 @@ export function ListRow(props: ListRowProps) {
         // Selected wins over hover: the selection fill, never the hover wash.
         // A keyboard cursor away from the selection takes the hover fill
         // (a ring would read as a second selection).
-        props.selected ? (props.passive ? "bg-selection/45" : FILL.rowSelected) : props.cursor ? FILL.raised : FILL.hover,
+        props.selected ? (props.passive ? "bg-selection/70" : FILL.rowSelected) : props.cursor ? FILL.raised : FILL.hover,
         FILL.pressed,
         CLASS.wash,
       )}
@@ -520,7 +520,7 @@ export function ListRow(props: ListRowProps) {
                 "shrink min-w-0 line-clamp-1",
                 // One weight for names (v3): unread is the brighter colour and
                 // the dot; a read sender still a step above its preview.
-                props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground/90",
+                props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground",
               )}
             >
               {props.overline ?? ""}
@@ -580,7 +580,8 @@ export function ListRow(props: ListRowProps) {
               TYPE.body,
               "flex-1 min-w-0 line-clamp-1",
               // Unread: the subject alone carries a medium weight.
-              props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground",
+              // A read subject a step under its sender: who, then what.
+              props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground/90",
             )}
           >
             {props.title}

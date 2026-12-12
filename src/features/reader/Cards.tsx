@@ -74,7 +74,7 @@ export function InviteCard(props: InviteCardProps) {
   const showGuests = signal(false);
   return (
     // The title sits close under its heading: one card, not two blocks.
-    <Titled testID="eventCard" role="group" title={String(Calendar.headline(props.invite) || "Event")} bodyClass="px-3 pt-1.5 pb-2.5 gap-1">
+    <Titled testID="eventCard" role="group" title={String(Calendar.headline(props.invite) || "Event")} bodyClass="px-3 pt-1 pb-2 gap-1">
       {/* Below the subject's size: the reader keeps two heading sizes. */}
       <Text testID="invite-title" class={cx(TYPE.md, "text-bright font-semibold")}>{String(props.invite.summary || "(no title)")}</Text>
       <If when={when() !== ""}>

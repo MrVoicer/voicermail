@@ -449,7 +449,8 @@ function Message() {
         }}
         contentStyle={{ paddingHorizontal: inset(), paddingTop: inset(), paddingBottom: scaled(32) }}
       >
-        <View class="gap-3">
+        {/* Header, notes and cards 8pt apart: one block above the message. */}
+        <View class="gap-2">
           <If when={reader.summary()}>
             {(s) => (
               <Header
@@ -490,7 +491,7 @@ function Message() {
           </If>
           <If when={reader.painted()} else={<ReaderSkeleton testID="reader-body-skeleton" />}>
             {/* Cards above the body: the body starts 16pt below (the column's gap and this). */}
-            <View class={sizedBox("pt-1", "pt", 4)}>
+            <View class={sizedBox("pt-2", "pt", 8)}>
               <Body width={bodyWidth()} onLink={onLink} />
             </View>
           </If>

@@ -131,16 +131,21 @@ function PlainNotice(props: NoticeProps & { tone: Tone; role: "alert" | undefine
     <View
       testID={props.testID}
       role={props.role}
+      // A routine note (info) is an inline row on the content's edges, no
+      // panel: the icon on the text edge, its action's words on the right one.
       style={props.style}
-      class={cx(sizedBox("min-h-[30px]", "min-h", 30), "flex-row items-center gap-2 py-1", sizedBox("pl-[14px]", "pl", 14), sizedBox("pr-[2px]", "pr", 2), "bg-surface-raised/50", RADIUS)}
+      class={cx(sizedBox("min-h-[30px]", "min-h", 30), "flex-row items-center gap-2 py-1",
+        props.tone === "info" ? "" : cx(sizedBox("pl-[14px]", "pl", 14), sizedBox("pr-[2px]", "pr", 2), "bg-surface-raised/50", RADIUS))}
     >
-      <NoticeBody
-        stacked={props.stacked}
-        hasActions={!!props.action}
-        icon={<Icon name={props.icon ?? TONE_ICON[props.tone]} size={14} class={TONE_TEXT[props.tone]} />}
-        text={<Text accessibilityLabel={props.text} class={cx(TYPE.sm, "text-foreground flex-1 line-clamp-3")}>{props.shownText}</Text>}
-        actions={props.actions}
-      />
+      <View class="flex-1 min-w-0 flex-row items-center gap-2" style={{ marginRight: props.tone === "info" && !!props.action ? -scaled(8) : 0 }}>
+        <NoticeBody
+          stacked={props.stacked}
+          hasActions={!!props.action}
+          icon={<Icon name={props.icon ?? TONE_ICON[props.tone]} size={14} class={TONE_TEXT[props.tone]} />}
+          text={<Text accessibilityLabel={props.text} class={cx(TYPE.sm, "text-foreground flex-1 line-clamp-3")}>{props.shownText}</Text>}
+          actions={props.actions}
+        />
+      </View>
     </View>
   );
 }
