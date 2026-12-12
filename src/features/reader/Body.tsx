@@ -289,11 +289,12 @@ export function Body(props: BodyProps) {
       listItem: { fontSize: s, lineHeight: line },
       tableCell: { fontSize: s },
       tableHeaderCell: { fontSize: s },
-      // In Reader mode a message's headings stay under the subject (20pt
-      // over 15pt text): the sender's own layout keeps its larger scale.
-      heading1: h(mode() === "original" ? 1.6 : 1.25),
-      heading2: h(mode() === "original" ? 1.35 : 1.15),
-      heading3: h(mode() === "original" ? 1.2 : 1.07),
+      // In Reader mode a message's headings are a step above its text (bold
+      // does the rest), never a second subject (20pt): a newsletter's h1
+      // usually repeats it. The sender's own layout keeps its larger scale.
+      heading1: h(mode() === "original" ? 1.6 : 1.13),
+      heading2: h(mode() === "original" ? 1.35 : 1.07),
+      heading3: h(mode() === "original" ? 1.2 : 1),
       heading4: h(mode() === "original" ? 1.1 : 1),
       heading5: h(1),
       heading6: h(1),
