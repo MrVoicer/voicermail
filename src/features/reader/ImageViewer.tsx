@@ -203,7 +203,7 @@ export function ImageViewer() {
           </ActionBarGroup>
           <ActionBarGroup label="Zoom">
             <ToolButton label="Zoom out" icon="zoomOut" iconOnly shortcut="-" disabled={source() === ""} onPress={() => zoomBy(-1)} />
-            <Text class={cx(TEXT.caption, TEXT.mono, sizedBox("w-12", "w", 48), "text-center")}>{Math.round(scale() * 100) + "%"}</Text>
+            <Text class={cx(TEXT.caption, TEXT.figures, sizedBox("w-12", "w", 48), "text-center")}>{Math.round(scale() * 100) + "%"}</Text>
             <ToolButton label="Zoom in" icon="zoomIn" iconOnly shortcut="+" disabled={source() === ""} onPress={() => zoomBy(1)} />
             <ToolButton label="Fit to window" icon="fit" iconOnly shortcut="0" selected={fitted()} disabled={source() === ""} onPress={() => fitted.set(true)} />
           </ActionBarGroup>

@@ -156,8 +156,12 @@ function LabelRowView(props: {
             depth={props.row.depth}
             collapsed={props.collapsed}
             dropActive={props.row.selectable && !combined() && messageDrag.isOver("label", props.row.id)}
-            leading={props.row.hasChildren && !props.collapsed ? chevron() : undefined}
-            reserveLeading={props.reserveFold}
+            // The fold chevron at the trailing edge, so every row's icon stays
+            // in the sidebar's one icon column; rows beside folders keep an
+            // empty slot there, so counts end on one edge.
+            trailing={
+              props.collapsed ? undefined : props.row.hasChildren ? chevron() : props.reserveFold ? <View class="size-4" /> : undefined
+            }
             onPress={() => {
               if (!props.row.selectable) mailboxStore.toggleFolder(props.row.path);
               else if (props.accountId) openAccountLabel(props.accountId, props.row.id);
@@ -189,7 +193,6 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
   const groups = () => (app.unified() ? combinedLabelGroups(mailboxStore.collapsedFolders()) : []);
   const accountId = () => app.accountId();
   // A fold chevron at a depth keeps the slot on every label at that depth, so siblings' names line up.
-  const foldDepths = () => new Set(rows().filter((r) => r.hasChildren).map((r) => r.depth));
   const roving = useRovingFocus({
     targets: () => [
       ...mailboxStore.mailboxes().map((b) => ({ key: mailboxRovingKey(b.key), opens: true, depth: 0, folds: false, expanded: false, parent: false })),
@@ -262,10 +265,8 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
                 row={row()}
                 collapsed={collapsed()}
                 monitored={row().selectable && mailboxStore.isMonitored(accountId(), row().id)}
-                // Every label row keeps the fold slot, chevron or not: a child then
-                // sits one indent inside its parent, and a childless top-level
-                // label lines up with an expandable one.
-                reserveFold={true}
+                // A fold slot at the end of every label row when any label folds.
+                reserveFold={rows().some((r) => r.hasChildren)}
               />
             )}
           </Each>
@@ -290,7 +291,7 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
                       accountId={group().accountId}
                       collapsed={collapsed()}
                       monitored={row().selectable && mailboxStore.isMonitored(group().accountId, row().id)}
-                      reserveFold={true}
+                      reserveFold={group().rows.some((r: LabelRow) => r.hasChildren)}
                     />
                   )}
                 </Each>

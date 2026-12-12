@@ -78,7 +78,7 @@ export function TextEditor(props: TextEditorProps) {
         props.size === "compact" ? TYPE.md : props.size === "message" ? TYPE.message : TYPE.lg,
         props.plain
           ? cx("bg-transparent", props.invalid ? cx(RADIUS, LINE.danger) : "")
-          : cx("bg-surface-raised/40 hover:bg-surface-raised/60", RADIUS, props.invalid ? LINE.danger : "border border-transparent", LINE.inputFocus, CLASS.wash),
+          : cx("bg-surface-raised/25 hover:bg-surface-raised/40", RADIUS, props.invalid ? LINE.danger : "border border-transparent", LINE.inputFocus, CLASS.wash),
       )}
     />
   );

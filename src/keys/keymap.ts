@@ -164,7 +164,7 @@ export const BINDINGS: readonly Binding[] = [
 
   { id: "refresh", keys: ["F5", "Ctrl+R"], contexts: ANY, group: "Mailbox", label: "Check for mail" },
   { id: "settings", keys: ["Ctrl+,"], contexts: ANY, group: "Mailbox", label: "Open settings" },
-  { id: "help", keys: ["?"], contexts: MAIL, survivesOverlay: true, group: "Mailbox", label: "Toggle all keybindings" },
+  { id: "help", keys: ["?"], contexts: MAIL, survivesOverlay: true, group: "Mailbox", label: "Toggle all keybindings", hint: { list: "shortcuts" } },
   { id: "back", keys: ["Escape"], contexts: ANY, survivesOverlay: true,
     group: "Mailbox", label: "Back, or close the window",
     hint: { reader: "back", page: "back", compose: "close", eventCompose: "close", eventDescription: "close", search: "leave" } },

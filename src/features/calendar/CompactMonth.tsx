@@ -99,7 +99,7 @@ function DayCell(props: { day: Day; chosen: boolean }) {
           props.chosen ? (today() ? "bg-primary" : "bg-foreground") : "")}
         style={{ width: scaled(28), height: scaled(28) }}
       >
-        <Text class={cx(TYPE.md, TEXT.mono,
+        <Text class={cx(TYPE.md, TEXT.figures,
           props.chosen ? (today() ? "text-primary-foreground font-semibold" : "text-background font-semibold")
             : today() ? "text-primary font-semibold"
             : props.day.inMonth ? "text-foreground" : "text-text-secondary")}>

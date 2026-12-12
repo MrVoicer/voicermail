@@ -124,8 +124,11 @@ export function ChipInput(props: ChipInputProps) {
       class={cx(
         touchUI() ? sizedBox("min-h-[44px]", "min-h", 44) : sizedBox("min-h-[30px]", "min-h", 30),
         touchUI() ? "gap-x-1 gap-y-3 py-1.5" : "gap-1 py-[4px]",
-        "flex-row flex-wrap items-center px-2 bg-background",
-        props.plain ? "bg-transparent" : cx(RADIUS, "border", focused() ? "border-primary" : "border-border hover:border-rule-strong"),
+        "flex-row flex-wrap items-center px-2",
+        // A field's look (Controls.tsx): a soft fill, no frame at rest, the accent while focused.
+        props.plain
+          ? "bg-transparent"
+          : cx(RADIUS, "border bg-surface-raised/60", focused() ? "border-primary" : "border-transparent hover:bg-surface-raised"),
         props.disabled ? "opacity-40" : "",
         CLASS.wash,
       )}

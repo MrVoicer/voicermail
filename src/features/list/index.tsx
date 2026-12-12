@@ -144,7 +144,9 @@ export function MessageList() {
             viewport.set(e.bounds.size.height);
             listWidth.set(e.bounds.size.width);
           }}
-          class="flex-1"
+          // 6pt below the header, as the sidebar's first row: the list itself
+          // is inset (its content's own top padding would shift the reveal maths).
+          class={cx("flex-1", sizedBox("mt-1.5", "mt", 6))}
           contentClass={sizedBox("pb-2", "pb", LIST_PAD)}
           each={list()}
           keyExtractor={(row) => row.id}

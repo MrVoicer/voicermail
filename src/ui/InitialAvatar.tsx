@@ -63,7 +63,7 @@ export function InitialAvatar(props: InitialAvatarProps) {
       accessibilityLabel={label()}
       class={cx(RADIUS, "overflow-hidden", BOX[size()])}
       imageClass="size-full transition-opacity duration-[180ms] motion-reduce:transition-none"
-      fallbackClass={cx("size-full items-center justify-center border border-border", FILL.raised, RADIUS)}
+      fallbackClass={cx("size-full items-center justify-center", FILL.raised, RADIUS)}
       fallback={
         <View class="size-full items-center justify-center">
           {props.icon ? (

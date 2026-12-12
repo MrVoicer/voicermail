@@ -308,7 +308,7 @@ export function AssistantDock() {
                   >
                     <View class="flex-row items-center gap-3">
                       <Text class={cx(TEXT.body, "line-clamp-1 flex-1")}>{historyParts(job()).title}</Text>
-                      <Text class={cx(TEXT.caption, TEXT.mono)}>{historyParts(job()).time}</Text>
+                      <Text class={cx(TEXT.caption, TEXT.figures)}>{historyParts(job()).time}</Text>
                     </View>
                   </ListItem>
                 )}
@@ -387,7 +387,7 @@ export function AssistantDock() {
                   {(w) => (
                     <View testID="agent-chat-working" class="flex-row items-center gap-2">
                       <Text class={TEXT.caption}>{w().label}</Text>
-                      <Text class={cx(TEXT.caption, TEXT.mono)}>{w().duration}</Text>
+                      <Text class={cx(TEXT.caption, TEXT.figures)}>{w().duration}</Text>
                     </View>
                   )}
                 </If>

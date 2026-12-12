@@ -29,6 +29,8 @@ export interface NavRowProps {
   /** The destination's name. Plain text: provider folders are named by servers. */
   label: string;
   icon?: IconKey;
+  /** Keep the icon slot when there is no icon (default true): false for a list with no icons at all. */
+  iconSlot?: boolean;
   /** The open destination: the selected fill, the label in the foreground and bold. */
   selected?: boolean;
   /** A count worth showing in the suffix lane (unread in a label the user made); 0 shows none. */
@@ -230,16 +232,19 @@ export function NavRow(props: NavRowProps) {
       <If when={!props.collapsed && (props.leading || props.reserveLeading)}>
         <View class={cx("size-4 items-center justify-center -mr-1")}>{props.leading}</View>
       </If>
-      {/* The icon slot: fixed, so labels line up whatever the glyph's bounds. */}
-      <View class={cx("size-4 items-center justify-center")}>
-        <If when={props.icon}>
-          <Icon
-            name={props.icon!}
-            size={16}
-            class={props.selected ? "text-primary" : props.dimmed ? "text-text-secondary opacity-60" : "text-text-secondary"}
-          />
-        </If>
-      </View>
+      {/* The icon slot: fixed, so labels line up whatever the glyph's bounds.
+          A list with no icons at all (Settings' sections) leaves it out. */}
+      <If when={props.iconSlot !== false}>
+        <View class={cx("size-4 items-center justify-center")}>
+          <If when={props.icon}>
+            <Icon
+              name={props.icon!}
+              size={16}
+              class={props.selected ? "text-primary" : props.dimmed ? "text-text-secondary opacity-60" : "text-text-secondary"}
+            />
+          </If>
+        </View>
+      </If>
       <If when={!props.collapsed}>
         {/* The name takes every point the lanes leave, then elides. */}
         <Text
@@ -484,7 +489,9 @@ export function ListRow(props: ListRowProps) {
         CLASS.wash,
       )}
     >
-      <View class={cx("flex-1 min-w-0 gap-1.5")}>
+      {/* Lines of one message sit close (2pt); rows are set apart by the
+          row's own padding, so the eye finds the next message at once. */}
+      <View class={cx("flex-1 min-w-0 gap-0.5")}>
         <View class={cx("relative flex-row items-baseline gap-2")}>
           {/* The dot centred in its lane before the text, on the overline's line. */}
           <View
@@ -498,7 +505,7 @@ export function ListRow(props: ListRowProps) {
             class={cx(
               TYPE.md,
               "flex-1 min-w-0 line-clamp-1",
-              props.unread ? "font-semibold" : "", props.selected ? "text-bright" : props.unread ? "text-foreground" : "text-text-secondary",
+              props.unread ? "font-semibold" : "", props.selected ? SELECTED_TEXT : props.unread ? "text-foreground" : "text-text-secondary",
             )}
           >
             {props.overline ?? ""}
@@ -514,7 +521,7 @@ export function ListRow(props: ListRowProps) {
               <ThreadCount count={props.threadCount!} testID={props.testID ? `${props.testID}-thread` : undefined} />
             </If>
             <If when={props.time}>
-              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.mono)}>
+              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures)}>
                 {props.time}
               </Text>
             </If>
@@ -580,9 +587,9 @@ export function ThreadCount(props: ThreadCountProps) {
     <View
       testID={props.testID}
       accessibilityLabel={`${props.count} messages`}
-      class={cx("h-4 min-w-4 px-1 items-center justify-center border border-border", FILL.raised, RADIUS)}
+      class={cx("h-4 min-w-4 px-1 items-center justify-center", FILL.raised, "rounded-[3px]")}
     >
-      <Text class={cx(TYPE.xs, TEXT.mono, "text-text-secondary leading-[135%]")}>{String(props.count)}</Text>
+      <Text class={cx(TYPE.xs, TEXT.figures, "text-text-secondary leading-[135%]")}>{String(props.count)}</Text>
     </View>
   );
 }

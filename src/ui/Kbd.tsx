@@ -45,12 +45,22 @@ export function chordKeystroke(text: string): string | null {
  */
 export function keyCapLabel(text: string): string {
   const stroke = chordKeystroke(text);
-  if (!stroke) return text;
+  if (!stroke) return plainCap(text);
   try {
     return keymap.label(stroke);
   } catch {
     return text.replace(/\bmod\b/gi, "Ctrl");
   }
+}
+
+/** Named keys as a cap writes them: one spelling everywhere (help, hints, empty states). */
+const NAMED_CAPS: Record<string, string> = { esc: "Esc", escape: "Esc", enter: "Enter", return: "Enter", space: "Space", tab: "Tab", backspace: "Backspace", delete: "Delete" };
+
+/** Text that is no chord, as a cap: a lone letter in capitals ("j" is "J"), a named key spelled one way ("esc" is "Esc"); anything else as given. */
+function plainCap(text: string): string {
+  const t = String(text ?? "").trim();
+  if (/^[a-z]$/.test(t)) return t.toUpperCase();
+  return NAMED_CAPS[t.toLowerCase()] ?? text;
 }
 
 /**
@@ -83,16 +93,16 @@ function platformKeys(text: string): string {
 }
 
 /** Keys drawn as they are written rather than through `keymap.label`:
- * Escape reads better as "esc" than "⎋", and symbols typed with Shift
+ * Escape reads better as "Esc" than "⎋", and symbols typed with Shift
  * ("?") are what the user presses, not "⇧/". */
-const AS_WRITTEN: Record<string, string> = { escape: "esc", esc: "esc", "?": "?", "+": "+" };
+const AS_WRITTEN: Record<string, string> = { escape: "Esc", esc: "Esc", "?": "?", "+": "+" };
 const TABLE_KEY: Record<string, string> = { ctrl: "mod", return: "enter", "+": "plus" };
 
 /**
  * One chord of the keys table (`Ctrl+Enter`, `Shift+J`, `Ctrl++`,
  * `Ctrl+1…9`) as this platform writes it, through `keymap.label`: `⌘↩`,
  * `⇧J`, `⌘+`, `⌘1…9` on Apple platforms, `Ctrl+Enter` elsewhere. A single
- * key is a cap's ("j" is "J", "Down" "↓"); Escape is "esc" and "?" stays.
+ * key is a cap's ("j" is "J", "Down" "↓"); Escape is "Esc" and "?" stays.
  * Never "mod".
  */
 export function chordLabel(chord: string): string {
@@ -170,7 +180,11 @@ export function Kbd(props: KbdProps) {
         "rounded-[3px]",
       )}
     >
-      <Text class={cx(compact() ? TYPE.xxs : TYPE.sm, "leading-[135%]", TEXT.mono, props.variant === "strong" ? "text-bright" : compact() ? "text-text-secondary" : "text-foreground")}>
+      {/* No ligatures: a coding face fuses "Ctrl++" or "->" into one glyph, and a cap must show each key. */}
+      <Text
+        style={{ fontFeatureSettings: '"calt" 0, "liga" 0' }}
+        class={cx(compact() ? TYPE.xxs : TYPE.sm, "leading-[135%]", TEXT.mono, props.variant === "strong" ? "text-bright" : compact() ? "text-text-secondary" : "text-foreground")}
+      >
         {keyCapLabel(props.keys)}
       </Text>
     </View>

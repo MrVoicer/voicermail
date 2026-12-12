@@ -11,7 +11,7 @@
 // applies one, and the radius and mono family are set over it.
 //
 // Type: interface and message text are the system's sans (`font-sans` is
-// left to the system); key caps, times, counts and versions are `font-mono`,
+// left to the system); key caps and code are `font-mono` (times, counts and versions follow the interface font: TEXT.figures),
 // which follows Omarchy's `[font] family` where shell.toml names one.
 import { cleanup, effect, setColorScheme, setTheme, signal, token, untracked } from "nsh";
 import { Omarchy } from "nsh-omarchy";

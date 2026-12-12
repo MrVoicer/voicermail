@@ -69,7 +69,9 @@ export function SettingRow(props: SettingRowProps) {
       onLayout={(e) => narrow.set(e.bounds.size.width < scaled(SETTING_ROW_STACK_WIDTH))}
       class={cx(
         sizedBox("min-h-11", "min-h", 44),
-        "py-2.5 border-b border-border",
+        // Hairlines between rows only (Folio): the last row of a section
+        // leaves the space before the next heading clear.
+        "py-2.5 border-b border-divider last:border-b-0",
         stacked() ? "gap-2" : "flex-row items-center gap-6",
       )}
     >

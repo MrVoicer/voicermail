@@ -109,16 +109,16 @@ test("the sheet and the bar write keys their own way", () => {
 });
 
 test("hints offer what the place can do", () => {
-  expect(labels(keymap.hintsFor("list"))).toEqual(["j / k move", "e archive", "d trash", "Space select", "c compose"]);
+  expect(labels(keymap.hintsFor("list"))).toEqual(["j / k move", "e archive", "d trash", "Space select", "c compose", "? shortcuts"]);
   const selected = keymap.hintsFor("list", [], true);
-  expect(labels(selected)).toEqual(["j / k move", "e archive", "d trash", "v move to", "Space select", "c compose"]);
+  expect(labels(selected)).toEqual(["j / k move", "e archive", "d trash", "v move to", "Space select", "c compose", "? shortcuts"]);
   expect(keymap.hintsFor("list", ["move"], true).some((h) => h.key === "v")).toBe(false);
   expect(labels(keymap.hintsFor("list", [], true, { archive: "archive", trash: "untrash" })))
-    .toEqual(["j / k move", "e archive", "d restore", "v move to", "Space select", "c compose"]);
+    .toEqual(["j / k move", "e archive", "d restore", "v move to", "Space select", "c compose", "? shortcuts"]);
   expect(labels(keymap.hintsFor("reader", [], true, { archive: "unarchive", trash: "trash" })
     .filter((h) => h.key === "e" || h.key === "d"))).toEqual(["e move to inbox", "d trash"]);
   expect(keymap.hintsFor("list", ["archive", "star", "move"], true, { archive: "unarchive" }).map((h) => h.key))
-    .toEqual(["j / k", "d", "Space", "c"]);
+    .toEqual(["j / k", "d", "Space", "c", "?"]);
   expect(keymap.hintsFor("list", [], true, { archive: "untrash", trash: "unarchive" })).toEqual(selected);
   expect(keymap.hintsFor("compose").map((h) => h.label)).toEqual(["send", "close"]);
   expect(keymap.hintsFor("page").map((h) => h.label)).toEqual(["back"]);

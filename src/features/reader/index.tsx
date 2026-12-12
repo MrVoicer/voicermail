@@ -109,18 +109,10 @@ const notices = computed<NoticeItem[]>(() => {
       } : undefined,
     });
   }
-  return out.map((n) => ({ ...n, title: NOTICE_TITLE[n.id] ?? "Notice" }));
+  // One quiet line each (Folio): the tone icon and the words say what it is
+  // about; a heading over a single line was chrome that earned nothing.
+  return out;
 });
-
-/** Each notice's title on its panel's edge: what the notice is about. */
-const NOTICE_TITLE: Record<string, string> = {
-  heavy: "Large message",
-  "empty-reading": "Reader view",
-  "no-text": "Message",
-  "loading-images": "Remote images",
-  "failed-images": "Remote images",
-  unsubscribe: "Mailing list",
-};
 
 // ------------------------------------------------------------------ attachments
 
@@ -168,7 +160,7 @@ function Attachments(props: { onOpen: (attachment: Images.Attachment) => void })
                         onPress={() => props.onOpen(file())}
                       />
                     </View>
-                    <Text class={cx(TEXT.caption, TEXT.mono)}>{formatSize(file().size)}</Text>
+                    <Text class={cx(TEXT.caption, TEXT.figures)}>{formatSize(file().size)}</Text>
                     <ToolButton
                       label={reader.saving(String(file().attachmentId || "")) ? "Saving..." : "Save to Downloads"}
                       icon="download"
@@ -206,13 +198,6 @@ export function blankSubtitle(state: { loading: boolean; count: number; searchin
 function BlankSlate() {
   const searching = () => app.query() !== "";
   const count = () => listStore.messages().length;
-  const empty = () => !listStore.loading() && count() === 0;
-  // Three essentials; the status line and "?" carry the rest (one home per hint).
-  const legend = [
-    { keys: ["j", "k"], action: "Move through the list" },
-    { keys: ["enter"], action: "Open the selected message" },
-    { keys: ["c"], action: "Compose" },
-  ];
   const title = () => {
     const q = app.query();
     return searching() ? "\"" + (q.length > 36 ? q.substring(0, 35) + "…" : q) + "\"" : mailboxLabel();
@@ -225,24 +210,6 @@ function BlankSlate() {
         description={blankSubtitle({ loading: listStore.loading(), count: count(), searching: searching() })}
         icon={searching() ? "search" : "mail"}
       />
-      <If when={!empty()}>
-        <View class="gap-1.5" accessibilityLabel="Keyboard shortcuts">
-          <Each of={legend} key={(row) => row.action}>
-            {(row) => (
-              <View class="flex-row items-center gap-3">
-                <View class={cx(sizedBox("w-24", "w", 96), "flex-row justify-end gap-1")}>
-                  {row().keys.map((key) => <Kbd keys={key} />)}
-                </View>
-                <Text class={TEXT.caption}>{row().action}</Text>
-              </View>
-            )}
-          </Each>
-          <View class="flex-row items-center justify-center gap-1.5 pt-2">
-            <Kbd keys="?" />
-            <Text class={TEXT.caption}>every shortcut</Text>
-          </View>
-        </View>
-      </If>
     </View>
   );
 }

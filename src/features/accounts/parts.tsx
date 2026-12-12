@@ -114,7 +114,7 @@ export function Step(props: {
             props.done ? "bg-success/18" : "bg-foreground/8",
           )}
         >
-          <If when={props.done} else={<Text class={cx(TEXT.captionStrong, TEXT.mono)}>{props.number}</Text>}>
+          <If when={props.done} else={<Text class={cx(TEXT.captionStrong, TEXT.figures)}>{props.number}</Text>}>
             <Icon name="check" size={14} label="Done" />
           </If>
         </View>
@@ -139,7 +139,7 @@ export function NumberedList(props: { items: readonly string[] }) {
       <Each of={props.items as string[]} key={(item) => item}>
         {(item, index) => (
           <View class="flex-row gap-2">
-            <Text class={cx(TEXT.caption, TEXT.mono, "w-4")}>{String(index() + 1) + "."}</Text>
+            <Text class={cx(TEXT.caption, TEXT.figures, "w-4")}>{String(index() + 1) + "."}</Text>
             <Text class={cx(TEXT.caption, "flex-1 leading-relaxed")}>{item()}</Text>
           </View>
         )}

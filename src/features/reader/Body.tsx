@@ -256,7 +256,9 @@ export function Body(props: BodyProps) {
     const limit = mode() === "reader" ? readingMeasure(size()) : ORIGINAL_LIMIT;
     return Html.readingColumnWidth(props.width, limit);
   });
-  const offset = computed(() => (mode() === "reader" ? Html.readingColumnOffset(props.width, measure()) : 0));
+  // The reading column keeps its measure but starts on the pane's content
+  // edge, with the subject and the cards above it: one left spine (Folio).
+  const offset = () => 0;
   const html = computed(() => {
     const ready = reader.render();
     if (!ready) return "";
@@ -287,10 +289,12 @@ export function Body(props: BodyProps) {
       listItem: { fontSize: s, lineHeight: line },
       tableCell: { fontSize: s },
       tableHeaderCell: { fontSize: s },
-      heading1: h(1.6),
-      heading2: h(1.35),
-      heading3: h(1.2),
-      heading4: h(1.1),
+      // In Reader mode a message's headings stay under the subject (20pt
+      // over 15pt text): the sender's own layout keeps its larger scale.
+      heading1: h(mode() === "original" ? 1.6 : 1.25),
+      heading2: h(mode() === "original" ? 1.35 : 1.15),
+      heading3: h(mode() === "original" ? 1.2 : 1.07),
+      heading4: h(mode() === "original" ? 1.1 : 1),
       heading5: h(1),
       heading6: h(1),
       code: { fontSize: Math.round(s * 0.92) },

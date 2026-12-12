@@ -115,6 +115,7 @@ export function SettingsPage() {
                   testID={"settings-rail-" + section().id}
                   rovingKey={section().id}
                   label={section().title}
+                  iconSlot={false}
                   selected={current() === section().id}
                   onPress={() => go(section().id)}
                 />

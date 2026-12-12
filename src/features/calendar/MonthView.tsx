@@ -202,7 +202,7 @@ function MonthCell(props: {
       <View class="flex-row items-center justify-between px-2" style={{ height: CELL_HEAD() }}>
         <View class={cx(sizedBox("min-w-[20px]", "min-w", 20), sizedBox("h-[18px]", "h", 18), "px-1 items-center justify-center rounded-(--radius)",
           today() ? "bg-primary" : "")}>
-          <Text class={cx(TYPE.sm, TEXT.mono, today() ? "text-primary-foreground font-semibold"
+          <Text class={cx(TYPE.sm, TEXT.figures, today() ? "text-primary-foreground font-semibold"
             : props.day.inMonth ? "text-foreground" : "text-text-secondary")}>
             {String(props.day.day)}
           </Text>
@@ -283,11 +283,11 @@ function MonthChip(props: { event: CalendarEvent; narrow: boolean; onDragStart: 
       <View class={cx("w-[3px] self-stretch", tone().bar)} />
       {/* The time in mono; narrow, after the title, which matters more there. */}
       <If when={time() !== "" && !props.narrow}>
-        <Text class={cx(TYPE.sm, TEXT.mono, "text-text-secondary")}>{time()}</Text>
+        <Text class={cx(TYPE.sm, TEXT.figures, "text-text-secondary")}>{time()}</Text>
       </If>
       <Text class={titleClass()}>{eventTitle(props.event)}</Text>
       <If when={time() !== "" && props.narrow}>
-        <Text class={cx(TYPE.sm, TEXT.mono, "text-text-secondary pr-1")}>{time()}</Text>
+        <Text class={cx(TYPE.sm, TEXT.figures, "text-text-secondary pr-1")}>{time()}</Text>
       </If>
     </View>
   );

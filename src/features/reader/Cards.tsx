@@ -115,6 +115,8 @@ export function InviteCard(props: InviteCardProps) {
                 testID={"invite-" + choice().answer}
                 label={choice().label}
                 size="small"
+                // On the card's raised fill a raised chip vanishes: the page color stands out.
+                class="bg-background"
                 icon={props.response === choice().answer ? "check" : null}
                 selected={props.response === choice().answer}
                 disabled={props.sending}

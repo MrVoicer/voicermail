@@ -82,9 +82,18 @@ export function Header(props: HeaderProps) {
     <TitleBar title={null} class={cx(sizedBox("h-11", "h", 44), LINE.divider)}>
       <View class={cx("flex-1 flex-row items-center gap-3")}>
         <View class={cx("flex-row items-center gap-2 min-w-0")}>
-          <ReleasesSearch>
-            <AppMenu canQuit={props.canQuit} onQuit={props.onQuit} />
-          </ReleasesSearch>
+          {/* One column with a message open: the way back to the list takes
+              the menu's place, instead of a bar of its own over the reader. */}
+          <If
+            when={props.mode === "compact" && app.readerOpen() && !app.showPage() && !app.calendarVisible()}
+            else={
+              <ReleasesSearch>
+                <AppMenu canQuit={props.canQuit} onQuit={props.onQuit} />
+              </ReleasesSearch>
+            }
+          >
+            <ToolButton testID="reader-back" label="Back" icon="back" iconOnly shortcut="esc" onPress={() => app.back()} />
+          </If>
           <Breadcrumb compact={props.mode === "compact"} mailbox={props.mailbox} />
         </View>
         <View class="flex-1 flex-row justify-center">
@@ -111,7 +120,8 @@ export function Header(props: HeaderProps) {
               <Button
                 label="Compose"
                 icon="pencil"
-                size="small"
+                variant="ghost"
+                size="medium"
                 disabled={!ready()}
                 tooltip={<Tooltip label="Compose" shortcut="c" />}
                 onPress={() => {

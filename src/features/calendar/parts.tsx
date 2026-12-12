@@ -84,7 +84,7 @@ export function EventLine(props: {
       <View class={cx("w-[3px]", tone().bar)} />
       <View class="flex-1 gap-0.5 py-2 pr-3">
         <Text class={cx(TEXT.listTitle, "line-clamp-1", props.selected ? "text-bright font-semibold" : "font-medium")}>{eventTitle(props.event)}</Text>
-        <Text class={cx(TEXT.caption, TEXT.mono, "line-clamp-1")}>{props.when ?? rangeLabel(props.event)}</Text>
+        <Text class={cx(TEXT.caption, TEXT.figures, "line-clamp-1")}>{props.when ?? rangeLabel(props.event)}</Text>
       </View>
     </View>
   );

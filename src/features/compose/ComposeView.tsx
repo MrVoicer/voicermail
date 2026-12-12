@@ -8,7 +8,7 @@
 import { computed, effect, Image, keyboardFrame, untracked, platform, safeArea, Scroll, signal, Text, View, type InputRef, type JSX } from "nsh";
 import {
   ActionBar, ActionBarSpacer, Button, ChoiceDialog, cx, GlassGroup, IconButton, scaled, sizedBox, Icon, Input, Notice, Select, ShortcutTooltip,
-  Spinner, TextEditor, ToolButton, HEIGHT_PT, KeyHints, CLASS, FILL, LINE, RADIUS, TEXT,
+  Spinner, TextEditor, ToolButton, HEIGHT_PT, KeyHints, CLASS, FILL, LINE, RADIUS, TEXT, TYPE,
   textInputActive,
   touchUI,
 } from "../../ui";
@@ -119,7 +119,15 @@ export function ComposeView(props: ComposeViewProps) {
           <ToolButton testID="compose-back" label="Back" icon="back" iconOnly onPress={() => requestLeave()} />
         </Releases>
         {/* The title takes what the actions leave, on one line: Send stays on screen at any width. */}
-        <Text testID="compose-title" class={cx(TEXT.title, "px-1 flex-1 min-w-0 line-clamp-1")}>{compose.title()}</Text>
+        {/* The main window's breadcrumb (Header.tsx), so the top line reads the
+            same on every screen: "Voicermail / New message". */}
+        <View class="px-1 flex-1 min-w-0 flex-row items-center gap-2">
+          <If when={!props.windowed}>
+            <Text class={cx(TYPE.md, "text-text-secondary")}>Voicermail</Text>
+            <Text class={cx(TYPE.md, "text-text-faint")}>/</Text>
+          </If>
+          <Text testID="compose-title" role="header" class={cx(TYPE.md, "text-bright font-semibold flex-1 min-w-0 line-clamp-1")}>{compose.title()}</Text>
+        </View>
         <If when={!props.windowed && platform.desktop && !!props.onDetach}>
           <Releases>
             <ToolButton testID="compose-detach" label="Open in window..." icon="window" iconOnly onPress={() => props.onDetach?.()} />
@@ -293,7 +301,7 @@ export function ComposeView(props: ComposeViewProps) {
               ref={(node) => (subjectRef = node)}
               testID="compose-subject"
               value={compose.draft().subject}
-              placeholder={mobile ? "" : "Subject"}
+              placeholder=""
               variant={mobile ? "plain" : "default"}
               accessibilityLabel="Subject"
               onChange={(e) => update({ subject: e.value })}
@@ -507,7 +515,7 @@ function AttachmentRow(props: { file: Draft.Attachment; index: number }) {
         <Icon name="file" size={16} class="text-text-secondary" />
       </If>
       <Text class={cx(TEXT.body, "flex-1 min-w-0 line-clamp-1")}>{props.file.filename}</Text>
-      <Text class={cx(TEXT.caption, TEXT.mono)}>{Draft.formatSize(props.file.size)}</Text>
+      <Text class={cx(TEXT.caption, TEXT.figures)}>{Draft.formatSize(props.file.size)}</Text>
       <ToolButton
         label={`Remove ${props.file.filename}`}
         icon="close"

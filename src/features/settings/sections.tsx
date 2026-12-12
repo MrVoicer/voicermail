@@ -32,7 +32,7 @@ export function GeneralSection() {
       <SettingRow title="Version" description="Voicermail has no in-app updates: a new version is built from its source.">
         {/* One control group: under the words on a narrow page, the number stays beside its button. */}
         <View class="flex-row items-center gap-6">
-          <Text testID="settings-version-label" class={cx(TEXT.caption, TEXT.mono)}>
+          <Text testID="settings-version-label" class={cx(TEXT.caption, TEXT.figures)}>
             {appInfo().version ?? "unknown"}
           </Text>
         </View>

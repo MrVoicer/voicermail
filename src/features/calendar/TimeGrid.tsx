@@ -294,7 +294,7 @@ export function TimeGrid() {
                 <Text class={TEXT.caption}>{weekday(day())}</Text>
                 <View class={cx(sizedBox("min-w-[22px]", "min-w", 22), sizedBox("h-[20px]", "h", 20), "px-1 items-center justify-center rounded-(--radius)",
                   today() ? "bg-primary" : "")}>
-                  <Text class={cx(TYPE.md, TEXT.mono, today() ? "text-primary-foreground font-semibold" : "text-foreground")}>
+                  <Text class={cx(TYPE.md, TEXT.figures, today() ? "text-primary-foreground font-semibold" : "text-foreground")}>
                     {String(day().day)}
                   </Text>
                 </View>
@@ -370,8 +370,8 @@ export function TimeGrid() {
                   // edge: it sits just inside it instead, so the first hour
                   // in view is named too.
                   && hour() * hourHeight() >= scrolledTo() - 1}>
-                  <Text class={cx(TEXT.caption, TEXT.mono, "absolute right-2 line-clamp-1")}
-                    style={{ top: Math.max(hour() * hourHeight() - scaled(9), scrolledTo()) }}>
+                  <Text class={cx(TEXT.caption, TEXT.figures, "absolute right-2 line-clamp-1")}
+                    style={{ top: Math.max(Math.round(hour() * hourHeight()) - scaled(9), scrolledTo()) }}>
                     {railLabel(hour(), localeHourCycle())}
                   </Text>
                 </If>
@@ -414,8 +414,11 @@ export function TimeGrid() {
             {/* Hour lines */}
             <Each of={Array.from({ length: HOURS }, (_, hour) => hour)} key="index">
               {(hour) => (
-                <View class={cx("absolute left-0 right-0 h-px", hour() % hourLabelStep() === 0 ? "bg-border" : "bg-border/50")}
-                  style={{ top: hour() * hourHeight() }} />
+                // Whole points, so every line covers the same pixels (a
+                // fractional top blurs some lines heavier than others), in the
+                // quiet divider color (Folio's hairlines).
+                <View class={cx("absolute left-0 right-0 h-px", hour() % hourLabelStep() === 0 ? "bg-divider" : "bg-divider/50")}
+                  style={{ top: Math.round(hour() * hourHeight()) }} />
               )}
             </Each>
             <View class="absolute inset-0 flex-row">
@@ -606,7 +609,9 @@ function EventCard(props: {
   const laneWidth = () => Math.max(0, props.columnWidth - 6) / Math.max(1, props.item.lanes);
   const left = () => 2 + props.item.lane * laneWidth();
   const width = () => Math.max(0, props.item.span * laneWidth() - (props.item.lane + props.item.span < props.item.lanes ? 2 : 0));
-  const showsTime = () => height() >= scaled(34);
+  // The time only where it fits whole: a cut "2:30…" says less than none
+  // (the tooltip and the accessibility label still carry it).
+  const showsTime = () => height() >= scaled(34) && width() >= scaled(104);
   const tight = () => height() - 2 < scaled(16) + 4;
   // A narrow card keeps its title to one line rather than breaking words; a
   // second line is only taken when the time still fits below it.
@@ -631,10 +636,11 @@ function EventCard(props: {
       style={{ position: "absolute", top: top() + 1, height: Math.max(2, height() - 2), left: left(), width: width(),
         opacity: props.dragging ? 0.35 : 1, translate: [panX, panY], zIndex: props.dragging ? 3 : 0,
         cursor: props.hoveredEdge ? "ns-resize" : canMove() ? "grab" : "pointer" }}
-      class={cx("flex-row rounded-(--radius) overflow-hidden border", CLASS.wash, CLASS.fade,
-        "border-transparent", selected() ? tone().fillSelected : tone().fill,
-        "hover:border-rule-strong focus-visible:border-primary")}
+      // Opaque under its tint: the hour lines never show through a card.
+      class={cx("flex-row rounded-(--radius) overflow-hidden border bg-background", CLASS.wash, CLASS.fade,
+        "border-transparent hover:border-rule-strong focus-visible:border-primary")}
     >
+      <View class={cx("absolute inset-0", selected() ? tone().fillSelected : tone().fill)} />
       <View class={cx("w-[3px]", tone().bar)} />
       {/* A card shorter than a caption line (a half hour at a small hour
           height, or a large base size) centres one tight line, so neither
@@ -648,7 +654,7 @@ function EventCard(props: {
           {eventTitle(event())}
         </Text>
         <If when={showsTime()}>
-          <Text class={cx(TEXT.caption, TEXT.mono, "line-clamp-1")}>
+          <Text class={cx(TEXT.caption, TEXT.figures, "line-clamp-1")}>
             {props.saving ? "Saving · " + rangeLabel(event()) : rangeLabel(event())}
           </Text>
         </If>

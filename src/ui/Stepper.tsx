@@ -65,7 +65,7 @@ export function Stepper(props: StepperProps) {
           props.disabled ? "opacity-50" : "",
         )}
       >
-        <Text class={cx(TYPE.md, TEXT.mono, "text-foreground")}>{props.value}</Text>
+        <Text class={cx(TYPE.md, TEXT.figures, "text-foreground")}>{props.value}</Text>
       </View>
       <StepButton
         dir={1}

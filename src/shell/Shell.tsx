@@ -252,9 +252,9 @@ function MailPanes(props: { compact: boolean; phone: boolean }) {
         </SplitPanel>
         <SplitPanel testID="reader-pane" visible={readerShown()} minSize={LIST.readerMin * uiScale()}>
           <View class="flex-1">
-            {/* One column: the reader's Back bar does what Escape does here,
-                one step back off the reader to the list. */}
-            <Reader onBack={props.compact && !props.phone ? () => app.back() : undefined} />
+            {/* One column: the header's back arrow (Header.tsx) does what
+                Escape does here, one step back off the reader to the list. */}
+            <Reader />
           </View>
         </SplitPanel>
       </SplitPane>

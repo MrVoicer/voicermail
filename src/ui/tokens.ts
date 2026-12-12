@@ -149,8 +149,12 @@ export const TEXT = {
   secondary: "text-text-secondary",
   faint: "text-text-faint",
   bright: "text-bright",
-  /** Key caps, times, counts and versions. */
+  /** Key caps and code: the theme's monospace. */
   mono: "font-mono tabular-nums",
+  /** Times, dates, counts, sizes and versions: the interface's own family
+   * (Inter, or mono under the Mono setting) with even-width digits. One
+   * family per screen (Folio). */
+  figures: "font-sans tabular-nums",
   danger: "text-danger",
   warning: "text-warning",
   success: "text-success",

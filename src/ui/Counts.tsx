@@ -37,7 +37,7 @@ export function CountBadge(props: CountBadgeProps) {
         accessibilityLabel={props.noun ? `${text()} ${props.noun}` : text()}
         class={cx(
           TYPE.sm, "text-right",
-          TEXT.mono,
+          TEXT.figures,
           props.variant === "quiet" ? "text-text-secondary" : "text-primary font-bold",
         )}
       >

@@ -171,7 +171,7 @@ export function Header(props: HeaderProps) {
           {(kind) => <Recipients kind={kind()} summary={props.summary} width={props.width} align={align()} note={props.note} />}
         </Each>
         <If when={time() !== ""}>
-          <Text testID="reader-time" class={cx(TEXT.caption, TEXT.mono)} style={{ textAlign: align() }}>
+          <Text testID="reader-time" class={cx(TEXT.caption, TEXT.figures)} style={{ textAlign: align() }}>
             {time()}
           </Text>
         </If>
@@ -192,7 +192,7 @@ export function Header(props: HeaderProps) {
             </View>
           </If>
           <If when={time() !== ""}>
-            <Text testID="reader-time" class={cx(TEXT.caption, TEXT.mono, "shrink-0")} style={{ textAlign: align() }}>
+            <Text testID="reader-time" class={cx(TEXT.caption, TEXT.figures, "shrink-0")} style={{ textAlign: align() }}>
               {time()}
             </Text>
           </If>

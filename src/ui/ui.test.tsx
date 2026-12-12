@@ -150,7 +150,7 @@ test("skeletons and loading rows are announced as busy", async () => {
 test("key hints and avatars read from their data", async () => {
   const app = await open(GALLERY, SIZE);
   await app.waitFor("id:hints");
-  for (const word of ["j / k", "move", "enter", "open", "archive"]) expect(app.texts()).toContain(word);
+  for (const word of ["j / k", "move", "Enter", "open", "archive"]) expect(app.texts()).toContain(word);
   expect(app.texts()).toContain("A");
   expect(app.accessibility("id:avatar-name")?.label).toBe("Ada Lovelace");
 });
@@ -722,8 +722,8 @@ test("chords read as this platform writes them, never mod", () => {
   expect(chordLabel("Ctrl++")).toBe(apple ? "⌘+" : "Ctrl++");
   expect(chordLabel("Ctrl+1…9")).toBe(apple ? "⌘1…9" : "Ctrl+1…9");
   expect(chordLabel("Alt+1…0")).toBe(apple ? "⌥1…0" : "Alt+1…0");
-  expect(chordLabel("Esc")).toBe("esc");
-  expect(chordLabel("Escape")).toBe("esc");
+  expect(chordLabel("Esc")).toBe("Esc");
+  expect(chordLabel("Escape")).toBe("Esc");
   expect(chordLabel("?")).toBe("?");
   expect(chordLabel("j")).toBe("J");
   expect(chordLabel("Space")).toBe(apple ? "Space" : "Space");

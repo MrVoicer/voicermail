@@ -79,7 +79,7 @@ export function Titled(props: TitledProps) {
 export interface FinderPanelProps extends Omit<TitledProps, "trailing"> {
   // `focusWithin` defaults to true here: a finder's field draws no border of
   // its own (Input `variant="plain"`), so the panel's line is its focus.
-  /** The count on the top edge at the right ("3 / 12"), in mono caption. */
+  /** The count on the heading's line at the right ("3 / 12"), a caption in even-width figures. */
   count?: string | null;
 }
 
@@ -91,7 +91,7 @@ export function FinderPanel(props: FinderPanelProps) {
       focusWithin={props.focusWithin ?? true}
       trailing={
         props.count ? (
-          <Text testID={props.testID ? `${props.testID}-count` : undefined} class={cx(TEXT.caption, TEXT.mono)}>
+          <Text testID={props.testID ? `${props.testID}-count` : undefined} class={cx(TEXT.caption, TEXT.figures)}>
             {props.count}
           </Text>
         ) : undefined

@@ -5,7 +5,7 @@
 import { cleanup, effect, signal, Text, untracked, View } from "nsh";
 import { app } from "../app/store";
 import { keyReport, registerEscape } from "../keys/commands";
-import { FILL, IconButton, Input, RADIUS, scaled, Spinner, TEXT, Tooltip, cx } from "../ui";
+import { FILL, HEIGHT_PT, IconButton, Input, RADIUS, scaled, Spinner, TEXT, Tooltip, cx } from "../ui";
 import { Icon } from "../ui/Icon";
 
 export const SEARCH_PLACEHOLDER = "Search mail";
@@ -128,7 +128,10 @@ export function SearchBar(props: SearchBarProps = {}) {
       class={cx(
         "flex-row items-center gap-1 pl-2.5 pr-1 border border-transparent focus-within:border-primary",
         RADIUS,
-        "bg-surface-raised/60 hover:bg-surface-raised",
+        // One control height across the header (the toolbar buttons are medium),
+        // and a quiet fill at rest that firms up under the pointer.
+        `h-[${Math.round(scaled(HEIGHT_PT.medium))}px]`,
+        "bg-surface-raised/40 hover:bg-surface-raised/70",
       )}
       onLayout={(e) => width.set(e.bounds.size.width)}
       onFocusIn={() => app.setSearchFocused(true)}

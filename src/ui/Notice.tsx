@@ -14,7 +14,7 @@ import { scaled } from "./font";
 import { Icon, type IconKey } from "./Icon";
 import { enterRise } from "./motion";
 import { Titled } from "./Titled";
-import { cx, FILL, LINE, RADIUS, TEXT, TONE_TEXT, TYPE, sizedBox, type Tone } from "./tokens";
+import { cx, FILL, RADIUS, TEXT, TONE_TEXT, TYPE, sizedBox, type Tone } from "./tokens";
 
 type ViewStyleProp = ReturnType<typeof createMotion>["style"];
 
@@ -132,13 +132,13 @@ function PlainNotice(props: NoticeProps & { tone: Tone; role: "alert" | undefine
       testID={props.testID}
       role={props.role}
       style={props.style}
-      class={cx(sizedBox("min-h-[30px]", "min-h", 30), "flex-row items-center gap-2 py-1 pl-3 pr-1.5", FILL.raised, LINE.border, RADIUS)}
+      class={cx(sizedBox("min-h-[30px]", "min-h", 30), "flex-row items-center gap-2 py-1 pl-3 pr-1.5", "bg-surface-raised/50", RADIUS)}
     >
       <NoticeBody
         stacked={props.stacked}
         hasActions={!!props.action}
         icon={<Icon name={props.icon ?? TONE_ICON[props.tone]} size={14} class={TONE_TEXT[props.tone]} />}
-        text={<Text accessibilityLabel={props.text} class={cx(TEXT.caption, "flex-1 line-clamp-3")}>{props.shownText}</Text>}
+        text={<Text accessibilityLabel={props.text} class={cx(TYPE.sm, "text-foreground flex-1 line-clamp-3")}>{props.shownText}</Text>}
         actions={props.actions}
       />
     </View>
