@@ -399,6 +399,8 @@ export interface DayLane {
   span: number;
   /** Drawn indented over the events to its left (it starts well after them). */
   indent?: boolean;
+  /** Has an indented event over its lower part: its title keeps to the top. */
+  covered?: boolean;
 }
 
 /** One week's piece of an event that spans days, in the month grid. */

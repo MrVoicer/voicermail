@@ -1359,7 +1359,7 @@ export function weekNowOffset(days: DayBounds[] | null | undefined, firstHour: n
 //
 // Answers [{event, lane, lanes, span}] in the order the events came; a caller
 // places an event at lane / lanes of the column, span / lanes wide.
-export function dayLanes(events: CalendarEvent[] | null | undefined, day: DayBounds, hourHeight?: number): DayLane[] {
+export function dayLanes(events: CalendarEvent[] | null | undefined, day: DayBounds, hourHeight?: number, titleRoom?: number): DayLane[] {
   var height = Math.max(1, Number(hourHeight) || 60)
   var values = Array.isArray(events) ? events : []
   var items: DayLaneItem[] = []
@@ -1403,11 +1403,12 @@ export function dayLanes(events: CalendarEvent[] | null | undefined, day: DayBou
       out.push(item)
     }
     // Cascade (as calendars draw a later meeting over an earlier one): an
-    // event that starts a half hour or more after everything it overlaps in
+    // event that starts a half hour (and a title's height) or more after everything it overlaps in
     // the lanes to its left is indented over them rather than squeezed beside
     // them, and an event whose overlaps to its right are all indented keeps
     // the column's full width, its title clear above them.
-    var room = height / 2
+    // At least a half hour, and at least the earlier card's title line.
+    var room = Math.max(height / 2, Number(titleRoom) || 0)
     var overlaps = function(a: DayLaneItem, b: DayLaneItem) { return a.start < b.end && b.start < a.end }
     for (var x = 0; x < cluster.length; x++) {
       var it = cluster[x]
@@ -1428,7 +1429,7 @@ export function dayLanes(events: CalendarEvent[] | null | undefined, day: DayBou
         var hi = cluster[v]
         if (hi.lane > low2.lane && overlaps(hi, low2)) { any = true; if (!hi.indent) clear = false }
       }
-      if (any && clear) low2.span = low2.lanes - low2.lane
+      if (any && clear) { low2.span = low2.lanes - low2.lane; low2.covered = true }
     }
     cluster = []
     laneEnds = []
@@ -1449,6 +1450,7 @@ export function dayLanes(events: CalendarEvent[] | null | undefined, day: DayBou
   return out.map(function(item) {
     var placed: DayLane = { event: item.event, lane: item.lane, lanes: item.lanes, span: item.span }
     if (item.indent) placed.indent = true
+    if (item.covered) placed.covered = true
     return placed
   })
 }

@@ -546,7 +546,9 @@ function DayColumn(props: {
   const width = signal(0);
   const today = () => props.day.isoDate === view.todayIso();
   const lanes = computed(() => Calendar.dayLanes(Calendar.eventsOnDay(props.events, props.day), props.day,
-    props.hourHeight) as Array<{ event: CalendarEvent; lane: number; lanes: number; span: number }>);
+    // A cascade leaves the earlier card's title whole: its glyphs, set at the
+    // card's top edge (see `covered`).
+    props.hourHeight, scaled(15)) as Array<{ event: CalendarEvent; lane: number; lanes: number; span: number; indent?: boolean; covered?: boolean }>);
   const now = () => Calendar.nowOffset(props.day, 0, HOURS, props.hourHeight, controller.nowMs()) as number;
   // The column holding a dragged card paints over its neighbours, so the
   // card stays visible as it crosses into them.
@@ -598,7 +600,7 @@ function DayColumn(props: {
 }
 
 function EventCard(props: {
-  item: { event: CalendarEvent; lane: number; lanes: number; span: number; indent?: boolean };
+  item: { event: CalendarEvent; lane: number; lanes: number; span: number; indent?: boolean; covered?: boolean };
   day: Day;
   columnWidth: number;
   hourHeight: number;
@@ -642,7 +644,8 @@ function EventCard(props: {
   // is wider), plus the bar and the card's margins.
   const timeText = () => (props.saving ? "Saving · " : "") + cardRangeLabel(event());
   const timeWidth = () => timeText().length * scaled(11) * (interfaceFontChoice() === "mono" ? 0.62 : 0.55) + 3 + 2 * props.cardMargin + 4;
-  const showsTime = () => height() >= scaled(34) && width() >= timeWidth();
+  // Not under a cascaded card, where the line would be half hidden.
+  const showsTime = () => !props.item.covered && height() >= scaled(34) && width() >= timeWidth();
   // A title wraps only where its longest word fits whole on a line (a narrow
   // card would otherwise break "Overlap" into "Overla / p").
   const charWidth = () => scaled(13) * (interfaceFontChoice() === "mono" ? 0.62 : 0.56);
@@ -684,7 +687,8 @@ function EventCard(props: {
           Latin descenders nor CJK glyphs are cut. */}
       <View class={cx("flex-1 overflow-hidden", tight() ? "justify-center" : "")}
         style={{ paddingLeft: props.cardMargin, paddingRight: props.cardMargin,
-          paddingTop: tight() ? 0 : Math.min(props.cardMargin, Math.max(0, (height() - scaled(16)) / 2)) }}>
+          // Under a cascaded card the title sits at the top edge, clear of it.
+          paddingTop: tight() ? 0 : props.item.covered ? 1 : Math.min(props.cardMargin, Math.max(0, (height() - scaled(16)) / 2)) }}>
         <Text class={cx(TYPE.sm, selected() ? "text-bright font-semibold" : "text-foreground font-medium",
           // A second title line wherever the card is tall enough for it, but
           // never in a narrow one, where it would break a word in two.
