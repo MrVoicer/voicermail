@@ -493,7 +493,9 @@ export function ListRow(props: ListRowProps) {
       {/* Lines of one message sit close (2pt); rows are set apart by the
           row's own padding, so the eye finds the next message at once. */}
       <View class={cx("flex-1 min-w-0 gap-0.5")}>
-        <View class={cx("relative flex-row items-baseline gap-2")}>
+        {/* Centred, not baseline-aligned: a star's box would otherwise set the
+            baseline, and a starred row's sender sit lower than the rest. */}
+        <View class={cx("relative flex-row items-center gap-2")}>
           {/* The dot centred in its lane before the text, on the overline's line. */}
           <View
             testID={props.testID ? `${props.testID}-dot` : undefined}

@@ -82,7 +82,10 @@ export function Header(props: HeaderProps) {
     <View onLayout={(e) => height.set(e.bounds.size.height)}>
     <TitleBar title={null} class={cx(sizedBox("h-11", "h", 44), LINE.divider)}>
       <View class={cx("flex-1 flex-row items-center gap-3")}>
-        <View class={cx("flex-row items-center gap-2 min-w-0", wide() ? "flex-1 basis-0" : "")}>
+        {/* Folio's one left spine: the menu glyph on the sidebar icons' axis
+            (2.5pt left of the bar's inset) and "Voicermail" on the sidebar
+            labels' edge (41pt in), so header and sidebar share both lines. */}
+        <View class={cx("flex-row items-center min-w-0", wide() ? "flex-1 basis-0" : "")} style={{ marginLeft: -scaled(2.5) }}>
           {/* One column with a message open: the way back to the list takes
               the menu's place, instead of a bar of its own over the reader. */}
           <If
@@ -95,7 +98,9 @@ export function Header(props: HeaderProps) {
           >
             <ToolButton testID="reader-back" label="Back" icon="back" iconOnly shortcut="esc" onPress={() => app.back()} />
           </If>
-          <Breadcrumb compact={props.mode === "compact"} mailbox={props.mailbox} />
+          <View style={{ marginLeft: scaled(2) }} class="min-w-0 shrink">
+            <Breadcrumb compact={props.mode === "compact"} mailbox={props.mailbox} />
+          </View>
         </View>
         {/* Wide: the search sits on the window's centre line (the two sides
             share the rest equally), wherever the breadcrumb ends. */}

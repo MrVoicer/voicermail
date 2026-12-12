@@ -213,7 +213,7 @@ export function ComposeView(props: ComposeViewProps) {
         <View desktop={{ windowDrag: true }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background">
           {/* The shell header's height and rule (44pt, the divider), so the
               page does not jump a point when a draft opens. */}
-          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0}>{bar()}</ActionBar>
+          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(20)}>{bar()}</ActionBar>
         </View>
       </If>
 

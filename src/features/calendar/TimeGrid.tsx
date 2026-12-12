@@ -284,10 +284,9 @@ export function TimeGrid() {
       {/* Day headers */}
       {/* The header's and the all-day lane's bottoms are structural lines
           (the divider); day columns and hour lines stay content borders. */}
-      {/* Rules end where the hour lines do, before the scrollbar's gutter,
-          and a hairline closes the grid on the right. */}
+      {/* Rules end where the hour lines do, before the scrollbar's gutter. */}
       <View class="flex-row" style={{ height: HEADER() }}>
-        <View class={cx("flex-1 flex-row border-b border-r", LINE.divider)}>
+        <View class={cx("flex-1 flex-row border-b", LINE.divider)}>
         <View style={{ width: RAIL() }} />
         <Each of={days()} key={(day: Day) => day.isoDate}>
           {(day) => {
@@ -312,7 +311,7 @@ export function TimeGrid() {
 
       {/* All-day lane */}
       <View class={cx("flex-row", CLASS.fade)} style={{ height: allDayHeight() }}>
-        <View class={cx("flex-1 flex-row border-b border-r", LINE.divider)}>
+        <View class={cx("flex-1 flex-row border-b", LINE.divider)}>
         <View style={{ width: RAIL() }} class="items-end justify-start pt-1.5 pr-2">
           <Text class={TEXT.caption}>all-day</Text>
         </View>
@@ -428,7 +427,6 @@ export function TimeGrid() {
                   style={{ top: Math.round(hour() * hourHeight()), height: 1 }} />
               )}
             </Each>
-            <View class="absolute top-0 bottom-0 right-0 w-px bg-divider" />
             <View class="absolute inset-0 flex-row">
               <Each of={days()} key={(day: Day) => day.isoDate}>
                 {(day, column) => (

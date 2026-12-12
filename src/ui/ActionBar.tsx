@@ -45,6 +45,9 @@ export interface ActionBarProps {
    * `TitleBar`, and the Toolbar elsewhere. STOPGAP, see below.
    */
   inTitleBar?: boolean;
+  /** The bar's side padding in points (default 12): a pane passes its content
+   * inset less a ToolButton's glyph inset, so the end glyphs sit on its edges. */
+  inset?: number;
   testID?: string;
 }
 
@@ -56,7 +59,8 @@ export function ActionBar(props: ActionBarProps) {
   const inBand = TitleBandContext();
   const barClass = () =>
     cx(
-      sizedBox("h-11", "h", 44), "flex-row items-center gap-1 px-3 bg-background",
+      sizedBox("h-11", "h", 44), "flex-row items-center gap-1 bg-background",
+      props.inset == null ? "px-3" : `px-[${props.inset}px]`,
       props.edge === "none" ? "" : props.edge === "top" ? "border-b border-divider" : "border-t border-divider",
     );
   // STOPGAP (NSH issue draft: scratchpad nsh-issue-titlebar-press.md, second

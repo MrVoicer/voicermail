@@ -106,10 +106,11 @@ for (const [base, entry] of [["14", "./fixtures/PreviewDark.tsx"], ["16", "./fix
     const line = bar.y + 1 + (bar.height - 1) / 2;
     const off = (v: { y: number; height: number }) => Math.round(Math.abs(center(v) - line) * 2) / 2;
     expect([off(reply), off(mode), off(browser)].map((d) => d <= 0.5)).toEqual([true, true, true]);
-    // Inside the bar, and the last control ends at the bar's trailing padding.
+    // Inside the bar, and the last control ends at the bar's trailing padding
+    // (the page's inset less a button's glyph inset, so its glyph is on the page's edge).
     expect(mode.height <= bar.height && browser.height <= bar.height).toBe(true);
     const trailing = bar.x + bar.width - (browser.x + browser.width);
-    expect(trailing >= 8 && trailing <= 16 ? "ok" : "trailing " + trailing).toBe("ok");
+    expect(trailing >= 8 && trailing <= 22 ? "ok" : "trailing " + trailing).toBe("ok");
     expect(mode.x + mode.width <= browser.x).toBe(true);
     assertGuarded(guard);
   });

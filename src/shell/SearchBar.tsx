@@ -129,9 +129,11 @@ export function SearchBar(props: SearchBarProps = {}) {
         "flex-row items-center gap-1 pl-2.5 pr-1 border border-transparent focus-within:border-primary",
         RADIUS,
         // One control height across the header (the toolbar buttons are medium),
-        // and a quiet fill at rest that firms up under the pointer.
+        // and no box at rest (Folio's header holds no boxed control): the
+        // icon and words say what it is; the fill comes under the pointer
+        // and stays while it has the focus or a query.
         `h-[${Math.round(scaled(HEIGHT_PT.medium))}px]`,
-        "bg-surface-raised/40 hover:bg-surface-raised/70",
+        app.searchFocused() || app.query() !== "" ? "bg-surface-raised/60" : "bg-transparent hover:bg-surface-raised/50",
       )}
       onLayout={(e) => width.set(e.bounds.size.width)}
       onFocusIn={() => app.setSearchFocused(true)}

@@ -57,7 +57,7 @@ export function ShortcutHelp() {
       {/* One grid: the key lane is as wide as the sheet's widest row of caps,
           measured, so every column's actions start at one offset; the body
           starts on the title's edge. */}
-      <View class={cx("flex-row gap-8 pb-8")}>
+      <View class={cx("flex-row gap-6 pb-8")}>
         <Each of={columns()} key="index">
           {(column) => {
             return (
@@ -69,7 +69,7 @@ export function ShortcutHelp() {
                       <Text class={TEXT.section} role="header">{group().name}</Text>
                       <Each of={group().rows} key="index">
                         {(row) => (
-                          <View class={cx("flex-row items-start gap-4")}>
+                          <View class={cx("flex-row items-start gap-3")}>
                             <View style={{ minWidth: widest() }}>
                               {/* One cap per key, as this platform writes it (⇧J, ⌘↩). */}
                               <View

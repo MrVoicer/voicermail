@@ -216,7 +216,7 @@ function BlankSlate() {
 
 // ------------------------------------------------------------------ footer
 
-function Footer(props: { compact: boolean }) {
+function Footer(props: { compact: boolean; inset: number }) {
   const id = () => reader.id();
   const summary = () => reader.summary();
   const archiveAction = computed(() => {
@@ -276,7 +276,7 @@ function Footer(props: { compact: boolean }) {
   // desktop the actions keep together at the start and the menu ends the bar.
   const gap = () => (touchUI() ? <ActionBarSpacer /> : null);
   const compactBar = () => (
-    <ActionBar label="Message actions" edge="bottom" testID="reader-actions">
+    <ActionBar label="Message actions" edge="bottom" testID="reader-actions" inset={props.inset}>
       <If when={answering()}>
         {reply()}
         {gap()}
@@ -334,7 +334,7 @@ function Footer(props: { compact: boolean }) {
   );
   return (
     <If when={!props.compact} else={compactBar()}>
-      <ActionBar label="Message actions" edge="bottom" testID="reader-actions">
+      <ActionBar label="Message actions" edge="bottom" testID="reader-actions" inset={props.inset}>
         <If when={answering()}>
           <ActionBarGroup label="Answer">
             {reply()}
@@ -499,7 +499,8 @@ function Message() {
           </If>
         </View>
       </Scroll>
-      <Footer compact={compact()} />
+      {/* The bar's end glyphs on the page's edges: its inset less a ToolButton's 7pt. */}
+      <Footer compact={compact()} inset={Math.max(0, inset() - scaled(7))} />
     </View>
   );
 }
