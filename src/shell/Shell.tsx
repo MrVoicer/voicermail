@@ -153,7 +153,8 @@ export function Shell(props: ShellProps) {
       }}
     >
       <If when={!app.composing()}>
-        <If when={phone()} else={<Header mode={mode()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} mailbox={mailboxTitle} />}>
+        <If when={phone()} else={<Header mode={mode()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} mailbox={mailboxTitle}
+          listStart={() => (sidebarVisible(state()) && !app.sidebarCollapsed() ? sidebarWidthFor(prefs.sidebarWidth(), false, uiScale()) + 1 : 0)} />}>
           <MobileNavBar body={body()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} />
         </If>
       </If>

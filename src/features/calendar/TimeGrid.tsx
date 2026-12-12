@@ -76,8 +76,15 @@ export function TimeGrid() {
   const timelineHeight = () => Math.max(0, viewport().height - HEADER() - allDayHeight());
   const automatic = () => Calendar.automaticHourHeight(timelineHeight() + allDayHeight() - 32,
     scaled(Calendar.HOUR_HEIGHT_USUAL), Math.max(scaled(Calendar.HOUR_HEIGHT_READABLE), CAPTION() * 2.5)) as number;
-  const hourHeight = computed(() => Math.max(timelineHeight() / HOURS,
-    controller.hourHeight() > 0 ? controller.hourHeight() : automatic()));
+  // Snapped down to a multiple of 4pt (5 device px at 1.25x, 8 at 2x), so
+  // every hour line falls on a whole pixel and the rows share one pitch; the
+  // exact height only where a snapped grid would not fill the view.
+  const hourHeight = computed(() => {
+    const exact = Math.max(timelineHeight() / HOURS,
+      controller.hourHeight() > 0 ? controller.hourHeight() : automatic());
+    const snapped = Math.floor(exact / 4) * 4;
+    return snapped > 0 && snapped * HOURS >= timelineHeight() ? snapped : exact;
+  });
   const hourLabelStep = () => hourHeight() < CAPTION() ? 2 : 1;
   const hourScale = () => Math.min(1, hourHeight() / 60);
   const resizeEdge = () => 9 * hourScale();

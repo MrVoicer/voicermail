@@ -17,6 +17,9 @@ export interface HeaderProps {
   /** The open mailbox's name for the breadcrumb ("Inbox", a label's leaf).
    * Given by the shell, so the header itself never loads the mailbox store. */
   mailbox?: () => string;
+  /** Where the message list starts (the sidebar's width, its divider
+   * included), 0 without a sidebar: the search sits over the list it filters. */
+  listStart?: () => number;
 }
 
 const height = signal(0);
@@ -74,6 +77,9 @@ function Breadcrumb(props: { compact: boolean; mailbox?: () => string }) {
 
 export function Header(props: HeaderProps) {
   const wide = () => props.mode !== "compact";
+  // Over the list it filters: the field's box on the list rows' selection
+  // fill (7pt inside the column), box on box. Without a sidebar, centred.
+  const listStart = () => (wide() && mailTools() ? props.listStart?.() ?? 0 : 0);
   cleanup(() => height.set(0));
   const mailTools = () => !app.showPage() && !app.composing() && !app.calendarVisible();
   const ready = () => app.accounts().length > 0;
@@ -85,7 +91,8 @@ export function Header(props: HeaderProps) {
         {/* Folio's one left spine: the menu glyph on the sidebar icons' axis
             (2.5pt left of the bar's inset) and "Voicermail" on the sidebar
             labels' edge (41pt in), so header and sidebar share both lines. */}
-        <View class={cx("flex-row items-center min-w-0", wide() ? "flex-1 basis-0" : "")} style={{ marginLeft: -scaled(2.5) }}>
+        <View class={cx("flex-row items-center min-w-0", wide() && listStart() === 0 ? "flex-1 basis-0" : "")}
+          style={listStart() > 0 ? { marginLeft: -scaled(2.5), width: listStart() + scaled(7) - scaled(12) - scaled(12) + scaled(2.5) } : { marginLeft: -scaled(2.5) }}>
           {/* One column with a message open: the way back to the list takes
               the menu's place, instead of a bar of its own over the reader. */}
           <If
@@ -115,7 +122,7 @@ export function Header(props: HeaderProps) {
           <View class="flex-1 basis-0" />
         </If>
         <If when={mailTools()}>
-          <View class={cx("flex-row items-center justify-end gap-2", wide() ? "flex-1 basis-0" : "")}>
+          <View class={cx("flex-row items-center justify-end gap-2", wide() ? "flex-1 basis-0" : "", listStart() > 0 ? "flex-grow" : "")}>
             <ReleasesSearch>
               <ToolButton
                 icon="refresh"

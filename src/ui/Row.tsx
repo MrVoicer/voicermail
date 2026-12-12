@@ -504,15 +504,22 @@ export function ListRow(props: ListRowProps) {
           >
             <UnreadDot unread={!!props.unread} size="small" />
           </View>
-          <Text
-            class={cx(
-              TYPE.md,
-              "flex-1 min-w-0 line-clamp-1",
-              props.unread ? "font-semibold" : "", props.selected ? SELECTED_TEXT : props.unread ? "text-foreground" : "text-text-secondary",
-            )}
-          >
-            {props.overline ?? ""}
-          </Text>
+          {/* The conversation's count beside its sender ("Grace Hopper 3"),
+              not among the meta, where a bare digit reads as part of the time. */}
+          <View class="flex-1 min-w-0 flex-row items-center gap-1.5">
+            <Text
+              class={cx(
+                TYPE.md,
+                "shrink min-w-0 line-clamp-1",
+                props.unread ? "font-semibold" : "", props.selected ? SELECTED_TEXT : props.unread ? "text-foreground" : "text-text-secondary",
+              )}
+            >
+              {props.overline ?? ""}
+            </Text>
+            <If when={(props.threadCount ?? 0) > 1}>
+              <ThreadCount count={props.threadCount!} testID={props.testID ? `${props.testID}-thread` : undefined} />
+            </If>
+          </View>
           {/* The trailing metadata, ending on the row's trailing edge. Quick
               actions take its place while they show. */}
           <View
@@ -520,9 +527,6 @@ export function ListRow(props: ListRowProps) {
             class={cx("flex-row items-center gap-2", laneActions() ? metaHidden() : "", "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none")}
           >
             {props.meta}
-            <If when={(props.threadCount ?? 0) > 1}>
-              <ThreadCount count={props.threadCount!} testID={props.testID ? `${props.testID}-thread` : undefined} />
-            </If>
             <If when={props.time}>
               <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures)}>
                 {props.time}
@@ -592,7 +596,7 @@ export function ThreadCount(props: ThreadCountProps) {
       accessibilityLabel={`${props.count} messages`}
       class="items-center justify-center"
     >
-      {/* The time's size and color: one figure style in the row's meta. */}
+      {/* Caption figures in the secondary colour, a quiet count beside the name. */}
       <Text class={cx(TEXT.caption, TEXT.figures)}>{String(props.count)}</Text>
     </View>
   );

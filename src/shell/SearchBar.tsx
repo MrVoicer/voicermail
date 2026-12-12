@@ -83,7 +83,8 @@ export function SearchBar(props: SearchBarProps = {}) {
     <Input
       ref={(r) => (input = r)}
       testID="header-search"
-      size={props.phone ? "medium" : "small"}
+      // The header's text size (13pt), so the placeholder shares the breadcrumb's line.
+      size="medium"
       variant="plain"
       value={draft()}
       placeholder={props.phone ? PHONE_SEARCH_PLACEHOLDER : SEARCH_PLACEHOLDER}

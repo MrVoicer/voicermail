@@ -215,7 +215,7 @@ export function ComposeView(props: ComposeViewProps) {
         <View desktop={{ windowDrag: true }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background">
           {/* The shell header's height and rule (44pt, the divider), so the
               page does not jump a point when a draft opens. */}
-          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(20)} insetStart={scaled(9.5)}>{bar()}</ActionBar>
+          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(24)} insetStart={scaled(9.5)}>{bar()}</ActionBar>
         </View>
       </If>
 
@@ -230,7 +230,9 @@ export function ComposeView(props: ComposeViewProps) {
         <View
           class={cx(
             mobile ? "gap-0" : "gap-3",
-            narrow() ? sizedBox("px-4", "px", 16) : sizedBox("px-5", "px", 20),
+            // The page's inset (the reader's 24pt): Send, the fields and the
+            // contacts button end on the app's one right spine.
+            narrow() ? sizedBox("px-4", "px", 16) : sizedBox("px-6", "px", 24),
             mobile ? sizedBox("pb-4", "pb", 16) : sizedBox("py-4", "py", 16),
           )}
           onLayout={(e) => contentH.set(e.bounds.size.height)}
@@ -355,7 +357,8 @@ export function ComposeView(props: ComposeViewProps) {
       </Scroll>
 
       {/* On a phone the footer has no rule: Attach floats on a glass capsule. */}
-      <ActionBar testID="compose-footer" label="Message actions" edge={mobile ? "none" : "bottom"}>
+      <ActionBar testID="compose-footer" label="Message actions" edge={mobile ? "none" : "bottom"}
+        insetStart={mobile ? undefined : scaled(9.5)}>
         <GlassGroup>
           <ToolButton
             testID="compose-attach"

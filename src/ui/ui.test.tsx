@@ -439,14 +439,15 @@ test("siblings of a folded nav row line up their icons; a key cap is named", asy
   expect(app.accessibility("id:nav-archive-key")?.label).toBe(chord);
 });
 
-test("quick actions take the place of the time and thread count under the pointer", async () => {
+test("quick actions take the place of the time under the pointer; the thread count stays by the name", async () => {
   const app = await open(GALLERY, { ...SIZE, platform: "macos" });
   await app.waitFor("id:row-lane");
   const op = (id: string) => app.viewStyle(`id:${id}`)!.opacity;
-  // At rest the metadata shows, and the thread chip is part of it.
+  // At rest the metadata shows; the thread count sits by the sender, not in it.
   await app.hover("id:row-1");
   await app.waitUntil(() => op("row-lane-meta") === 1 && op("row-lane-actions") === 0);
-  expect(app.layout("id:row-lane-meta >> id:row-lane-thread")).toBeTruthy();
+  expect(app.layout("id:row-lane-meta >> id:row-lane-thread")).toBeNull();
+  expect(app.layout("id:row-lane-thread")).toBeTruthy();
   // Hovered: the actions, ending where the time ended, on the time's line (the
   // sender line), so the subject under them keeps its whole width.
   await app.hover("id:row-lane");
