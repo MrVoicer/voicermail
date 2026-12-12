@@ -114,7 +114,7 @@ export const BINDINGS: readonly Binding[] = [
   { id: "calendarDay", keys: ["d"], contexts: ["calendar"], group: "Calendar", label: "Show day view" },
   { id: "calendarAgenda", keys: ["a"], contexts: ["calendar"], group: "Calendar", label: "Show agenda view" },
   { id: "calendarUndo", keys: ["u"], contexts: ["calendar"],
-    group: "Calendar", label: "Undo the last event change", hint: { calendar: "undo" } },
+    group: "Calendar", label: "Undo event change", hint: { calendar: "undo" } },
   { id: "calendarMonth", keys: ["m"], contexts: ["calendar"], group: "Calendar", label: "Show month view" },
   { id: "calendarZoomIn", keys: ["Ctrl++", "Ctrl+="], contexts: ["calendar"],
     group: "Calendar", label: "Taller hours" },
