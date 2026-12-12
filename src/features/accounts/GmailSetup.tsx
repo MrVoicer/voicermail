@@ -29,7 +29,7 @@ const DETAIL =
   "Under Credentials, create an OAuth client with application type Desktop app, and paste its client ID above.\n\n" +
   "Steps one and two have a CLI: run scripts/google-cloud-project.sh if you have gcloud. " +
   "The consent screen and the client itself are console-only.\n\n" +
-  "The client is saved to Omamail's credentials.json, readable only by you. " +
+  "The client is saved to credentials.json in the app's config folder (~/.config/omamail on Linux), readable only by you. " +
   "The refresh token goes to the keyring; the access token never leaves memory.";
 
 export function GmailSetup(props: { context: SetupContext }) {
@@ -156,11 +156,11 @@ export function GmailSetup(props: { context: SetupContext }) {
         number="1"
         title={builtin() ? "Use your own Google Cloud client" : "Create a client in Google Cloud"}
         done={clientDone()}
-        doneSummary={builtin() ? "Using Omamail's Google client" : "Client connected · " + Google.describe(client())}
+        doneSummary={builtin() ? "Using the built-in Google client (registered as Omamail)" : "Client connected · " + Google.describe(client())}
         onReopen={() => clientReopened.set(true)}
       >
         <If when={builtin()}>
-          <Note text="Omamail signs in with its own Google client until you save one here. Bring your own if signing in with it fails." />
+          <Note text="Voicermail signs in with Omamail's built-in Google client (Google's consent screen names Omamail) until you save one here. Bring your own if signing in with it fails." />
         </If>
         <Note text="Create an OAuth client with application type Desktop app, and enable the Gmail API on the same project." />
         <View class="flex-row flex-wrap gap-2">

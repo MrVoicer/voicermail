@@ -175,7 +175,7 @@ function SetupForm() {
       }
       const yes = await confirm({
         title: "Remove " + request.email + "?",
-        description: "This mailbox will be removed from Omamail.",
+        description: "This mailbox will be removed from Voicermail.",
         actionLabel: "Remove",
         cancelLabel: "Cancel",
         tone: "danger",

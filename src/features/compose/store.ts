@@ -30,6 +30,7 @@ import * as Recovery from "../../mail/compose/recovery";
 import * as Senders from "../../mail/compose/senders";
 import type { SendIdentity } from "../../mail/compose/senders";
 import { SendQueue, type OutboxEntry } from "../../mail/compose/sendQueue";
+import { announceSent } from "../../mail/compose/sentEvents";
 
 // Every backend call goes through compose's seam, so a preview can run on synthetic data.
 const call = <T = any>(method: string, params: object = {}): Promise<T> => composeRpc().call<T>(method, params);
@@ -371,6 +372,7 @@ export function openCompose(request: ComposeRequest = {}) {
     mode,
     accountId,
     replyMessageId: reply && reply.mode !== "forward" ? String(reply.messageId) : "",
+    forwardSourceId: reply && reply.mode === "forward" ? String(reply.messageId) : "",
   };
   draftSignal.set(base);
   show();
@@ -464,6 +466,8 @@ async function reopenSavedDraft(accountId: string, messageId: string) {
 
 async function beginReply(reply: NonNullable<ComposeRequest["replyTo"]>, accountId: string) {
   const key = draftSignal().draftKey;
+  /** The editor as it opened: what the user changes while the original is read is theirs to keep. */
+  const opened = draftSignal();
   let summary = reply.summary;
   let body = String(reply.body ?? "");
   let attachments = Array.isArray(reply.attachments) ? reply.attachments : [];
@@ -497,23 +501,31 @@ async function beginReply(reply: NonNullable<ComposeRequest["replyTo"]>, account
     // you on as the one it was sent to.
     d.replyRecipients = [...(summary?.to ?? []), ...(summary?.cc ?? [])];
   }
+  // Fields the user already edited while the original was read stay theirs.
+  const untouched = (key: "to" | "cc" | "subject") => d[key] === opened[key];
   if (d.mode === "forward") {
-    d.subject = "Fwd: " + String(summary?.subject || "");
+    if (untouched("subject")) d.subject = "Fwd: " + String(summary?.subject || "");
     d.originalAttachments = attachments.slice();
   } else {
     const fields = Recipients.replyFields(summary, d.mode, ownReplyAddresses(accountId));
-    d.to = committed(fields.to);
-    d.cc = committed(fields.cc);
-    d.ccVisible = fields.cc !== "";
+    if (untouched("to")) d.to = committed(fields.to);
+    if (untouched("cc")) {
+      d.cc = committed(fields.cc);
+      d.ccVisible = fields.cc !== "";
+    }
     if (fields.outgoing && summary?.from) d.replyRecipients = [summary.from];
-    d.subject = String(summary?.subject || "");
+    if (untouched("subject")) d.subject = String(summary?.subject || "");
   }
   // The original is known now: pick From again from the address it reached,
   // unless the user chose one meanwhile.
   if (!d.fromWasChosen) d.fromEmail = "";
   draftSignal.set(d);
   ensureFrom();
-  placeBody(summary, body);
+  // Text typed while the original was read goes first, above the sign-off and
+  // quote, instead of being replaced by them.
+  // (bodyWasEdited: the user's typing, not a sign-off the app placed meanwhile.)
+  const typed = d.bodyWasEdited && d.body !== opened.body && d.body.trim() !== "" ? d.body.replace(/\s+$/, "") + "\n\n" : "";
+  placeBody(summary, body, typed);
   if (d.mode === "forward" && d.originalAttachments.length > 0) loadForwardAttachments();
 }
 
@@ -544,7 +556,16 @@ export function loadForwardAttachments() {
     forwardErrorSignal.set("");
     draftSignal.set({ ...d, forwardedAttachments: [] });
   });
-  const message = d.replyMessageId || untracked(() => app.selectedId());
+  // Only the forward's own message: part ids are per message, so reading them
+  // from any other (the reader's selection) could attach another mail's file.
+  const message = d.forwardSourceId;
+  if (message === "") {
+    batch(() => {
+      forwardLoadingSignal.set(false);
+      forwardErrorSignal.set("The forwarded message's files could not be found. Remove them, or forward the message again.");
+    });
+    return;
+  }
   readParts(d.accountId, Draft.sourceIdOf(message), d.originalAttachments).then(({ files, error }) => {
     if (serial !== forwardLoadSerial || !openedSignal() || draftSignal().mode !== "forward") return;
     batch(() => {
@@ -638,6 +659,11 @@ function closeWindow() {
   if (windowHooks?.isOpen()) windowHooks.close();
 }
 
+/** Drafts besides the open one that a recovery record must still keep. */
+function othersRemain(): boolean {
+  return parkedSignal().length > 0 || interruptedSignal() !== null || recoveryDraftsSignal().length > 0;
+}
+
 function close() {
   batch(() => {
     openedSignal.set(false);
@@ -645,7 +671,7 @@ function close() {
   });
   closeWindow();
   if (app.composing()) app.closeOverlay();
-  if (parkedSignal().length > 0) scheduleRecovery();
+  if (othersRemain()) scheduleRecovery();
   else clearRecovery();
 }
 
@@ -684,19 +710,26 @@ export function saveAndLeave(force = false) {
   let revision = saveRecovery(saved);
   // Detach: close (or reopen what was held) without forgetting the files the save needs.
   clearCurrent(false);
+  // The same order as finish(): the held draft, else the next one set aside.
   const held = interruptedSignal();
+  const queued = recoveryDraftsSignal();
   if (held) {
     interruptedSignal.set(null);
     restoreDraft(held);
+  } else if (queued.length > 0) {
+    recoveryDraftsSignal.set(queued.slice(1));
+    restoreDraft(queued[0]);
   } else {
     close();
-    // close() cleared recovery; the record must hold this draft until the save lands.
+    // close() may have cleared recovery; the record must hold this draft until the save lands.
     revision = saveRecovery(saved);
   }
   saveProviderDraft(Draft.fieldsForDraft(saved)).then(
     (result) => {
       owned(saved.draftAttachments);
-      if (openedSignal() || parkedSignal().length > 0) scheduleRecovery();
+      // Only clear the record when nothing else needs it: an open editor, a
+      // parked send, a held draft or one set aside all keep it.
+      if (openedSignal() || othersRemain()) scheduleRecovery();
       else clearRecovery(revision);
       const warning = String(result?.warning || "");
       toast({ title: warning === "" ? "Draft saved" : warning, kind: warning === "" ? "success" : "warning", id: "draft-saved" });
@@ -783,6 +816,8 @@ function queueFor(accountId: string): SendQueue {
       const warning = entry.result?.warning ? String(entry.result.warning) : "";
       note(warning !== "" ? warning : "Sent");
       queueMicrotask(() => completePendingSend(id));
+      // The Sent copy is on the server now: a list on screen shows it at once.
+      queueMicrotask(() => announceSent(accountId));
     },
     failed: (id, message) => {
       fail(message);
@@ -1214,6 +1249,10 @@ function saveRecovery(saved?: ComposeDraft): number {
     saveTimer = null;
   }
   let draft: ComposeDraft | null = saved ?? (openedSignal() ? Draft.snapshot(draftSignal()) : null);
+  // A blank editor is not worth a record of its own, and must not stand in
+  // front of the drafts parked behind it: they lead the record instead.
+  // (Rust keeps any draft the user touched, meaningful or not; so does this.)
+  if (draft && !saved && !draft.userModified && !Draft.meaningful(draft)) draft = null;
   let rest = besides(null);
   if (!draft && rest.length > 0) {
     draft = rest[0];

@@ -1,4 +1,17 @@
-# Omamail
+# Voicermail
+
+Voicermail is a personal fork of [Omamail](https://github.com/huacnlee/omamail) by Jason Lee, used under its MIT License (see [LICENSE](LICENSE)). It is not affiliated with or endorsed by the Omamail project.
+
+What differs from Omamail:
+
+- **Recipient suggestions:** Up / Down (and Ctrl+N / P, Ctrl+J / K) walk the matches and Return takes the highlighted one; a touchpad tap on a match chooses it ([huacnlee/omamail#637](https://github.com/huacnlee/omamail/issues/637)).
+- **Sent list:** after a send is confirmed, the list on screen is read again, so the message appears in Sent at once instead of at the next periodic check.
+- **No usage statistics:** no consent prompt, no tracking, and the send path is cut in both TSX and Rust, even if an Omamail install recorded an opt-in.
+- **Identity:** app name Voicermail, app id `dev.mrvoicer.voicermail`, no in-app updater (it would install Omamail's releases). Mail data, accounts and keyring entries stay in Omamail's locations (`~/.config/omamail` and so on), so the two apps share accounts; run one at a time.
+
+The rest of this README is Omamail's.
+
+---
 
 Omamail is a native email and calendar app with multiple accounts and keyboard navigation, for macOS, Linux and Windows.
 

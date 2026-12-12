@@ -33,27 +33,13 @@ function saveChoice(allowed: boolean) {
   });
 }
 
+/**
+ * Voicermail sends no usage statistics: no consent dialog, no screen
+ * tracking, whatever an earlier Omamail install recorded. The send path is
+ * cut below this too (`sendAnalyticsBatch`, `post_usage_batch`).
+ */
 export function Analytics() {
-  void analyticsConsent.load();
-  return (
-    <>
-      <AlertDialog
-        testID="analytics-consent"
-        open={analyticsConsent.choice() === null && !analyticsConsent.saving()}
-        title="Share anonymous usage statistics?"
-        description="Help improve Omamail by sharing which features you open, your app and operating system versions, and your country. Statistics use a random installation ID. Your email address, messages, and account details stay out of statistics. Change your choice in Settings → Privacy."
-        actionLabel="Allow"
-        cancelLabel="Don’t allow"
-        onAction={() => saveChoice(true)}
-        onOpenChange={(e) => {
-          if (!e.open && analyticsConsent.choice() === null) saveChoice(false);
-        }}
-      />
-      <If when={analyticsConsent.choice() === true}>
-        <ScreenTracking />
-      </If>
-    </>
-  );
+  return null;
 }
 
 export function AnalyticsSetting() {
@@ -61,20 +47,13 @@ export function AnalyticsSetting() {
     <SettingRow
       compact
       title="Anonymous usage statistics"
-      description="Share feature usage, app and operating system versions, and country. Omamail uses a random installation ID for statistics."
-    >
-      <Switch
-        testID="analytics-setting"
-        label=""
-        accessibilityLabel="Anonymous usage statistics"
-        checked={analyticsConsent.choice() === true}
-        disabled={analyticsConsent.choice() === undefined || analyticsConsent.saving()}
-        onChange={(e) => saveChoice(e.checked)}
-      />
-    </SettingRow>
+      description="Off. Voicermail does not collect or send usage statistics."
+    />
   );
 }
 
+// Omamail's tracking, kept so upstream merges stay small; nothing renders it.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function ScreenTracking() {
   const appVersion = appInfo().version ?? "0.0.0";
   const ua = describePlatform(platform)?.replace(/^\S+/, `Omamail/${appVersion}`);

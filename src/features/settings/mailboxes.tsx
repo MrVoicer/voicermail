@@ -107,7 +107,7 @@ export function IdentityFields() {
         />
         <SettingRow
           title="Mailbox name"
-          description="What this mailbox is called in Omamail — in the switcher, in this list, and beside every message in a combined view. Leave it empty to use the address. It is not sent to anyone."
+          description="What this mailbox is called in Voicermail — in the switcher, in this list, and beside every message in a combined view. Leave it empty to use the address. It is not sent to anyone."
           stacked
         >
           <Input

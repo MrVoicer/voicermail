@@ -91,7 +91,7 @@ export function failure(error: InvitationError | null | undefined, apiVersion: n
   else if (status === 403 || code === "calendar_auth_refused")
     advice = "The calendar service refused access. Check account permissions and the selected calendar."
   else if (reason === "participantIsNeitherOrganizerNorAttendee")
-    advice = "The imported event is missing the destination calendar owner. Update Omamail before retrying."
+    advice = "The imported event is missing the destination calendar owner. Update Voicermail before retrying."
   else if ((status === 400 || status === 422) && (data.field === "start.timeZone" || data.field === "end.timeZone"))
     advice = "The calendar service rejected the invitation's time zone. Check its time zone before retrying."
   else if (status === 400 || status === 422 || code === "calendar_invalid_input" || code === "Invalid params")

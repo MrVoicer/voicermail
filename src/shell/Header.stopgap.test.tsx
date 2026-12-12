@@ -30,7 +30,7 @@ test("the pointer over the header but off its buttons leaves the search field fo
   await app.waitFor("text:Ada Lovelace");
   await app.keyboard.press("/");
   await app.waitFor("text:leave");
-  await app.hover("text:Omamail");
+  await app.hover("text:Voicermail");
   await app.keyboard.press("x");
   await app.waitUntil(() => app.value("id:header-search") === "x");
   expect(app.shows("text:leave")).toBe(true);

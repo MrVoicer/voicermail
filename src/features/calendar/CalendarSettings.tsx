@@ -459,7 +459,7 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
       <If when={BACKEND.canGoogle && reminderSources().length > 0}>
         <SettingSection title="Reminders">
           <SettingRow compact testID="calendar-reminders-enabled-row" title="Desktop reminders"
-            description="Shown while Omamail is running, even with its window closed. Google calendars only.">
+            description="Shown while Voicermail is running, even with its window closed. Google calendars only.">
             <Switch testID="calendar-reminders-enabled" label="" accessibilityLabel="Desktop reminders"
               checked={calendarSettings.remindersEnabled()} onChange={(e) => calendarSettings.set("calendarRemindersEnabled", e.checked)} />
           </SettingRow>

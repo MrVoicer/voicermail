@@ -187,7 +187,7 @@ export function OutlookSetup(props: { context: SetupContext }) {
       <Hero
         provider="outlook"
         title="Add an Outlook mailbox"
-        detail="Outlook.com and Hotmail use Microsoft sign-in. Omamail never sees your password."
+        detail="Outlook.com and Hotmail use Microsoft sign-in. Voicermail never sees your password."
       />
       <View class="gap-3">
         <TextField
@@ -270,8 +270,8 @@ export function OutlookSetup(props: { context: SetupContext }) {
           <Note
             text={
               work()
-                ? "1. Register the app in this Microsoft Entra tenant, or as multitenant. 2. Under Authentication, enable public client flows. 3. For a single-tenant app, copy its Directory (tenant) ID above; leave it blank for a multitenant app. 4. Copy its Application (client) ID above. Omamail requests only IMAP, SMTP and offline access when you sign in."
-                : "1. Register an app for personal Microsoft accounts. 2. Under Authentication, enable public client flows. 3. Copy its Application (client) ID above. Omamail requests only IMAP, SMTP and offline access when you sign in."
+                ? "1. Register the app in this Microsoft Entra tenant, or as multitenant. 2. Under Authentication, enable public client flows. 3. For a single-tenant app, copy its Directory (tenant) ID above; leave it blank for a multitenant app. 4. Copy its Application (client) ID above. Voicermail requests only IMAP, SMTP and offline access when you sign in."
+                : "1. Register an app for personal Microsoft accounts. 2. Under Authentication, enable public client flows. 3. Copy its Application (client) ID above. Voicermail requests only IMAP, SMTP and offline access when you sign in."
             }
           />
           <View class="flex-row">

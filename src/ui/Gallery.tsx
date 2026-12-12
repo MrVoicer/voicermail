@@ -447,7 +447,7 @@ export function Gallery() {
                 <Button label="Change..." size="small" />
               </SettingRow>
               <SettingRow title="Signature" stacked>
-                <Input testID="sig" placeholder="Sent with Omamail..." />
+                <Input testID="sig" placeholder="Sent with Voicermail..." />
               </SettingRow>
               <Checkbox testID="cb" label="Load remote images" checked={false} />
               <Field label="Theme" description="Follows the desktop unless set here." required>

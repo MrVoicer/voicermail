@@ -62,7 +62,7 @@ async fn acquire(p: &Value) -> Result<(Wire, String)> {
     // sent once on this connection before any mailbox can be selected.
     let capabilities = command(&mut wire, "CAPABILITY").await?;
     if advertises(&capabilities, "ID") {
-        command(&mut wire, "ID (\"name\" \"Omamail\")").await?;
+        command(&mut wire, "ID (\"name\" \"Voicermail\")").await?;
     }
     Ok((wire, key))
 }

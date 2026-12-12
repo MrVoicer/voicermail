@@ -12,7 +12,7 @@ import { keyCapLabel, keyCapParts, Menu, MenuItem, MenuSeparator, NavRow, Popove
 import { nextSelectable } from "./menuCursor";
 import { checkForUpdates } from "./updates";
 
-export const PROJECT_URL = "https://github.com/huacnlee/omamail";
+export const PROJECT_URL = "https://github.com/MrVoicer/voicermail";
 export const AUTHOR_URL = "https://x.com/huacnlee";
 
 async function openExternal(url: string) {
@@ -77,7 +77,7 @@ export function AppMenu(props: AppMenuProps) {
     { id: "github", label: "GitHub...", icon: "code", glyph: "external-link", visible: true, enabled: true, run: () => void openExternal(PROJECT_URL) },
     { id: "twitter", label: "Twitter...", icon: "browser", glyph: "external-link", visible: true, enabled: true, run: () => void openExternal(AUTHOR_URL) },
     {
-      id: "updates", label: "Check for Updates...", icon: "refresh", visible: platform.desktop, enabled: true, separated: true,
+      id: "updates", label: "Check for Updates...", icon: "refresh", visible: false, enabled: true, separated: true,
       run: () => checkForUpdates(),
     },
     { id: "quit", label: "Quit", icon: "logout", visible: props.canQuit && platform.desktop, enabled: true, separated: true, run: () => props.onQuit() },

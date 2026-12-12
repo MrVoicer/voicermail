@@ -30,7 +30,7 @@ mount(() => {
   return (
     <Window
       id="main"
-      title="Omamail"
+      title="Voicermail"
       defaultSize={{ width: 1280, height: 820 }}
       minSize={{ width: 420, height: 360 }}
       restoreBounds

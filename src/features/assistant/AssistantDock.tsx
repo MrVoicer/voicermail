@@ -254,7 +254,7 @@ export function AssistantDock() {
             <EmptyPane
               icon="agent"
               title="AI is not available here"
-              description="This build of Omamail runs no AI agents. AI needs the desktop app on macOS or Linux."
+              description="This build of Voicermail runs no AI agents. AI needs the desktop app on macOS or Linux."
             />
           }
         >

@@ -27,7 +27,7 @@ test("every keymap command is in the application menu, with one of its keys", ()
 
 test("the menu follows NSH's standard layout", () => {
   const titles = menuBar().map((item) => (item as { label?: string }).label);
-  expect(titles).toEqual(["Omamail", "File", "Edit", "View", "Message", "Calendar", "Go", "Window", "Help"]);
+  expect(titles).toEqual(["Voicermail", "File", "Edit", "View", "Message", "Calendar", "Go", "Window", "Help"]);
 });
 
 test("a command's item is disabled while its key is not bound", () => {

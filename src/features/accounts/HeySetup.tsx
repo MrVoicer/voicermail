@@ -98,7 +98,7 @@ export function HeySetup(props: { context: SetupContext }) {
       <Hero
         provider="hey"
         title="Add a HEY mailbox"
-        detail="HEY does not speak IMAP or POP. Omamail reads it through the HEY CLI, the client 37signals publish for exactly this — install it once, then sign in here."
+        detail="HEY does not speak IMAP or POP. Voicermail reads it through the HEY CLI, the client 37signals publish for exactly this — install it once, then sign in here."
       />
       <NameField value={name()} onChange={(v) => name.set(v)} />
       <If when={!checked()}>
@@ -128,7 +128,7 @@ export function HeySetup(props: { context: SetupContext }) {
       <If when={checked() && program() !== "" && !signedIn()}>
         <View class={cx("gap-3 p-4 border border-border bg-surface", RADIUS)}>
           <Text class={cx(TEXT.body, "font-semibold")}>Sign in to HEY</Text>
-          <Note text="This opens HEY in your browser. The token comes back to the HEY CLI, which keeps it in your keyring and refreshes it — Omamail never holds it and never asks for your HEY password." />
+          <Note text="This opens HEY in your browser. The token comes back to the HEY CLI, which keeps it in your keyring and refreshes it — Voicermail never holds it and never asks for your HEY password." />
           <View class="flex-row items-center gap-3">
             <If
               when={busy()}

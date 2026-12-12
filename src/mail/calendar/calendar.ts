@@ -686,7 +686,7 @@ export function validateEventFields(fields: EventFields | null | undefined): Val
 }
 
 export function veventLines(uid: string, sequence: number, stampMs: number, fields: CheckedEventFields, rule: string, allDay: boolean): string[] {
-  var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Omamail//Calendar//EN",
+  var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Voicermail//Calendar//EN",
     "BEGIN:VEVENT", "UID:" + uid, "DTSTAMP:" + icsUtc(stampMs)]
   if (sequence > 0) lines.push("SEQUENCE:" + sequence)
   // An all-day event is dates with an exclusive end, never midnight times.

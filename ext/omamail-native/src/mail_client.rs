@@ -4,7 +4,7 @@
 //! opening HEY:
 //!
 //! - the `x-scheme-handler/mailto` default: the app's own hidden entry
-//!   `dev.huacnlee.omamail.mailto.desktop` (Exec is this executable with
+//!   `dev.mrvoicer.voicermail.mailto.desktop` (Exec is this executable with
 //!   `%u`; scripts/register-mailto.sh, ported), made the default with
 //!   `xdg-mime` and `xdg-settings`;
 //! - SUPER+SHIFT+E and SUPER+SHIFT+ALT+E, overridden by a managed block in
@@ -22,16 +22,16 @@ use nsh_core::prelude::*;
 
 /// The desktop entry the app is installed under.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-const DESKTOP_ID: &str = "dev.huacnlee.omamail";
+const DESKTOP_ID: &str = "dev.mrvoicer.voicermail";
 /// The app's own entry for mailto: links (Qt's `omamail.desktop` from
 /// scripts/register-mailto.sh): hidden from menus, it only claims the scheme
 /// and hands the link to the running executable.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-const MAILTO_ID: &str = "dev.huacnlee.omamail.mailto";
+const MAILTO_ID: &str = "dev.mrvoicer.voicermail.mailto";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-const BLOCK_BEGIN: &str = "-- >>> omamail default mail client, do not edit by hand";
+const BLOCK_BEGIN: &str = "-- >>> voicermail default mail client, do not edit by hand";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-const BLOCK_END: &str = "-- <<< omamail default mail client";
+const BLOCK_END: &str = "-- <<< voicermail default mail client";
 
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn bindings_block() -> String {
@@ -146,7 +146,7 @@ fn exec_argument(arg: &str) -> Option<String> {
 fn mailto_entry(exe: &str) -> Option<String> {
     let exec = exec_argument(exe)?;
     Some(format!(
-        "[Desktop Entry]\nType=Application\nName=Omamail\nComment=Email client for Omarchy\nExec={exec} %u\nIcon={DESKTOP_ID}\nTerminal=false\nStartupNotify=false\nNoDisplay=true\nMimeType=x-scheme-handler/mailto;\nCategories=Office;Network;Email;\n"
+        "[Desktop Entry]\nType=Application\nName=Voicermail\nComment=Email client for Omarchy\nExec={exec} %u\nIcon={DESKTOP_ID}\nTerminal=false\nStartupNotify=false\nNoDisplay=true\nMimeType=x-scheme-handler/mailto;\nCategories=Office;Network;Email;\n"
     ))
 }
 
@@ -161,7 +161,11 @@ const LEGACY_MAILTO: &str = "omamail.desktop";
 /// mailto: links opening nothing, so the app turns the switch on again.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn is_legacy_default(bindings: &str, mailto: &str) -> bool {
-    mailto == LEGACY_MAILTO || (has_block(bindings) && !bindings.contains(&bindings_block()))
+    // Voicermail (a fork) has no Qt-era install of its own to move: Omamail's
+    // block and its mailto entry belong to Omamail, and taking them over on
+    // launch would change the user's keys and default mail client unasked.
+    let _ = (bindings, mailto, LEGACY_MAILTO);
+    false
 }
 
 /// On, in the order that never leaves the switch half made: the bindings
@@ -385,7 +389,7 @@ mod linux {
                 Ok(())
             })?;
             reload_hyprland();
-            Ok("Omamail is now the default mail client. SUPER+SHIFT+E opens Omamail; SUPER+SHIFT+ALT+E starts a new message.".into())
+            Ok("Voicermail is now the default mail client. SUPER+SHIFT+E opens Voicermail; SUPER+SHIFT+ALT+E starts a new message.".into())
         } else {
             if super::has_block(&text) {
                 write(&path, &super::without_block(&text))?;
@@ -450,24 +454,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_qt_plugin_switch_is_moved_and_nothing_else() {
-        let qt_block = format!(
-            "{BLOCK_BEGIN}\nhl.unbind(\"SUPER + SHIFT + E\")\no.bind(\"SUPER + SHIFT + E\", \"Email\", \"omarchy-shell shell summon omamail '{{}}'\")\n{BLOCK_END}\n"
-        );
-        let ours = with_block("-- mine\n");
-        let mailto = format!("{MAILTO_ID}.desktop");
-        assert!(is_legacy_default(&qt_block, &mailto), "the Qt block");
-        assert!(is_legacy_default("", LEGACY_MAILTO), "the Qt mailto entry");
-        assert!(
-            is_legacy_default(&ours, LEGACY_MAILTO),
-            "ours, mailto still Qt's"
-        );
-        assert!(!is_legacy_default(&ours, &mailto), "already moved");
-        assert!(
-            !is_legacy_default("-- mine\n", "hey.desktop"),
-            "never chosen"
-        );
-        assert!(!is_legacy_default("-- mine\n", ""), "no mailto default");
+    fn omamails_switch_is_never_taken_over() {
+        // Omamail's own managed block (its markers, its command) and its
+        // mailto entries are Omamail's: Voicermail moves none of them.
+        let omamail_block = "-- >>> omamail default mail client, do not edit by hand\nhl.unbind(\"SUPER + SHIFT + E\")\no.bind(\"SUPER + SHIFT + E\", \"Email\", \"gtk-launch dev.huacnlee.omamail\")\n-- <<< omamail default mail client\n";
+        assert!(!has_block(omamail_block), "Omamail's block is not ours");
+        for mailto in [
+            LEGACY_MAILTO,
+            "dev.huacnlee.omamail.mailto.desktop",
+            "",
+            "hey.desktop",
+        ] {
+            assert!(!is_legacy_default(omamail_block, mailto), "{mailto}");
+            assert!(!is_legacy_default("-- mine\n", mailto), "{mailto}");
+        }
+        // Our own block, once the user turns the switch on, is still found.
+        assert!(has_block(&with_block("-- mine\n")));
     }
 
     #[test]
@@ -528,7 +530,7 @@ mod tests {
         // programs. No value from the UI, the environment or the file.
         let block = bindings_block();
         assert_eq!(block.lines().count(), 6);
-        assert!(block.contains("gtk-launch dev.huacnlee.omamail\")"));
+        assert!(block.contains("gtk-launch dev.mrvoicer.voicermail\")"));
         assert!(block.contains("\"xdg-open mailto:\")"));
         assert!(
             block

@@ -1207,7 +1207,7 @@ export function buildReply(invite?: any, me?: any, response?: any, nowMs?: any):
   if (address === "") return ""
   var name: any = displayNameOf(me)
 
-  var lines: any = ["BEGIN:VCALENDAR", "PRODID:-//Omamail//Omamail//EN", "VERSION:2.0", "METHOD:REPLY"]
+  var lines: any = ["BEGIN:VCALENDAR", "PRODID:-//Voicermail//Voicermail//EN", "VERSION:2.0", "METHOD:REPLY"]
 
   var zones: any = invite.source && Array.isArray(invite.source.timezones) ? invite.source.timezones : []
   for (var z: any = 0; z < zones.length; z++) lines = lines.concat(zones[z].split("\r\n"))

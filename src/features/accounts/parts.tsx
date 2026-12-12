@@ -196,7 +196,7 @@ export function NameField(props: { value: string; onChange: (value: string) => v
     <Input
       testID="setup-name"
       value={props.value}
-      placeholder="Mailbox name (optional) — how it is listed in Omamail, e.g. Work"
+      placeholder="Mailbox name (optional) — how it is listed in Voicermail, e.g. Work"
       accessibilityLabel="Mailbox name"
       onChange={(e) => props.onChange(e.value)}
     />

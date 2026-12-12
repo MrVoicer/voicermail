@@ -28,6 +28,12 @@ export interface ReplyPerson {
 export interface ComposeDraft {
   draftKey: string;
   replyMessageId: string;
+  /**
+   * A forward's original message, fixed when the forward opens: its files are
+   * read from this message and no other (never the reader's selection, whose
+   * part ids may name another message's files).
+   */
+  forwardSourceId: string;
   agentParentJobId: string;
   to: string;
   cc: string;
@@ -87,6 +93,7 @@ export function emptyDraft(key: string = newDraftKey()): ComposeDraft {
   return {
     draftKey: key,
     replyMessageId: "",
+    forwardSourceId: "",
     agentParentJobId: "",
     to: "",
     cc: "",
@@ -122,6 +129,7 @@ export function restore(saved: unknown): ComposeDraft {
   const draft: ComposeDraft = {
     draftKey: text(s.draftKey) || newDraftKey(),
     replyMessageId: text(s.replyMessageId),
+    forwardSourceId: text(s.forwardSourceId),
     agentParentJobId: text(s.agentParentJobId),
     to: text(s.to),
     cc: text(s.cc),

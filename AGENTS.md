@@ -1,5 +1,44 @@
 # Repository working agreements
 
+## Voicermail fork (read first)
+
+This repository is **Voicermail**, a personal fork of [Omamail](https://github.com/huacnlee/omamail) (MIT). Everything below this section is upstream's guidance and still applies to the code; this section adds what is specific to the fork and wins where they conflict.
+
+### Remotes and tracking
+
+- `origin` = `MrVoicer/voicermail` (the fork; push here). `upstream` = `huacnlee/omamail` (pull from here, never push).
+- Track fork work as issues on `MrVoicer/voicermail` and reference them in commits (`Fixes #N`). The fork is **public** (GitHub forks of public repos cannot be private).
+- **Security findings that also affect upstream:** do not publish exploit detail (reproduction recipes, file/line of an unfixed upstream hole) in this public repo before upstream has a fix or has been told privately. Describe impact briefly; keep the full write-up in the owner's private notes, outside this repo.
+- Do not post to upstream (issues, PRs, comments) without the owner's go-ahead.
+
+### Build environment (this machine)
+
+- NSH toolchain: `~/.nsh` (installed from the nightly channel; `nsh --version`). The nightly carries the Linux "window opens squeezed" fix (longbridge/nsh#5552) that v0.9.0 lacks.
+- Rust comes from mise without a global default: prefix commands with `MISE_RUST_VERSION=1.98.0` (or `export` it). Do not change the global mise config.
+- Verification order is upstream's (`nsh check`, `node scripts/check-keys.ts`, `node scripts/check-native-members.ts`, `nsh build`, `nsh test`, `cargo test` in `core/`). A cold `nsh test` / `nsh run` compiles the GTK host and takes tens of minutes; never run two cold builds at once.
+- `cargo fmt --check` in `core/` reports upstream files under this newer rustfmt; keep **your** changed files clean, leave upstream's formatting alone.
+
+### Invariants the fork depends on (do not undo)
+
+- **Identity:** app name Voicermail, id `dev.mrvoicer.voicermail`, Linux desktop/mailto ids in `ext/omamail-native/src/mail_client.rs`. User-visible text says Voicermail, except where it describes Omamail's own things (the built-in Google OAuth client is registered as Omamail).
+- **Shared data:** storage directories, keyring service/labels and Windows data folders stay named `omamail` so existing accounts and the outbox carry over. Do not rename them; do not rename the native module `omamail-native` or the crate `omamail` either (merge cost, no user benefit).
+- **One instance:** Omamail and Voicermail share the outbox; Omamail is uninstalled on this machine. `outbox.undo` is not bridged between processes, so never run both.
+- **No updater:** `nsh.json` has no `updater`; no launch check, no "Check for Updates..." UI. Omamail's updater would install Omamail's releases.
+- **No usage statistics:** `Analytics` renders nothing; `sendAnalyticsBatch` never calls native (a test's preview backend still observes attempts); Rust `post_usage_batch` drops the body.
+- **Default mail client:** Voicermail's managed block markers are its own (`-- >>> voicermail default mail client`); `is_legacy_default` is always false, so Voicermail never takes over Omamail's block or mailto entry on launch.
+- **Recipient suggestions:** keys follow real focus (`hasFocus`); the list lingers `SUGGESTION_BLUR_MS` (400 ms) after blur for touchpad taps; the highlight is tracked by address, not index.
+- **Sent refresh:** `announceSent` (src/mail/compose/sentEvents.ts) → `afterSend` in the list store; IMAP accounts and the Sent view only, one pending refresh per account.
+- **Forwards:** `forwardSourceId` pins a forward's attachment reads to its own message; never fall back to the reader's selection.
+- **Drafts:** Save draft reopens a held or set-aside draft like `finish()` does; recovery is cleared only when `othersRemain()` is false; a blank editor never discards parked drafts (TS `saveRecovery` and Rust `normalize`).
+
+### Merging upstream
+
+`git fetch upstream && git merge upstream/main`. Expect conflicts in renamed strings, `nsh.json`, `AppMenu.tsx`, `menuBar.ts`, `Shell.tsx`, `analytics/`, `mail_client.rs`. Re-check every invariant above after a merge, then run the full verification.
+
+### Installing on this machine
+
+Package with `nsh package --target linux` and install into `~/.local/share/voicermail/` with its desktop entry `~/.local/share/applications/dev.mrvoicer.voicermail.desktop`. Record every install or system change in the machine's own change log (see the home-directory AGENTS.md).
+
 ## Required reading by task
 
 Read the relevant document before changing its area; these contain constraints that are easy to miss in the code.

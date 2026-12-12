@@ -22,7 +22,6 @@ import * as Keys from "../keys/keymap";
 import { isLive, runLive } from "../keys/router";
 import { isOmarchyDesktop } from "../ui";
 import { PROJECT_URL } from "./AppMenu";
-import { checkForUpdates } from "./updates";
 
 export const ISSUES_URL = PROJECT_URL + "/issues";
 
@@ -98,18 +97,17 @@ export function menuBar(): MenuItem[] {
   const accounts = app.accounts();
   return [
     {
-      label: "Omamail",
+      label: "Voicermail",
       submenu: [
-        { role: "about", label: "About Omamail" },
+        { role: "about", label: "About Voicermail" },
         SEP,
         command("Settings...", "settings"),
-        { label: "Check for Updates...", onSelect: checkForUpdates },
         SEP,
-        { role: "hide", label: "Hide Omamail" },
+        { role: "hide", label: "Hide Voicermail" },
         { role: "hideOthers", label: "Hide Others" },
         { role: "showAll", label: "Show All" },
         SEP,
-        { role: "quit", label: "Quit Omamail" },
+        { role: "quit", label: "Quit Voicermail" },
       ],
     },
     {
@@ -254,7 +252,7 @@ export function menuBar(): MenuItem[] {
       submenu: [
         command("Keyboard Shortcuts", "help"),
         SEP,
-        { label: "Omamail on GitHub", onSelect: () => openExternal(PROJECT_URL) },
+        { label: "Voicermail on GitHub", onSelect: () => openExternal(PROJECT_URL) },
         { label: "Report an Issue...", onSelect: () => openExternal(ISSUES_URL) },
       ],
     },

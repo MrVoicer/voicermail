@@ -1,6 +1,6 @@
 {
-  "name": "Omamail",
-  "id": "dev.huacnlee.omamail",
+  "name": "Voicermail",
+  "id": "dev.mrvoicer.voicermail",
   "version": "0.15.1",
   "build": 8,
   "icon": "assets/icon.png",
@@ -15,9 +15,5 @@
     "nsh-icon": "^0.2.3",
     "nsmetry": "^0.1.1"
   },
-  "singleInstance": true,
-  "updater": {
-    "github": "huacnlee/omamail",
-    "publicKey": "vJ6vbjG1mzuc37ggOPUD9UG+YrvLCNHFMmSpSIyXi9g="
-  }
+  "singleInstance": true
 }

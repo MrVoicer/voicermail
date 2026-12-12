@@ -43,22 +43,22 @@ export function redact(text: unknown): string {
 }
 
 const PROXY_NOTE =
-  "Omamail's Google API calls do not use an HTTP proxy, so a proxy-only network needs a system-wide VPN";
+  "Voicermail's Google API calls do not use an HTTP proxy, so a proxy-only network needs a system-wide VPN";
 
 /** What each backend sign-in code means to the person signing in. */
 export const SIGN_IN_SENTENCES: Record<string, string> = {
   auth_cancelled: "Google sign-in was cancelled. Try again",
   auth_flow_missing: "The Google sign-in expired. Try again",
-  auth_invalid_callback: "The browser sent a sign-in answer Omamail could not accept. Try again",
+  auth_invalid_callback: "The browser sent a sign-in answer Voicermail could not accept. Try again",
   auth_invalid_profile: "Google accepted the sign-in, but did not return the mailbox address. Try again",
   auth_invalid_response: "Google's answer could not be read. Try again",
   auth_keyring_failed: "Could not save the Google session to the keyring. Please try again",
   auth_listener_failed: "The local sign-in listener stopped. Try again",
   auth_missing_scope: "Google sign-in is missing permissions. Sign in again and leave every checkbox ticked",
   auth_offline_access_missing:
-    "Google did not return a lasting session. Remove Omamail's access in your Google Account, then sign in again",
+    "Google did not return a lasting session. Remove this app's access in your Google Account (the built-in client is listed as Omamail), then sign in again",
   auth_redirect_refused: "Google's sign-in service redirected the request unexpectedly. Try again",
-  auth_response_too_large: "Google's answer was larger than Omamail accepts. Try again",
+  auth_response_too_large: "Google's answer was larger than Voicermail accepts. Try again",
   auth_timeout: "Google sign-in did not finish in time. Check your internet connection and try again. " + PROXY_NOTE,
   auth_transport_failed: "Could not reach Google's sign-in service. Check your internet connection. " + PROXY_NOTE,
   gmail_forbidden:
@@ -67,7 +67,7 @@ export const SIGN_IN_SENTENCES: Record<string, string> = {
   gmail_invalid_response: "Gmail's answer could not be read. Try again",
   gmail_length_required: "Gmail rejected the request format. Try again",
   gmail_rate_limited: "Google is limiting requests for this account. Wait a moment, then sign in again",
-  gmail_response_too_large: "Gmail's answer was larger than Omamail accepts. Try again",
+  gmail_response_too_large: "Gmail's answer was larger than Voicermail accepts. Try again",
   gmail_timeout:
     "Google accepted the sign-in, but Gmail did not answer in time. Check your internet connection and try again. " +
     PROXY_NOTE,

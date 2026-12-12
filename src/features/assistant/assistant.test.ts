@@ -165,7 +165,7 @@ test("when the system agent refuses or fails, Diagnose copies the report instead
     });
     expect(notice).toBe("Diagnosis copied. Paste it into your AI agent.");
     expect(copied.length).toBe(1);
-    expect(copied[0].includes("Omamail diagnostics")).toBe(true);
+    expect(copied[0].includes("Voicermail diagnostics")).toBe(true);
     expect(copied[0].includes("read-only investigation")).toBe(true);
   }
   // Absent: copied too; opened: nothing copied; a failed copy says so.

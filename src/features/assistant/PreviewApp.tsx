@@ -16,7 +16,7 @@ mount(() => {
   seed();
   const size = (baseSize: number) => setOmarchyFont({ family: null, baseSize });
   return (
-    <Window id="assistant-preview" title="Omamail AI" defaultSize={{ width: 1100, height: 760 }}>
+    <Window id="assistant-preview" title="Voicermail AI" defaultSize={{ width: 1100, height: 760 }}>
       {() => (
         <>
           <View class="flex-1 flex-row bg-background">

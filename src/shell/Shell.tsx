@@ -31,7 +31,6 @@ import { animateNextLayout } from "./motion";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { hidesOnClose } from "./windowFocus";
 import { StatusBar } from "./StatusBar";
-import { checkForUpdatesQuietly } from "./updates";
 
 export interface ShellProps {
   /** The window is the app's own, so the menu offers Quit. */
@@ -62,7 +61,8 @@ export function Shell(props: ShellProps) {
     // at the old plugin; this app takes them over once (Linux only).
     migrateLegacyMailClient();
   }
-  if (props.updates !== false) checkForUpdatesQuietly();
+  // Voicermail has no updater (nsh.json has none): no check at launch.
+  void props.updates;
 
   // `[` and the status bar's switch fold the sidebar with a layout ease.
   registerCommand("toggleSidebar", () => {

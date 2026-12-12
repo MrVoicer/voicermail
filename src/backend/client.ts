@@ -85,8 +85,11 @@ export async function writeAnalyticsConsent(allowed: boolean): Promise<void> {
 
 /** The analytics transport takes only a batch body. Rust owns the destination. */
 export async function sendAnalyticsBatch(body: string): Promise<number> {
+  // A test's stand-in still hears any attempt, so a test can prove none is made.
   if (preview) return (await preview("analytics.batch", { body })) as number;
-  return Backend.sendAnalyticsBatch(body);
+  // Voicermail sends no usage statistics (see src/features/analytics): the
+  // native sender is never called.
+  return 204;
 }
 
 function failed(method: string, error: BackendError): BackendError {

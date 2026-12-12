@@ -55,7 +55,7 @@ fn report_shape(report: &str) -> bool {
     if lines.len() < 7 {
         return false;
     }
-    let fixed = lines[0] == "Omamail diagnostics"
+    let fixed = lines[0] == "Voicermail diagnostics"
         && lines[1].strip_prefix("app: ").is_some_and(version)
         && lines[2]
             .strip_prefix("API revision: ")
@@ -169,7 +169,7 @@ fn identifier(id: &str) -> bool {
 /// The fixed instructions, as diagnostics.py gave them, naming the file.
 fn prompt(path: &str) -> String {
     format!(
-        "Diagnose an Omamail error using the local report at {path}. Start with read-only investigation. \
+        "Diagnose a Voicermail error using the local report at {path}. Start with read-only investigation. \
          Explain the cause and propose a fix. Do not send mail, retry failed operations, change settings, \
          delete or move AI history, or read mail bodies, credentials or conversation files without explicit \
          user approval. An unknown error means the original text was omitted for privacy. \
@@ -339,7 +339,7 @@ mod tests {
     /// A report exactly as the TSX's `diagnosticReport` writes it.
     fn report(events: &[&str]) -> String {
         let mut lines = vec![
-            "Omamail diagnostics".to_owned(),
+            "Voicermail diagnostics".to_owned(),
             "app: 0.12.0".to_owned(),
             "API revision: 10".to_owned(),
             "system: linux".to_owned(),
@@ -433,8 +433,8 @@ mod tests {
                 ("system: linux", format!("system: {value}")),
                 ("API revision: 10", format!("API revision: {value}")),
                 (
-                    "Omamail diagnostics",
-                    format!("Omamail diagnostics {value}"),
+                    "Voicermail diagnostics",
+                    format!("Voicermail diagnostics {value}"),
                 ),
             ] {
                 assert!(
@@ -480,7 +480,7 @@ mod tests {
         let path = "/home/u/.local/state/omamail/diagnostics/report.txt";
         let text = prompt(path);
         assert_eq!(text.matches(path).count(), 1);
-        assert!(text.starts_with("Diagnose an Omamail error using the local report at /home/u/"));
+        assert!(text.starts_with("Diagnose a Voicermail error using the local report at /home/u/"));
         assert!(text.contains("Do not send mail"));
         // The text around the path never changes, whatever the path.
         assert_eq!(text.replace(path, "P"), prompt("/x").replace("/x", "P"));

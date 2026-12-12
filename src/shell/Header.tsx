@@ -44,7 +44,7 @@ export function Header(props: HeaderProps) {
   const loading = () => keyReport().listLoading === true;
   return (
     <View onLayout={(e) => height.set(e.bounds.size.height)}>
-    <TitleBar title={props.mode === "compact" ? null : "Omamail"} class={cx(sizedBox("h-11", "h", 44), LINE.divider)}>
+    <TitleBar title={props.mode === "compact" ? null : "Voicermail"} class={cx(sizedBox("h-11", "h", 44), LINE.divider)}>
       <View class={cx("flex-1 flex-row items-center gap-3")}>
         <View class={cx("flex-row items-center gap-1")}>
           <ReleasesSearch>

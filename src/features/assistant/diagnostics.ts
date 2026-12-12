@@ -185,7 +185,7 @@ export class DiagnosticLog {
 /** The text the owner hands their agent: the app's versions and the errors. */
 export function diagnosticReport(info: { appVersion: string; apiVersion: number; os: string }, events: DiagnosticEvent[]): string {
   const lines = [
-    "Omamail diagnostics",
+    "Voicermail diagnostics",
     "app: " + info.appVersion,
     "API revision: " + info.apiVersion,
     "system: " + info.os,
@@ -200,7 +200,7 @@ export function diagnosticReport(info: { appVersion: string; apiVersion: number;
 /** What the agent is asked, with the report inline (no file to point at). */
 export function diagnosticPrompt(report: string): string {
   return (
-    "Diagnose an Omamail error using the report below. Start with read-only investigation. " +
+    "Diagnose a Voicermail error using the report below. Start with read-only investigation. " +
     "Explain the cause and propose a fix. Do not send mail, retry failed operations, change settings, " +
     "delete or move AI history, or read mail bodies, credentials or conversation files without explicit user approval. " +
     "An unknown_error means the original text was omitted for privacy. " +

@@ -415,3 +415,36 @@ fn recovery_lock_releases_even_with_an_inherited_file_description() {
     );
     drop(inherited);
 }
+
+#[test]
+fn a_blank_editor_does_not_discard_the_drafts_parked_behind_it() {
+    // A send in its undo window, then a blank new editor: the record keeps
+    // the parked send (promoted to the record's draft), not nothing.
+    let value = json!({"version":1,"active":true,"returnView":"list",
+    "draft":{"body":"","accountId":"imap:one@example.org"},
+    "parked":[
+        {"body":"   "},
+        {"subject":"Sending now","body":"Hello","pendingSendId":"send-1","accountId":"imap:one@example.org"},
+        {"subject":"Set aside","body":"Later"}
+    ]});
+    let record = normalize(&value).unwrap();
+    assert_eq!(record["active"], true);
+    assert_eq!(record["draft"]["subject"], "Sending now");
+    assert_eq!(record["draft"]["pendingSendId"], "send-1");
+    let parked = record["parked"].as_array().unwrap();
+    assert_eq!(parked.len(), 1);
+    assert_eq!(parked[0]["subject"], "Set aside");
+    // Nothing meaningful anywhere is still an empty record.
+    let blank = json!({"version":1,"active":true,"draft":{"body":""},"parked":[{"body":" "}]});
+    assert_eq!(normalize(&blank).unwrap(), empty());
+}
+
+#[test]
+fn a_forward_keeps_its_source_message_through_recovery() {
+    let value = json!({"version":1,"active":true,"draft":{
+        "mode":"forward","subject":"Fwd: Plan","forwardSourceId":"9:INBOX"}});
+    assert_eq!(
+        normalize(&value).unwrap()["draft"]["forwardSourceId"],
+        "9:INBOX"
+    );
+}

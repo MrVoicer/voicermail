@@ -158,3 +158,50 @@ test("forwarding a list row, which carries headers only, reads the message for i
   // The original's file is listed only by the read, and its fetch starts.
   await app.waitUntil(() => probe(app).includes("loading=true"), { timeout: 3000 });
 });
+
+// A forward's files come from the forwarded message only. Part ids are per
+// message: reading them from the message open in the reader (another mail,
+// whose part "a1" is a different file) would attach that mail's file.
+test("forwarding a row while another message is open reads its files from the forwarded message", async () => {
+  const app = await start();
+  await app.press("id:with-file");
+  await app.press("id:select-other");
+  await app.press("id:forward-row");
+  await app.waitUntil(() => probe(app).includes("loading=true"), { timeout: 3000 });
+  await app.waitUntil(() => app.texts().some((t: string) => t.startsWith("fileFrom=[") && t !== "fileFrom=[]"), { timeout: 3000 });
+  const from = (app.texts() as string[]).find((t) => t.startsWith("fileFrom="));
+  expect(from).toBe("fileFrom=[9]");
+});
+
+// A reply from the list opens before the original is read; what the user
+// types meanwhile (body, subject) is theirs and is not replaced when the
+// read lands and the quote is placed.
+test("a reply typed while the original is read keeps its text, with the quote placed after it", async () => {
+  const app = await start();
+  await app.press("id:hold-read");
+  await app.press("id:reply-row");
+  await app.waitFor("id:compose-body");
+  await app.type("id:compose-body", "My quick answer");
+  await app.type("id:compose-subject", "My own subject");
+  await app.press("id:release-read");
+  await app.wait(500);
+  expect((app.value("id:compose-body") ?? "").startsWith("My quick answer")).toBe(true);
+  expect(app.value("id:compose-subject")).toBe("My own subject");
+});
+
+// Writing A, then opening a new message (a mailto: link, c) sets A aside;
+// saving B must bring A back, not close compose and let the record go.
+test("saving a second draft reopens the first one set aside instead of losing it", async () => {
+  const app = await start();
+  await app.press("id:new-message");
+  await app.waitFor("id:compose-body");
+  await app.type("id:compose-subject", "Draft A");
+  await app.type("id:compose-body", "Half of A");
+  await app.press("id:new-message");
+  await app.waitUntil(() => app.value("id:compose-subject") === "");
+  await app.type("id:compose-subject", "Draft B");
+  await app.type("id:compose-body", "All of B");
+  await save(app);
+  await app.waitUntil(() => app.shows("id:compose-subject") && app.value("id:compose-subject") === "Draft A", { timeout: 3000 });
+  expect((app.value("id:compose-body") ?? "").startsWith("Half of A")).toBe(true);
+});

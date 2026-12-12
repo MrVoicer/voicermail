@@ -48,16 +48,11 @@ function backend(requests: Request[], options: { refuse?: boolean } = {}) {
 test("a first run opens the chooser, and IMAP signs in through the keyring", async () => {
   const requests: Request[] = [];
   const modules = backend(requests);
-  const consent: boolean[] = [];
   modules["omamail-native"]["Backend.readConfig"] = () => null;
-  modules["omamail-native"]["Backend.writeAnalyticsConsent"] = (allowed) => {
-    consent.push(allowed);
-  };
   const app = await open("../../../App.tsx", { modules, width: 1280, height: 820 });
-  await app.waitFor("id:analytics-consent-cancel");
-  await app.press("id:analytics-consent-cancel");
-  await app.waitUntil(() => consent[0] === false);
+  // Voicermail asks nothing about usage statistics on a first run.
   await app.waitFor("text:Add a mailbox");
+  expect(app.shows("id:analytics-consent-cancel")).toBe(false);
   expect(app.shows("text:Which kind?")).toBe(true);
   await app.press("id:provider-imap");
   await app.waitFor("id:setup-address");
@@ -134,7 +129,7 @@ test("with a shipped Google client, Change... saves the user's own client", asyn
   const app = await open("../../../App.tsx", { modules, width: 1280, height: 820 });
   await app.waitFor("id:provider-gmail");
   await app.press("id:provider-gmail");
-  await app.waitFor("text:Using Omamail's Google client");
+  await app.waitFor("text:Using the built-in Google client (registered as Omamail)");
   expect(app.shows("id:gmail-client-id")).toBe(false);
   await app.press("text:Change...");
   await app.waitFor("id:gmail-client-id");

@@ -26,6 +26,8 @@ const readHeld = signal(false);
 const withFile = signal(false);
 const saved = signal("none");
 const drafts = signal<Record<string, string[]>>({ [SAM.id]: [DRAFT_ID], [JANE.id]: [DRAFT_ID] });
+/** The message each attachment fetch read its part from. */
+const fileFrom = signal<string[]>([]);
 let nextUid = 8;
 let releaseRead = () => {};
 let releaseFile = () => {};
@@ -52,7 +54,8 @@ setComposeHost({
       attachments: withFile() ? [FILE] : [],
     };
   },
-  attachment: async () => {
+  attachment: async (_accountId: string, messageId: string) => {
+    fileFrom.set([...fileFrom(), messageId]);
     await new Promise<void>((resolve, reject) => {
       releaseFile = resolve;
       failFile = () => reject(new Error("the server dropped it"));
@@ -74,6 +77,7 @@ function Harness() {
       <Text testID="probe">
         {`saved=[${saved()}] recovered=[${syntheticRecovery()?.draft?.sourceDraftId ?? "none"}] typed=${String(syntheticRecovery()?.draft?.body ?? "").endsWith(" and more")} loading=${compose.forwardLoading()} send=${compose.canSend()} files=${compose.draft().draftAttachments.map((f) => f.filename).join(",")}`}
       </Text>
+      <Text testID="file-from">{`fileFrom=[${fileFrom().join(",")}]`}</Text>
       <Text testID="mailboxes">{`sam=[${(drafts()[SAM.id] ?? []).join(",")}] jane=[${(drafts()[JANE.id] ?? []).join(",")}]`}</Text>
       <Text testID="composed">
         {`bcc=${String(syntheticComposed()?.bcc ?? "")} replyTo=${String(syntheticComposed()?.replyTo ?? "")} files=${(syntheticComposed()?.attachments ?? []).map((f: any) => `${f.filename}:${f.data ?? ""}`).join(",")}`}
@@ -88,6 +92,9 @@ function Harness() {
         <Button testID="from-jane" label="Send from Jane" onPress={() => chooseFrom({ accountId: JANE.id, email: JANE.email, displayName: "Jane Doe" })} />
         <Button testID="attach-note" label="Attach a note" onPress={() => update({ draftAttachments: [...compose.draft().draftAttachments, NOTE] })} />
         <Button testID="forward-row" label="Forward from the list" onPress={() => openCompose({ accountId: SAM.id, replyTo: { accountId: SAM.id, messageId: "9", mode: "forward", summary: { subject: "Row subject", from: { name: "Sam Roe", email: SAM.email } } } })} />
+        <Button testID="reply-row" label="Reply from the list" onPress={() => openCompose({ accountId: SAM.id, replyTo: { accountId: SAM.id, messageId: "9", mode: "reply", summary: { subject: "Row subject", from: { name: "Ann Lee", email: "ann@example.net" } } } })} />
+        <Button testID="new-message" label="New message" onPress={() => openCompose({ accountId: SAM.id })} />
+        <Button testID="select-other" label="Read another message" onPress={() => app.select("4")} />
         <Button testID="reopen" label="Continue editing" onPress={() => openCompose({ accountId: SAM.id, draftId: DRAFT_ID })} />
       </View>
       <View class="flex-1">

@@ -26,6 +26,7 @@ import { openMovePicker } from "../mailbox/MessagePicker";
 import { toast } from "../../ui";
 import { PendingFlags } from "../../mail/pendingFlags";
 import { bringToFront } from "../../shell/windowFocus";
+import { onSent } from "../../mail/compose/sentEvents";
 
 // ------------------------------------------------------------------ settings
 
@@ -342,6 +343,51 @@ export function refresh(options: { check?: boolean } = {}) {
     if (options.check) void checkNow(account.id);
   }
 }
+
+/**
+ * After the outbox confirms a send, a Sent list on screen reads the server
+ * again now instead of at the next periodic check, minutes later.
+ *
+ * Only IMAP accounts: their send appends the Sent copy before it answers, so
+ * the copy is there to list. (Microsoft 365 answers 202 before filing it,
+ * HEY has no Sent view, and a JMAP reload's cancel reaches its mutations.)
+ * Only the Sent view with no typed search; any other view loads live when
+ * it opens. One pending refresh per account waits while a page is being
+ * appended or messages are checked, and is dropped when the view leaves
+ * Sent; a list paged past what one reload brings back (RELOAD_CEILING) is
+ * left for the periodic check rather than cut short.
+ */
+const sentPending = new Set<string>();
+let sentTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function afterSend(accountId: string) {
+  if (previewRows) return;
+  sentPending.add(accountId);
+  flushSentRefresh();
+}
+
+function flushSentRefresh() {
+  if (sentTimer !== null) clearTimeout(sentTimer);
+  sentTimer = null;
+  const inSent = untracked(() => app.mailbox()) === "sent" && untracked(() => app.query()).trim() === "";
+  for (const accountId of [...sentPending]) {
+    const account = inSent ? untracked(() => viewAccounts()).find((a) => a.id === accountId) : undefined;
+    if (!account || account.provider !== "imap") {
+      sentPending.delete(accountId);
+      continue;
+    }
+    const source = untracked(() => sourceOf(account.id));
+    if (source.rows.length > M.RELOAD_CEILING) {
+      sentPending.delete(accountId);
+      continue;
+    }
+    if (source.loadingMore || untracked(() => app.checked()).length > 0) continue;
+    sentPending.delete(accountId);
+    void loadSource(account, false, { skipCache: true });
+  }
+  if (sentPending.size > 0) sentTimer = setTimeout(flushSentRefresh, 1000);
+}
+onSent((accountId) => afterSend(accountId));
 
 /** The next page of every mailbox in view that has one. */
 export function loadMore() {

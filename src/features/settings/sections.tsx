@@ -9,7 +9,6 @@ import * as Google from "../../mail/providers/google";
 import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast } from "../../ui";
 import { diagnose } from "../assistant";
 import { googleClient } from "../accounts/flows";
-import { checkForUpdates } from "../../shell/updates";
 import { accountsStore } from "../../mail/accounts-store";
 import * as Model from "./model";
 import { settings } from "./store";
@@ -30,13 +29,12 @@ export function GeneralSection() {
 
   return (
     <View>
-      <SettingRow title="Version" description="Omamail checks for a new version at launch and asks before it updates.">
+      <SettingRow title="Version" description="Voicermail has no in-app updates: a new version is built from its source.">
         {/* One control group: under the words on a narrow page, the number stays beside its button. */}
         <View class="flex-row items-center gap-6">
           <Text testID="settings-version-label" class={cx(TEXT.caption, TEXT.mono)}>
             {appInfo().version ?? "unknown"}
           </Text>
-          <Button testID="settings-check-updates" size="small" label="Check for Updates..." onPress={() => checkForUpdates()} />
         </View>
       </SettingRow>
       <SettingRow
@@ -186,7 +184,7 @@ export function UndoSendRow() {
   return (
     <SettingRow
       title="Undo send window"
-      description="Omamail waits before delivery. Press alt+z or select Undo to cancel. Set 0 to send now."
+      description="Voicermail waits before delivery. Press alt+z or select Undo to cancel. Set 0 to send now."
     >
       <View>
         <Stepper
@@ -257,8 +255,8 @@ export function mailClientSupported(): boolean {
 }
 
 const MAIL_CLIENT_ERRORS: Record<string, string> = {
-  mailto_entry_failed: "Omamail's mailto: entry could not be written to the applications folder",
-  mailto_default_failed: "xdg-mime could not make Omamail the mailto: handler",
+  mailto_entry_failed: "Voicermail's mailto: entry could not be written to the applications folder",
+  mailto_default_failed: "xdg-mime could not make Voicermail the mailto: handler",
   bindings_unreadable: "The Hyprland bindings file could not be read",
   bindings_unwritable: "The Hyprland bindings file could not be changed",
   bindings_too_large: "The Hyprland bindings file is too large to change",
@@ -300,7 +298,7 @@ export function MailClientSection() {
     <View class="gap-2">
       <SettingRow
         testID="settings-mail-client"
-        title={isDefault() ? "Omamail is the default mail client" : "Set up Omamail as the default mail client"}
+        title={isDefault() ? "Voicermail is the default mail client" : "Set up Voicermail as the default mail client"}
         description="Opens mailto: links, SUPER+SHIFT+E, and SUPER+SHIFT+ALT+E for a new message."
       >
         <Button
@@ -310,7 +308,7 @@ export function MailClientSection() {
           accessibilityLabel={
             isDefault()
               ? "Give SUPER+SHIFT+E back to Omarchy's own email binding"
-              : "Make Omamail open mailto: links and SUPER+SHIFT+E"
+              : "Make Voicermail open mailto: links and SUPER+SHIFT+E"
           }
           loading={busy()}
           disabled={busy() || state() === ""}

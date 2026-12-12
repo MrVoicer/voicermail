@@ -78,7 +78,12 @@ fn draft(value: &Value) -> Result<Value> {
             out["pendingSendId"] = json!(id);
         }
     }
-    for key in ["draftKey", "replyMessageId", "agentParentJobId"] {
+    for key in [
+        "draftKey",
+        "replyMessageId",
+        "forwardSourceId",
+        "agentParentJobId",
+    ] {
         if let Some(id) = value.get(key) {
             let id = id
                 .as_str()
@@ -184,9 +189,6 @@ pub fn normalize(value: &Value) -> Result<Value> {
         return Ok(empty());
     }
     let saved = draft(&value["draft"])?;
-    if !meaningful(&saved) {
-        return Ok(empty());
-    }
     let parked = value["parked"].as_array().cloned().unwrap_or_default();
     if parked.len() > 64 {
         return Err("recovery_too_large");
@@ -198,6 +200,16 @@ pub fn normalize(value: &Value) -> Result<Value> {
             others.push(row);
         }
     }
+    // A blank editor in front must not discard what is parked behind it (a
+    // send still in its undo window, a draft set aside): the first meaningful
+    // parked draft becomes the record's draft instead.
+    let saved = if meaningful(&saved) {
+        saved
+    } else if others.is_empty() {
+        return Ok(empty());
+    } else {
+        others.remove(0)
+    };
     let view = text(&value["returnView"]);
     Ok(
         json!({"active":true,"returnView":if ["reader","calendar"].contains(&view.as_str()){view}else{"list".into()},"draft":saved,"parked":others}),

@@ -276,12 +276,15 @@ pub async fn unsubscribe(url: &str) -> Result<u16, &'static str> {
             .status,
     )
 }
-/// Sends an opted-in usage batch to Omamail's fixed statistics endpoint.
+/// Voicermail sends no usage statistics: the batch is dropped here, before any
+/// network request, whatever consent an earlier Omamail install recorded.
+/// (Omamail posted it to https://nsmetry.huacnlee-account.workers.dev.)
 pub async fn post_usage_batch(body: String) -> Result<u16, &'static str> {
-    const ENDPOINT: &str = "https://nsmetry.huacnlee-account.workers.dev/api/events/batch";
-    post_usage(client()?, ENDPOINT, body).await
+    drop(body);
+    Ok(204)
 }
 
+#[allow(dead_code)]
 async fn post_usage(client: &Client, url: &str, body: String) -> Result<u16, &'static str> {
     if !usage::approved_batch(&body) {
         return Ok(400);

@@ -298,7 +298,7 @@ args = [{json.dumps(str(forbidden))}]
                     if provider == 'opencode':
                         self.assertTrue(all(not request.get('tools') or [t['function']['name'] for t in request['tools']]==['omamail_propose_draft'] for request in server.requests), 'Only the proposal tool may be exposed')
                         systems=[message for request in server.requests for message in request.get('messages',[]) if message.get('role')=='system']
-                        self.assertTrue(any("Omamail's mail conversation assistant" in json.dumps(message) for message in systems))
+                        self.assertTrue(any("Voicermail's mail conversation assistant" in json.dumps(message) for message in systems))
                 finally:
                     call('agent.jobCancel',{'id':child})
                 server.requests.clear()

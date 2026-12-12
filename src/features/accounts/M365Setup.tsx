@@ -124,7 +124,7 @@ export function M365Setup(props: { context: SetupContext }) {
             onSubmit={() => void signIn()}
           />
           <If when={!busy()}>
-            <Note text="Omamail asks Microsoft to sign you in, and for this: read and write mail, send mail, read and write your calendar. That is one sign-in on Microsoft's own page: there is no second code, and Omamail never sees your password." />
+            <Note text="Voicermail asks Microsoft to sign you in, and for this: read and write mail, send mail, read and write your calendar. That is one sign-in on Microsoft's own page: there is no second code, and Voicermail never sees your password." />
           </If>
         </View>
       </If>

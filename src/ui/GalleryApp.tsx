@@ -8,7 +8,7 @@ mount(() => {
   setThemeMode("dark");
   followOmarchyFont();
   return (
-    <Window id="gallery" title="Omamail ui" defaultSize={{ width: 900, height: 900 }}>
+    <Window id="gallery" title="Voicermail ui" defaultSize={{ width: 900, height: 900 }}>
       {() => (
         <>
           <Gallery />
