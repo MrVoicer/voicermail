@@ -4,7 +4,52 @@ Omamail follows the Omarchy visual language and uses GPUI and GPUI Component as 
 
 The upstream reference is [GPUI Component Design Guides](http://longbridge.github.io/gpui-component/docs/design-guides). Read it as the general design standard; this document records Omamail's mail-specific application, NSH and shell constraints, and Omarchy visual boundary. Do not duplicate the entire upstream guide here: keep shared principles there and document only the interpretation or exception that future Omamail work needs.
 
-## Visual language v2: after NsVim
+## Visual language v3: after Folio (Voicermail)
+
+This section supersedes v2 and everything below wherever they conflict. The
+reference is Folio, Omarchy's file manager: calm surfaces, one weight of
+text, hairlines only between regions, and a few shared spines. The tokens
+live in `src/ui/tokens.ts`; `theme.json` is `ownTheme(MONO_FALLBACK)`.
+
+- **Type.** The interface font is the system sans (Inter) by default; mono
+  (JetBrains Mono) is a choice in Settings → Appearance. Figures (times,
+  dates, counts) use `TEXT.figures`, the sans with tabular digits, so a sans
+  window is one family. Mono stays for key caps and code. The reader's
+  subject (`TEXT.subject`) is always in the message's family. Section
+  headings are 11pt letter-spaced muted capitals (`TEXT.section`). Labels end
+  with the single ellipsis glyph "…", never three periods.
+- **Weight.** One weight for names and labels; unread is the brighter colour,
+  the dot and the count (regular weight, accent), not bold. Semibold is for
+  titles and the selected crumb only.
+- **Radius.** One 6pt radius (`RADIUS`), for fields, buttons, chips and
+  selection fills.
+- **Fills, not frames.** Selection is a soft accent-tinted fill (`bg-selection`)
+  with accent text, the same in the sidebar, list, settings rail and tabs.
+  Fields are soft fills with a transparent border that turns primary on focus.
+  The search field has no box at rest. Notices are a quiet raised fill.
+- **Buttons.** Two looks: quiet (ghost, text or icon) and the one accent
+  button of a view (Send). A choice of several is a segmented control
+  (`SegmentedControl`): a soft track, the pick a page-coloured chip in accent
+  text; with nothing chosen its options are full text, not dimmed.
+- **Lines.** Hairlines in the divider colour, only between regions and rows of
+  settings; never a frame around a group. Calendar hour lines are the same
+  divider, at half strength between labelled hours.
+- **Spines.** The header's menu glyph sits on the sidebar icons' axis and
+  "Voicermail" on the sidebar labels' edge; compose's back arrow and title
+  sit on the same two lines. The right edge is shared by the header's last
+  control, the reader's content and toolbar glyphs (`ActionBar inset`), and
+  the status-line hints. The settings rail is exactly as wide as the mail
+  sidebar, divider included.
+- **Header.** A breadcrumb ("Voicermail / place") on every screen; the search
+  centred on the window; Compose a quiet text button.
+- **Status line.** The sidebar toggle at its left, key hints with compact caps
+  at its right ("? shortcuts" ends it); caps are cut from the page colour with
+  a hairline so they read on the muted band in light themes.
+- **Message list.** Three lines per row at one pitch (an empty preview reads
+  "No preview"); the meta (star, thread count, time) is centred on the first
+  line in one caption style.
+
+## Visual language v2: after NsVim (superseded by v3 where they conflict)
 
 This section supersedes the older visual rules below wherever they conflict
 (compactness, monospace everywhere, the Omarchy palette as the only palette).
