@@ -183,7 +183,7 @@ export function Kbd(props: KbdProps) {
         compact() ? sizedBox("pb-[1px]", "pb", 1) : "",
         // One cap everywhere: a raised fill with a hairline, so it holds on the
         // status line's band and on a popup, in dark and light themes alike.
-        FILL.raised, "border border-divider",
+        FILL.raised, "border border-border",
         "rounded-[3px]",
       )}
     >

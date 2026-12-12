@@ -78,7 +78,7 @@ function combinedLabelGroups(folds: readonly string[]): LabelGroup[] {
     .filter((g) => g.rows.length > 0);
 }
 
-function MailboxRow(props: { box: MailboxEntry; collapsed: boolean }) {
+function MailboxRow(props: { box: MailboxEntry; collapsed: boolean; reserveFold?: boolean }) {
   // Unread carries the inbox's unread count, as its narrow tab does (the
   // other mailboxes none, as in Qt).
   const unread = () => {
@@ -97,6 +97,9 @@ function MailboxRow(props: { box: MailboxEntry; collapsed: boolean }) {
         icon={iconKey(props.box.icon)}
         selected={selected()}
         count={unread() > 0 ? unread() : undefined}
+        // Bright and on the labels' count edge (their fold slot kept), as a label's unread is.
+        unread={unread() > 0}
+        trailing={!props.collapsed && unread() > 0 && props.reserveFold ? <View class="size-4" /> : undefined}
         slotKey={slotKey("mailbox", props.box.key) || undefined}
         collapsed={props.collapsed}
         dropActive={messageDrag.isOver("mailbox", props.box.key)}
@@ -255,7 +258,7 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
       <Scroll class="flex-1" contentClass={cx(sizedBox("pt-1.5", "pt", 6), sizedBox("pb-2", "pb", 8))}>
         <NavList accessibilityLabel="Mailboxes and labels" roving={roving} class="gap-0.5">
         <Each of={mailboxStore.mailboxes()} key={(b: MailboxEntry) => b.key}>
-          {(box) => <MailboxRow box={box()} collapsed={collapsed()} />}
+          {(box) => <MailboxRow box={box()} collapsed={collapsed()} reserveFold={rows().some((r) => r.hasChildren)} />}
         </Each>
         <If when={rows().length > 0}>
           {/* Folio: space and the section heading part the groups, not a rule (a rule only when collapsed, with no heading). */}
