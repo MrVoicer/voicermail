@@ -436,13 +436,13 @@ function FieldToggles() {
   return (
     <>
       <If when={!compose.draft().ccVisible}>
-        <ToolButton testID="compose-show-cc" label="Cc" onPress={() => showField("cc")} />
+        <ToolButton testID="compose-show-cc" label="Cc" variant="accent" onPress={() => showField("cc")} />
       </If>
       <If when={!compose.draft().bccVisible}>
-        <ToolButton testID="compose-show-bcc" label="Bcc" onPress={() => showField("bcc")} />
+        <ToolButton testID="compose-show-bcc" label="Bcc" variant="accent" onPress={() => showField("bcc")} />
       </If>
       <If when={!compose.draft().replyToVisible}>
-        <ToolButton testID="compose-show-reply-to" label="Reply-To" onPress={() => showField("replyTo")} />
+        <ToolButton testID="compose-show-reply-to" label="Reply-To" variant="accent" onPress={() => showField("replyTo")} />
       </If>
     </>
   );

@@ -125,7 +125,8 @@ export interface ToolButtonProps {
   /** Only the icon shows; the label becomes the tooltip. */
   iconOnly?: boolean;
   /** `default` or `danger` (destructive: danger text, with an accurate label). Composes with `outline`. */
-  variant?: "default" | "danger";
+  /** `accent`: an action inside content (a form's "Cc"), in accent text. */
+  variant?: "default" | "danger" | "accent";
   /** `small` (26pt, default), `medium` (30pt) or `large` (34pt). */
   size?: Size;
   /**
@@ -186,7 +187,7 @@ export function ToolButton(props: ToolButtonProps) {
         "selected:bg-selection selected:border-rule-strong",
         "disabled:opacity-40",
         props.iconOnly ? CLASS.pressIcon : CLASS.press,
-        props.variant === "danger" ? "text-danger" : "text-foreground hover:text-bright",
+        props.variant === "danger" ? "text-danger" : props.variant === "accent" ? "text-primary hover:text-primary-hover" : "text-foreground hover:text-bright",
       )}
     >
       <If when={props.loading}>
@@ -199,7 +200,7 @@ export function ToolButton(props: ToolButtonProps) {
         <Text
           class={cx(
             props.strong ? cx(TYPE.lg, "font-semibold text-bright line-clamp-1 shrink") : TEXT_SIZE[size()],
-            props.strong ? "" : props.variant === "danger" ? "text-danger" : "text-foreground group-hover:text-bright",
+            props.strong ? "" : props.variant === "danger" ? "text-danger" : props.variant === "accent" ? "text-primary group-hover:text-primary-hover" : "text-foreground group-hover:text-bright",
           )}
         >
           {props.label}

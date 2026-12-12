@@ -106,7 +106,7 @@ export function TimeGrid() {
     const height = untracked(hourHeight);
     // A little above the hour, so its label is not cut by the lane above.
     // Whole points: a fractional offset draws some hour lines heavier than others.
-    const y = Math.floor(Math.max(0, Math.min(topHour * height - (topHour > 0 ? 10 : 0), height * HOURS - untracked(timelineHeight))));
+    const y = Math.floor(Math.max(0, Math.min(topHour * height - (topHour > 0 ? scaled(14) : 0), height * HOURS - untracked(timelineHeight))));
     placedY = y;
     scrolledTo.set(y);
     scroller?.scrollTo({ y, animated: false });
@@ -477,10 +477,9 @@ export function TimeGrid() {
               )}
             </If>
           </View>
-          {/* The scrollbar's gutter carries the hour lines (and the last
-              day's tint) on to the window's edge, as the toolbar's rule does. */}
-          <View class={cx("relative", days().length > 0 && days()[days().length - 1].isoDate === view.todayIso() ? "bg-primary/5" : "")}
-            style={{ width: GUTTER() }}>
+          {/* The scrollbar's gutter carries the hour lines on to the window's
+              edge, as the toolbar's rule does (a day's tint stays in its column). */}
+          <View class="relative" style={{ width: GUTTER() }}>
             <Each of={Array.from({ length: HOURS }, (_, hour) => hour)} key="index">
               {(hour) => (
                 <View class={cx("absolute left-0 right-0", hour() % hourLabelStep() === 0 ? "bg-divider" : "bg-divider/50")}

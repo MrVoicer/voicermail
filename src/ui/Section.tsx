@@ -11,6 +11,9 @@ export interface SectionHeadingProps {
   inset?: "row" | "flush";
   /** A control or mark at the end: a CountBadge, an IconButton. */
   trailing?: JSX.Element;
+  /** The text's own height, not a control's: a heading set over rows that
+   * bring their own padding (settings), so it binds to them. */
+  compact?: boolean;
   testID?: string;
 }
 
@@ -18,7 +21,7 @@ export function SectionHeading(props: SectionHeadingProps) {
   return (
     <View
       testID={props.testID}
-      class={cx(HEIGHT.medium, "flex-row items-center gap-2", props.inset === "flush" ? "px-0" : "px-3")}
+      class={cx(props.compact ? "" : HEIGHT.medium, "flex-row items-center gap-2", props.inset === "flush" ? "px-0" : "px-3")}
     >
       <Text role="header" class={cx(TEXT.section, "flex-1 line-clamp-1")}>
         {props.label}

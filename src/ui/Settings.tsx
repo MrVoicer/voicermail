@@ -22,8 +22,10 @@ export interface SettingSectionProps {
 /** A section of settings: a heading over its rows. */
 export function SettingSection(props: SettingSectionProps) {
   return (
-    <View testID={props.testID} ref={(ref: ViewRef) => props.viewRef?.(ref)} class={cx("gap-1 pt-2")}>
-      <SectionHeading label={props.title} inset="flush" />
+    // About 28pt from the last group (its row's padding and this), 8pt to the
+    // first row (its own padding): the heading binds to the rows it names.
+    <View testID={props.testID} ref={(ref: ViewRef) => props.viewRef?.(ref)} class={cx(sizedBox("pt-5", "pt", 20))}>
+      <SectionHeading label={props.title} inset="flush" compact />
       <View>{props.children}</View>
     </View>
   );

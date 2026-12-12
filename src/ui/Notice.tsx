@@ -158,7 +158,8 @@ function NoticeButton(props: { action: NoticeAction; short: boolean; testID?: st
       testID={props.testID}
       label={busy() && props.action.busyLabel ? props.action.busyLabel : label()}
       accessibilityLabel={props.action.label}
-      variant="ghost"
+      // An action inside content, in accent text (as settings' actions).
+      action
       size="small"
       loading={busy()}
       disabled={busy() || !!props.action.disabled}
