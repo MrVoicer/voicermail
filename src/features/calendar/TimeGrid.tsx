@@ -25,7 +25,14 @@ function previewEvent(startMs: number, endMs: number): CalendarEvent {
 }
 
 
-const RAIL = () => scaled(56);
+/** The hour rail: wide enough for "12 PM" or "09:00" on one line at every base size. */
+const RAIL = () => scaled(64);
+
+/** An hour's rail label: "9 AM" on a 12-hour clock, "09:00" on a 24-hour one. */
+function railLabel(hour: number, cycle: string): string {
+  if (cycle === "h12" || cycle === "h11") return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+  return `${hour < 10 ? "0" : ""}${hour}:00`;
+}
 /** The timeline's scrollbar floats over its right edge: the header, the
  * all-day row and the day columns all end this far before it, so the three
  * share their column spines and no event runs under the bar. */
@@ -363,9 +370,9 @@ export function TimeGrid() {
                   // edge: it sits just inside it instead, so the first hour
                   // in view is named too.
                   && hour() * hourHeight() >= scrolledTo() - 1}>
-                  <Text class={cx(TEXT.caption, TEXT.mono, "absolute right-2")}
-                    style={{ top: Math.max(hour() * hourHeight() - scaled(7), scrolledTo()) }}>
-                    {Calendar.timeLabel(new Date(2000, 0, 1, hour()).getTime(), localeHourCycle())}
+                  <Text class={cx(TEXT.caption, TEXT.mono, "absolute right-2 line-clamp-1")}
+                    style={{ top: Math.max(hour() * hourHeight() - scaled(9), scrolledTo()) }}>
+                    {railLabel(hour(), localeHourCycle())}
                   </Text>
                 </If>
               )}

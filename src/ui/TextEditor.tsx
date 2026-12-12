@@ -4,8 +4,8 @@
 // files become attachments, and the field grows with its text so the page
 // scrolls rather than a box inside it.
 //
-// The look is a control's: the control border at rest, the accent while
-// focused, the secondary color for the placeholder.
+// The look is a field's (soft fill, no frame at rest, the accent while
+// focused), the secondary color for the placeholder.
 import { signal, type InputRef, type PasteEvent } from "nsh";
 import { Input } from "nsh/base";
 import { trackTextField, type CompositionEvent } from "./ime";
@@ -78,7 +78,7 @@ export function TextEditor(props: TextEditorProps) {
         props.size === "compact" ? TYPE.md : props.size === "message" ? TYPE.message : TYPE.lg,
         props.plain
           ? cx("bg-transparent", props.invalid ? cx(RADIUS, LINE.danger) : "")
-          : cx("bg-background", RADIUS, props.invalid ? LINE.danger : LINE.control, "hover:border-rule-strong", LINE.inputFocus, CLASS.wash),
+          : cx("bg-surface-raised/40 hover:bg-surface-raised/60", RADIUS, props.invalid ? LINE.danger : "border border-transparent", LINE.inputFocus, CLASS.wash),
       )}
     />
   );

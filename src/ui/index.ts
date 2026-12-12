@@ -29,7 +29,7 @@ export * from "./motion";
 export * from "./tokens";
 export {
   setThemeMode, themeMode, themeReady, defaultThemeMode, isOmarchyDesktop, setOmarchyDesktop, monoFamily,
-  THEME_MODES, INK, PAPER, type ThemeMode,
+  setInterfaceFont, interfaceFontChoice, THEME_MODES, INK, PAPER, type ThemeMode, type InterfaceFont,
 } from "./theme";
 export { touchUI, phoneDisplays, PHONE_DISPLAY } from "./touch";
 export { GLASS, GlassGroup, glassStyle, surfaceClass, type GlassGroupProps } from "./Glass";

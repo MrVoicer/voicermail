@@ -8,28 +8,29 @@ const SIZE = { width: 820, height: 640, platform: "linux" as const };
 type Box = { x: number; y: number; width: number; height: number };
 const midY = (b: Box) => b.y + b.height / 2;
 
-test("a finder dialog is a named modal, its title on the top hairline, and Escape closes it", async () => {
+test("a finder dialog is a named modal, its title heading the card, and Escape closes it", async () => {
   const app = await open(APP, SIZE);
   await app.waitFor("id:open-finder");
   await app.press("id:open-finder");
   await app.waitFor("id:finder-field");
   const dialog = app.accessibility("role:dialog");
   expect(dialog?.label).toBe("Move to");
-  // No title block: the title sits on the card's top edge.
+  // Folio: the title is a small capital heading inside the card, above its body.
   const frame = app.layout("id:finder-card-frame")!;
   const title = app.layout("id:finder-card-title")!;
-  expect(Math.abs(midY(title) - frame.y)).toBeLessThanOrEqual(2);
-  // The field panel carries its count on its border.
+  expect(title.y + title.height).toBeLessThanOrEqual(frame.y + 1);
+  // The field panel carries its count on its heading's line, at the right.
   expect(app.texts()).toContain("3 / 12");
   const count = app.layout("id:finder-field-trailing")!;
-  const field = app.layout("id:finder-field-frame")!;
-  expect(Math.abs(midY(count) - field.y)).toBeLessThanOrEqual(2);
+  const fieldTitle = app.layout("id:finder-field-title")!;
+  expect(count.y).toBeGreaterThanOrEqual(fieldTitle.y);
+  expect(count.y + count.height).toBeLessThanOrEqual(fieldTitle.y + fieldTitle.height + 0.5);
   await app.keyboard.press("escape");
   await app.waitFor("id:finder-card", { state: "gone" });
   expect(app.accessibility("role:dialog")).toBeFalsy();
 });
 
-test("the finder card pads 12 at base 14 and 16/14 as much at 16", async () => {
+test("the finder card pads 12 (inside its 1pt frame) at base 14 and 16/14 as much at 16", async () => {
   const app = await open(APP, SIZE);
   const padding = async () => {
     await app.press("id:open-finder");
@@ -42,33 +43,35 @@ test("the finder card pads 12 at base 14 and 16/14 as much at 16", async () => {
     return pad;
   };
   await app.waitFor("id:base-14");
-  expect(await padding()).toBe(12);
+  // The frame is transparent at rest, so focus never shifts the content.
+  expect(await padding()).toBe(13);
   await app.press("id:base-16");
   await app.waitUntil(() => app.layout("id:base-16")!.height > 26);
-  expect(Math.abs((await padding()) - 12 * (16 / 14))).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((await padding()) - 1 - 12 * (16 / 14))).toBeLessThanOrEqual(0.5);
   await app.press("id:base-14");
   await app.waitUntil(() => app.layout("id:base-16")!.height === 26);
-  expect(await padding()).toBe(12);
+  expect(await padding()).toBe(13);
 });
 
-test("a titled popover sets its title on its border", async () => {
+test("a titled popover heads its body with its title", async () => {
   const app = await open(APP, SIZE);
   await app.waitFor("id:switcher-trigger");
   await app.press("id:switcher-trigger");
-  await app.waitFor("Accounts");
+  await app.waitFor("ACCOUNTS");
   const frame = app.layout("id:switcher-frame-frame")!;
   const title = app.layout("id:switcher-frame-title")!;
-  expect(Math.abs(midY(title) - frame.y)).toBeLessThanOrEqual(2);
+  expect(title.y + title.height).toBeLessThanOrEqual(frame.y + 1);
   expect(app.texts()).toContain("jane@example.com");
 });
 
-test("a titled panel's knockout takes the surface it sits on", async () => {
+test("a titled panel is a soft step above the surface it sits on, its title on that fill", async () => {
   const app = await open(APP, SIZE);
   await app.waitFor("id:muted-panel");
   await app.waitUntil(() => !!app.viewStyle("id:muted-panel")?.backgroundColor);
   const panel = app.viewStyle("id:muted-panel")!.backgroundColor;
-  expect(app.viewStyle("id:muted-panel-title")!.backgroundColor).toBe(panel);
-  expect(app.viewStyle("id:dock")!.backgroundColor).toBe(panel);
+  // No knockout: the title draws no fill of its own over the block's.
+  expect(app.viewStyle("id:muted-panel-title")?.backgroundColor ?? null).toBe(null);
+  expect(app.viewStyle("id:dock")!.backgroundColor === panel).toBe(false);
 });
 
 test("Escape from the finder's focused field closes the finder", async () => {

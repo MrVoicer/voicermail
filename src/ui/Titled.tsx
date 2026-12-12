@@ -1,22 +1,19 @@
-// A panel with its title set on the top edge of its 1pt border, over a
-// background knockout (NsVim's `Titled`; docs/DESIGN.md, Visual language
-// v2): grouped content that floats in a pane, in place of a filled card. The
-// frame is an absolute child over the content, and the title over the frame,
-// so neither the content nor a child's own border breaks the line. The title
-// is plain text, at caption size in muted text, 12pt in from the left.
+// A titled panel (docs/DESIGN.md, "Visual language v3: after Folio"):
+// grouped content that floats in a pane, as a soft rounded block with a
+// small letter-spaced heading inside its top edge. No frame at rest.
 import { context, Text, View, type AccessibilityRole, type JSX } from "nsh";
-import { scaled } from "./font";
-import { cx, RADIUS, TEXT, TYPE } from "./tokens";
+import { cx, RADIUS, TEXT } from "./tokens";
 
 /** What a titled panel sits on: its fill and the title's knockout. */
 export type TitledSurface = "background" | "muted" | "surface" | "popover" | "raised";
 
-const FILLS: Record<TitledSurface, string> = {
-  background: "bg-background",
-  muted: "bg-muted",
-  surface: "bg-surface",
-  popover: "bg-popover",
-  raised: "bg-surface-raised",
+/** The panel's soft fill on each surface: a step above what it sits on. */
+const SOFT: Record<TitledSurface, string> = {
+  background: "bg-surface-raised/50",
+  muted: "bg-surface-raised/60",
+  surface: "bg-surface-raised/60",
+  popover: "bg-surface-raised/60",
+  raised: "bg-background/40",
 };
 
 /** The surface the nearest titled panel sits on: a nested panel's default, so its knockouts match. */
@@ -45,45 +42,36 @@ export interface TitledProps {
   children?: JSX.Element;
 }
 
-/** A bordered panel titled on its top edge. */
+/**
+ * A titled panel (Folio): a soft rounded block with its title as a small
+ * letter-spaced heading inside the top edge, no frame at rest. With
+ * `focusWithin` the frame shows in primary while the keyboard focus is inside
+ * (a finder's filter field: the one focus border).
+ */
 export function Titled(props: TitledProps) {
   const parent = SurfaceContext();
   const surface = () => props.surface ?? parent?.() ?? "background";
-  const fill = () => FILLS[surface()];
   return (
     <View
-      class={cx("group", fill(), RADIUS, props.class ?? "")}
+      class={cx("group", SOFT[surface()], RADIUS, "border border-transparent", props.focusWithin ? "group-focus-within:border-primary focus-within:border-primary" : "", props.class ?? "")}
       testID={props.testID}
       role={props.role}
       accessibilityLabel={props.role ? props.title : undefined}
     >
-      <View class={cx("flex-1", props.bodyClass ?? "")}>
-        <SurfaceContext.Provider value={surface}>{props.children}</SurfaceContext.Provider>
-      </View>
-      <View
-        testID={props.testID ? `${props.testID}-frame` : undefined}
-        class={cx(
-          "absolute inset-0 z-10 border border-border pointer-events-none",
-          props.focusWithin ? "group-focus-within:border-primary" : "",
-          RADIUS,
-        )}
-      />
       <View
         testID={props.testID ? `${props.testID}-title` : undefined}
-        class={cx("absolute z-20 pointer-events-none", fill())}
-        style={{ left: scaled(12), top: -scaled(9), paddingHorizontal: scaled(5) }}
+        class={cx("flex-row items-center gap-2 px-3 pt-2.5 pointer-events-none")}
       >
-        <Text class={cx(TYPE.sm, "line-clamp-1 text-text-secondary")}>{props.title}</Text>
+        <Text class={cx(TEXT.section, "flex-1 min-w-0 line-clamp-1")}>{props.title}</Text>
+        <If when={props.trailing}>
+          <View testID={props.testID ? `${props.testID}-trailing` : undefined} class="flex-row items-center">
+            {props.trailing}
+          </View>
+        </If>
       </View>
-      <If when={props.trailing}>
-        <View
-          testID={props.testID ? `${props.testID}-trailing` : undefined}
-          class={cx("absolute z-20 flex-row items-center", fill())}
-          style={{ right: scaled(12), top: -scaled(9), paddingHorizontal: scaled(5) }}
-        >
-          {props.trailing}
-        </View>
-      </If>
+      <View testID={props.testID ? `${props.testID}-frame` : undefined} class={cx("flex-1", props.bodyClass ?? "")}>
+        <SurfaceContext.Provider value={surface}>{props.children}</SurfaceContext.Provider>
+      </View>
     </View>
   );
 }

@@ -177,7 +177,7 @@ test("the Theme setting draws ink, paper and Omarchy with every role", async () 
   await app.waitUntil(() => String(bg()).toLowerCase().startsWith("#0e1016"));
 });
 
-test("structural dividers are subtle on ink and paper and the border on Omarchy", async () => {
+test("structural dividers are subtle on ink, paper and Omarchy", async () => {
   const app = await open(GALLERY, SIZE);
   await app.waitFor("id:swatch-divider");
   const fill = (id: string) => String(app.viewStyle(`id:${id}`)?.backgroundColor).toLowerCase();
@@ -186,8 +186,10 @@ test("structural dividers are subtle on ink and paper and the border on Omarchy"
   await app.press("id:theme-light");
   await app.waitUntil(() => fill("swatch-divider").startsWith("#e9e9e4"));
   expect(fill("swatch-border").startsWith("#d9d9d2")).toBe(true);
+  // Omarchy palettes have no divider of their own: it is drawn halfway from the
+  // border to the background, quieter than the border (Folio's hairlines).
   await app.press("id:theme-omarchy");
-  await app.waitUntil(() => !fill("swatch-border").startsWith("#d9d9d2") && fill("swatch-divider") === fill("swatch-border"));
+  await app.waitUntil(() => !fill("swatch-border").startsWith("#d9d9d2") && fill("swatch-divider") !== fill("swatch-border"));
 });
 
 test("the first frame already has every role (no gap at startup)", async () => {
@@ -203,7 +205,8 @@ test("in the Omarchy mode, content behind themeReady() first shows with every ro
   // The first frame with content: no waiting for a fill.
   const fill = (id: string) => app.viewStyle(`id:${id}`)?.backgroundColor;
   expect(fill("swatch-raised")).toBeTruthy();
-  expect(fill("swatch-divider")).toEqual(fill("swatch-border"));
+  expect(fill("swatch-divider")).toBeTruthy();
+  expect(fill("swatch-divider") === fill("swatch-border")).toBe(false);
   expect(String(fill("swatch-border")).toLowerCase().startsWith("#232838")).toBe(false);
 });
 
@@ -436,7 +439,7 @@ test("siblings of a folded nav row line up their icons; a key cap is named", asy
   expect(app.accessibility("id:nav-archive-key")?.label).toBe(chord);
 });
 
-test("quick actions take the place of the time and thread count, on hover, selection and focus alike", async () => {
+test("quick actions take the place of the time and thread count under the pointer", async () => {
   const app = await open(GALLERY, { ...SIZE, platform: "macos" });
   await app.waitFor("id:row-lane");
   const op = (id: string) => app.viewStyle(`id:${id}`)!.opacity;
@@ -444,20 +447,22 @@ test("quick actions take the place of the time and thread count, on hover, selec
   await app.hover("id:row-1");
   await app.waitUntil(() => op("row-lane-meta") === 1 && op("row-lane-actions") === 0);
   expect(app.layout("id:row-lane-meta >> id:row-lane-thread")).toBeTruthy();
-  // Hovered: the actions, ending where the time ended, centred on the row.
+  // Hovered: the actions, ending where the time ended, on the time's line (the
+  // sender line), so the subject under them keeps its whole width.
   await app.hover("id:row-lane");
   await app.waitUntil(() => op("row-lane-meta") === 0 && op("row-lane-actions") === 1);
   const end = (r: { x: number; width: number }) => r.x + r.width;
   const mid = (r: { y: number; height: number }) => r.y + r.height / 2;
   expect(Math.abs(end(app.layout("id:row-lane-actions")!) - end(app.layout("id:row-lane-meta")!))).toBeLessThan(1);
-  expect(Math.abs(mid(app.layout("id:row-lane-archive")!) - mid(app.layout("id:row-lane")!))).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(mid(app.layout("id:row-lane-archive")!) - mid(app.layout("id:row-lane-meta")!))).toBeLessThanOrEqual(1);
   // Its strip is only as tall as the squares: the rest of the row stays the row's.
   expect(app.layout("id:row-lane-actions")!.height).toBeLessThan(app.layout("id:row-lane")!.height / 2);
-  // Selected (row 2 is, at start): the same, with no hover.
+  // Selected (row 2 is, at start) but not hovered: the time stays (the
+  // keyboard has its own keys for the actions; the pointer brings them).
   await app.hover("id:row-1");
   await app.waitUntil(() => op("row-lane-meta") === 1);
-  expect(op("row-2-meta")).toBe(0);
-  expect(op("row-2-actions")).toBe(1);
+  expect(op("row-2-meta")).toBe(1);
+  expect(op("row-2-actions")).toBe(0);
 });
 
 test("a key cap writes mod as this platform does, never as mod", async () => {
@@ -592,12 +597,12 @@ test("a popover takes the width it is given", async () => {
   const app = await open(GALLERY, SIZE);
   await app.waitFor("id:pop-trigger");
   await app.press("id:pop-trigger");
-  await app.waitFor("Contacts");
+  await app.waitFor("CONTACTS");
   await app.waitUntil(() => (app.layout("id:box-one")?.width ?? 0) > 0);
-  // 260 wide, less its border: the list's own width.
-  expect(app.layout("id:box-one")!.width).toBe(258);
+  // 260 wide, less the popover's border and its titled block's (transparent) frame.
+  expect(app.layout("id:box-one")!.width).toBe(256);
   await app.keyboard.press("escape");
-  await app.waitFor("Contacts", { state: "gone" });
+  await app.waitFor("CONTACTS", { state: "gone" });
 });
 
 test("a selected row keeps its fill under the pointer", async () => {
@@ -824,12 +829,14 @@ test("a select's check sits in a fixed lane: every item's lane lines up, chosen 
   expect(Math.abs(row.x + row.width - (12 * 16) / 14 - (lane.x + lane.width))).toBeLessThan(1);
 });
 
-test("a titled notice sets its title on its top hairline, keeps its tone icon and alert role", async () => {
+test("a titled notice heads its soft block with its title, keeps its tone icon and alert role", async () => {
   const app = await open(GALLERY, SIZE);
   await app.waitFor("id:notice-titled");
   const frame = app.layout("id:notice-titled-frame")!;
   const title = app.layout("id:notice-titled-title")!;
-  expect(Math.abs(title.y + title.height / 2 - frame.y)).toBeLessThanOrEqual(2);
+  // Folio: the title is a small capital heading inside the block, above its body.
+  expect(title.y + title.height).toBeLessThanOrEqual(frame.y + 1);
+  expect(title.y).toBeGreaterThanOrEqual(app.layout("id:notice-titled")!.y);
   expect(app.accessibility("id:notice-titled")?.role).toBe("alert");
   expect(app.layout("id:notice-titled-action")).toBeTruthy();
   // The plain form is unchanged: one raised line.

@@ -60,8 +60,9 @@ for (const [name, platform, base] of [["iPhone", "ios", "16"], ["narrow desktop 
     await app.keyboard.press("escape");
     await app.waitUntil(() => app.layout("id:compose-contacts-search") === null);
 
-    // A chord means nothing on a touch screen.
-    expect(app.layout("id:compose-send-hint") !== null).toBe(platform !== "ios");
+    // A chord means nothing on a touch screen, and in the main window the
+    // status line already names it: only a detached compose window shows it.
+    expect(app.layout("id:compose-send-hint")).toBe(null);
     assertGuarded(guard);
   });
 }

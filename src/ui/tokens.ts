@@ -12,21 +12,21 @@
 import { scaled, uiScale } from "./font";
 
 /**
- * Interaction fills (Visual language v2): hover is `surface-raised`, the
- * selection is the `selection` fill with `SELECTED_TEXT`, pressed is the
- * selection. Selected wins over hover: give a selected row `FILL.selected`
- * and not `FILL.hover`.
+ * Interaction fills (Visual language v3, after Folio): hover is a soft
+ * `surface-raised` wash, the selection a lightly accent-tinted `selection`
+ * fill with `SELECTED_TEXT`, on the item's own rounded silhouette. Selected
+ * wins over hover: give a selected row `FILL.selected` and not `FILL.hover`.
  */
 export const FILL = {
   rest: "bg-background",
-  hover: "hover:bg-surface-raised",
-  pressed: "active:bg-selection",
-  selected: "bg-selection",
-  /** A list row's selection: a half-strength fill, so a wide row next to the
-   * sidebar's hairline does not swallow it (the rail keeps the full fill). */
-  rowSelected: "bg-selection/50",
+  hover: "hover:bg-surface-raised/60",
+  pressed: "active:bg-surface-raised",
+  /** Folio's selection: a soft accent-tinted fill, with accent text. */
+  selected: "bg-selection/60",
+  /** A list row's selection: the same fill (rows are inset and rounded like nav rows). */
+  rowSelected: "bg-selection/60",
   /** The selected fill as a Button's `selected:` state. */
-  selectedState: "selected:bg-selection",
+  selectedState: "selected:bg-selection/60",
   /** Popups, dialogs, toasts and tooltips. */
   surface: "bg-surface",
   /** Deep wells: sidebars, the status line, inset fields. */
@@ -38,7 +38,7 @@ export const FILL = {
 } as const;
 
 /** A selected item's text: brighter and semibold (with `FILL.selected`, never color alone). */
-export const SELECTED_TEXT = "text-bright font-semibold";
+export const SELECTED_TEXT = "text-primary";
 
 /**
  * The keyboard focus of rows, nav items and other non-text controls: a 1pt
@@ -102,16 +102,17 @@ export const TYPE = {
   get xxs(): string { return sizedText("text-[10px]", 10); },
   /** 11pt: the smallest letters (avatar initials, badges). */
   get xs(): string { return sizedText("text-[11px]", 11); },
-  /** 12pt: captions, hints, metadata, key caps. */
-  get sm(): string { return sizedText("text-xs", 12, 16); },
+  /** 12pt: captions, hints, metadata, key caps. An 18pt line (1.5): a mono
+   * face's caps (JetBrains Mono, 1.32em tall) were clipped at the top in a 16pt line. */
+  get sm(): string { return sizedText("text-xs leading-[18px]", 12, 18); },
   /** 13pt: chrome body text, controls, menus. */
   get md(): string { return sizedText("text-[13px]", 13); },
-  /** 14pt: a list row's title. */
-  get body(): string { return sizedText("text-sm", 14, 20); },
+  /** 13pt: a list row's title (Folio's one size for lists and chrome). */
+  get body(): string { return sizedText("text-[13px] leading-[20px]", 13, 20); },
   /** 16pt: pane titles. */
   get lg(): string { return sizedText("text-base", 16, 24); },
-  /** 20pt: the reader's subject. */
-  get xl(): string { return sizedText("text-xl", 20, 28); },
+  /** 18pt: the reader's subject. */
+  get xl(): string { return sizedText("text-lg leading-[26px]", 18, 26); },
   /** 15pt with 1.6 lines (24pt): message text. */
   get message(): string { return sizedText("text-[15px] leading-[24px]", 15, 24); },
 };
@@ -143,8 +144,8 @@ export const TEXT = {
   get subject(): string { return `${TYPE.xl} text-bright font-semibold`; },
   /** Message text: 15pt with 1.6 lines. */
   get message(): string { return `${TYPE.message} text-foreground`; },
-  /** A section heading in settings and menus: caption size, muted, sentence case. */
-  get section(): string { return `${TYPE.sm} text-text-secondary font-medium`; },
+  /** A section heading (Folio): 11pt letter-spaced capitals, muted, regular weight. */
+  get section(): string { return `${TYPE.xs} uppercase tracking-[0.1em] text-text-secondary`; },
   secondary: "text-text-secondary",
   faint: "text-text-faint",
   bright: "text-bright",
@@ -156,7 +157,7 @@ export const TEXT = {
   accent: "text-primary",
 };
 
-/** The one radius token: 2pt, controls, panels and popups. */
+/** The one radius token: 6pt (Folio), controls, panels, rows and popups. */
 export const RADIUS = "rounded-(--radius)";
 
 /** Control heights, after nsh-omarchy's `ControlSize`; all scale with the base size. */

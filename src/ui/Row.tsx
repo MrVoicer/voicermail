@@ -236,7 +236,7 @@ export function NavRow(props: NavRowProps) {
           <Icon
             name={props.icon!}
             size={16}
-            class={props.selected ? "text-bright" : props.dimmed ? "text-text-secondary opacity-60" : "text-text-secondary"}
+            class={props.selected ? "text-primary" : props.dimmed ? "text-text-secondary opacity-60" : "text-text-secondary"}
           />
         </If>
       </View>
@@ -332,6 +332,8 @@ export interface ListRowProps {
   /** A row of a known height (scaled with the base size), its lines 6 apart and centred, 8pt clear above and below and 16pt at the sides: 80pt with a detail, 58pt without (`listRowHeight`), so a missing detail leaves no blank line. For lists of rows of one height. */
   fixedHeight?: boolean;
   /** Square corners whatever the theme's radius: for rows that meet edge to edge. */
+  /** Inset from the list's sides and rounded, as nav rows are (Folio's soft selection); otherwise full width. */
+  inset?: boolean;
   flush?: boolean;
   /** A click, Enter or Space: `e.modifiers` carries Ctrl / Shift / Meta for toggle and range, `e.clickCount` 0 from the keyboard. */
   onPress?: (e: Parameters<NonNullable<ViewHostProps["onPress"]>>[0]) => void;
@@ -391,7 +393,6 @@ export function quickActionsA11y(actions: readonly RowQuickAction[]): {
 const LANE_SQUARE = 20;
 const LANE_GLYPH = 14;
 /** The quick actions' strip for `count` actions: the squares 4 apart, and 8 before them. */
-const laneStrip = (count: number) => count * LANE_SQUARE + Math.max(0, count - 1) * 4 + 8;
 
 /** A lane action: a pressable icon for the pointer, no Tab stop (the row offers it to screen readers). */
 function LaneAction(props: { action: RowQuickAction; testID?: string }) {
@@ -433,10 +434,9 @@ export function ListRow(props: ListRowProps) {
   const quick = () => props.quickActions ?? [];
   const laneActions = () => quick().length > 0 && !props.laneHidden;
   const a11y = () => quickActionsA11y(quick());
-  const shown = () => !!props.selected || !!props.actionsShown;
-  const reserve = () => `[${scaled(laneStrip(quick().length))}px]`;
-  const titleReserve = () =>
-    shown() ? `pr-${reserve()}` : `group-hover:pr-${reserve()} group-focus-visible:pr-${reserve()} group-focus-within:pr-${reserve()}`;
+  // Folio: a selected row stays as it is; the actions show on hover, the
+  // keyboard focus, or when the list asks (a touch long-press).
+  const shown = () => !!props.actionsShown;
   const metaHidden = () =>
     shown() ? "opacity-0" : "group-hover:opacity-0 group-focus-visible:opacity-0 group-focus-within:opacity-0";
   return (
@@ -467,7 +467,8 @@ export function ListRow(props: ListRowProps) {
         // 16pt from the sides to the content (the 1pt ring, then 15): the
         // unread dot sits centred in the leading 16, as far from the edge as
         // from the text; a fixed row leaves 8 above and below, so two rows' text is 16 apart, as at the sides.
-        "group relative w-full flex-row",
+        "group relative flex-row",
+        props.inset ? cx("self-stretch", sizedBox("mx-1.5", "mx", 6)) : "w-full",
         sizedBox("px-[15px]", "px", 15),
         props.fixedHeight
           ? cx(props.detail ? sizedBox("h-[80px]", "h", 80) : sizedBox("h-[58px]", "h", 58), "items-center")
@@ -518,10 +519,36 @@ export function ListRow(props: ListRowProps) {
               </Text>
             </If>
           </View>
+          <If when={laneActions()}>
+            {/* Quick actions over the sender line's trailing metadata (Folio:
+                the subject keeps its full width). Shown on hover, the keyboard
+                focus, or when the list asks; hidden, they take no press. */}
+            <View
+              class={cx("absolute right-0 top-0 bottom-0 justify-center")}
+              style={{ pointerEvents: "box-none" }}
+            >
+              <View
+                testID={props.testID ? `${props.testID}-actions` : undefined}
+                class={cx(
+                  "flex-row items-center gap-1 pl-2",
+                  shown()
+                    ? "opacity-100"
+                    : cx(
+                        "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto",
+                        "group-focus-visible:opacity-100 focus-within:opacity-100 focus-within:pointer-events-auto",
+                      ),
+                  "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none",
+                )}
+              >
+                {quick().map((action) => (
+                  <LaneAction action={action} testID={props.testID ? `${props.testID}-${action.name}` : undefined} />
+                ))}
+              </View>
+            </View>
+          </If>
         </View>
-        {/* While the quick actions show, the title line gives them its end,
-            so a long title ends in an ellipsis before the glyphs. */}
-        <View class={cx("flex-row items-center gap-1", laneActions() ? titleReserve() : "")}>
+        {/* The title keeps its full width: the quick actions sit on the sender line. */}
+        <View class={cx("flex-row items-center gap-1")}>
           <Text
             class={cx(
               TYPE.body,
@@ -537,35 +564,6 @@ export function ListRow(props: ListRowProps) {
           <Text class={cx(TEXT.caption, "line-clamp-1")}>{props.detail}</Text>
         </If>
       </View>
-      <If when={laneActions()}>
-        {/* Quick actions, centred on the whole row as a hover toolbar, ending
-            where the time ended; the title line gives them its end, and the
-            rest of the row's height stays the row's to press. Shown while the
-            row is hovered, selected or holds the focus; hidden, they take no
-            press, so a click there is the row's. */}
-        <View
-          class={cx("absolute top-0 bottom-0 justify-center", sizedBox("right-[15px]", "right", 15))}
-          style={{ pointerEvents: "box-none" }}
-        >
-          <View
-            testID={props.testID ? `${props.testID}-actions` : undefined}
-            class={cx(
-              "flex-row items-center gap-1 pl-2",
-              shown()
-                ? "opacity-100"
-                : cx(
-                    "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto",
-                    "group-focus-visible:opacity-100 focus-within:opacity-100 focus-within:pointer-events-auto",
-                  ),
-              "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none",
-            )}
-          >
-            {quick().map((action) => (
-              <LaneAction action={action} testID={props.testID ? `${props.testID}-${action.name}` : undefined} />
-            ))}
-          </View>
-        </View>
-      </If>
     </View>
   );
 }
@@ -584,7 +582,7 @@ export function ThreadCount(props: ThreadCountProps) {
       accessibilityLabel={`${props.count} messages`}
       class={cx("h-4 min-w-4 px-1 items-center justify-center border border-border", FILL.raised, RADIUS)}
     >
-      <Text class={cx(TYPE.xs, TEXT.mono, "text-text-secondary leading-none")}>{String(props.count)}</Text>
+      <Text class={cx(TYPE.xs, TEXT.mono, "text-text-secondary leading-[135%]")}>{String(props.count)}</Text>
     </View>
   );
 }

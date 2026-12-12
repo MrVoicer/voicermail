@@ -37,6 +37,7 @@ export function ShortcutHelp() {
     return null;
   };
 
+  const widest = signal(0);
   return (
     <OverlayPanel
       testID="shortcut-help"
@@ -53,15 +54,15 @@ export function ShortcutHelp() {
       <If when={app.helpOpen()}>
         <Scroller />
       </If>
+      {/* The key lane is as wide as the sheet's widest row of caps, measured,
+          so every section's actions, in every column, start at one offset. */}
       <View class={cx("flex-row gap-8 px-1 pb-8")}>
         <Each of={columns()} key="index">
-          {(column) => (
+          {(column) => {
+            return (
             <View class={cx("flex-1 gap-4")}>
               <Each of={column()} key={(g) => g.name}>
                 {(group) => {
-                  // The lane is as wide as this section's widest row of caps,
-                  // measured, so the actions line up beside their keys.
-                  const widest = signal(0);
                   return (
                     <View class={cx("gap-1.5")}>
                       <Text class={TEXT.section} role="header">{group().name}</Text>
@@ -97,7 +98,8 @@ export function ShortcutHelp() {
                 }}
               </Each>
             </View>
-          )}
+            );
+          }}
         </Each>
       </View>
     </OverlayPanel>

@@ -7,6 +7,12 @@ import { Analytics } from "./src/features/analytics";
 import { Shell } from "./src/shell/Shell";
 import { bringToFront, hidesOnClose } from "./src/shell/windowFocus";
 import { followOmarchyFont, Omarchy, themeReady } from "./src/ui";
+import { localeHourCycle } from "./src/features/calendar/time";
+import { setDefaultHourCycle } from "./src/mail/calendar/format";
+
+// One clock everywhere: mail times follow the system's 12- or 24-hour
+// setting, as the calendar does (format.ts defaults to 24-hour in tests).
+setDefaultHourCycle(localeHourCycle());
 
 mount(() => {
   Omarchy.followSystem();

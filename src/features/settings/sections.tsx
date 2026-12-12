@@ -73,6 +73,24 @@ export function AppearanceSection() {
   );
 }
 
+/** Interface font: the system's sans (what the desktop chose for reading), or the theme's mono throughout. */
+export function InterfaceFontSection() {
+  return (
+    <SettingRow
+      title="Interface font"
+      description="Sans uses the desktop's interface font. Mono uses the theme's monospace font everywhere except message text."
+      testID="settings-interface-font"
+    >
+      <SegmentedControl
+        label="Interface font"
+        options={Model.INTERFACE_FONTS.map((value) => ({ value, label: value }))}
+        value={settings.interfaceFont()}
+        onChange={(value) => settings.setInterfaceFont(value)}
+      />
+    </SettingRow>
+  );
+}
+
 // ---------------------------------------------------------------- reading
 
 /**

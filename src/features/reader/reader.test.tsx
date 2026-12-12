@@ -339,7 +339,7 @@ test("a Gmail message shows its thread's saved draft and opens it to continue", 
     "gmail.threadDrafts": () => ({ drafts: [{ id: "d1", snippet: "Thanks Ann, I'll review it tonight", internalDate: Date.now() - 60000 }] }),
   };
   const { app, log } = await openReader({}, THREADED, answers);
-  await app.waitFor("text:Your draft in this thread");
+  await app.waitFor("text:YOUR DRAFT IN THIS THREAD");
   expect(app.shows("text:Thanks Ann, I'll review it tonight")).toBe(true);
   const asked = log.filter((r) => r.method === "gmail.threadDrafts");
   expect(asked.length).toBe(1);

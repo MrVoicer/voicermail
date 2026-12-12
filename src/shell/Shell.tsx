@@ -23,7 +23,7 @@ import { keyContext, mouseBack, useKeyRouter } from "../keys/router";
 import { isApple } from "../keys/labels";
 import { ConfirmHost, cx, DURATION, FILL, SplitPane, SplitPanel, Toaster, touchUI, uiScale } from "../ui";
 import { Header } from "./Header";
-import { EdgeSwipeBack, MobileNavBar, MobileToolbar } from "./MobileNav";
+import { EdgeSwipeBack, mailboxTitle, MobileNavBar, MobileToolbar } from "./MobileNav";
 import { migrateLegacyMailClient, startLaunchLinks } from "./launch";
 import { bodyFor, LIST, listWidthFor, modeFor, SIDEBAR, sidebarVisible, sidebarWidthFor, type BodyState } from "./layout";
 import { useMenuBar } from "./menuBar";
@@ -147,7 +147,7 @@ export function Shell(props: ShellProps) {
       }}
     >
       <If when={!app.composing()}>
-        <If when={phone()} else={<Header mode={mode()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} />}>
+        <If when={phone()} else={<Header mode={mode()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} mailbox={mailboxTitle} />}>
           <MobileNavBar body={body()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} />
         </If>
       </If>

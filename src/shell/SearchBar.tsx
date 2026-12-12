@@ -5,10 +5,10 @@
 import { cleanup, effect, signal, Text, untracked, View } from "nsh";
 import { app } from "../app/store";
 import { keyReport, registerEscape } from "../keys/commands";
-import { FILL, IconButton, Input, scaled, Spinner, TEXT, Tooltip, cx } from "../ui";
+import { FILL, IconButton, Input, RADIUS, scaled, Spinner, TEXT, Tooltip, cx } from "../ui";
 import { Icon } from "../ui/Icon";
 
-export const SEARCH_PLACEHOLDER = "Search mail — from:jane has:attachment";
+export const SEARCH_PLACEHOLDER = "Search mail";
 /** A phone's field is too narrow for the query example; iOS says just "Search". */
 export const PHONE_SEARCH_PLACEHOLDER = "Search";
 
@@ -84,7 +84,7 @@ export function SearchBar(props: SearchBarProps = {}) {
       ref={(r) => (input = r)}
       testID="header-search"
       size={props.phone ? "medium" : "small"}
-      variant={props.phone ? "plain" : "default"}
+      variant="plain"
       value={draft()}
       placeholder={props.phone ? PHONE_SEARCH_PLACEHOLDER : SEARCH_PLACEHOLDER}
       accessibilityLabel="Search mail"
@@ -120,13 +120,21 @@ export function SearchBar(props: SearchBarProps = {}) {
     );
   }
 
+  // Folio: no box at rest. A soft fill with the magnifier inside; the accent
+  // border only while it has the focus.
   return (
     <View
-      class={cx("flex-row items-center gap-1")}
+      testID="header-search-field"
+      class={cx(
+        "flex-row items-center gap-1 pl-2.5 pr-1 border border-transparent focus-within:border-primary",
+        RADIUS,
+        "bg-surface-raised/60 hover:bg-surface-raised",
+      )}
       onLayout={(e) => width.set(e.bounds.size.width)}
       onFocusIn={() => app.setSearchFocused(true)}
       onFocusOut={() => app.setSearchFocused(false)}
     >
+      <Icon name="search" size={14} class={TEXT.secondary} />
       <View class="flex-1">{field()}</View>
       <If when={searching()}>
         <View class={cx("flex-row items-center gap-1")} accessibilityLabel="Searching server">

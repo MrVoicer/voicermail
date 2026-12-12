@@ -19,7 +19,7 @@ test("the dock shows the chat and the proposal in Ink, Paper and Omarchy, at 14 
   const { app, guard } = await openGuarded(PREVIEW, { width: 1100, height: 760 });
   await app.waitFor("Send email");
   await app.waitFor("Subject: Re: Quarterly review");
-  await app.waitFor("Proposed reply");
+  await app.waitFor("PROPOSED REPLY");
   expect(app.texts().join("\n").includes("Bob asks to move")).toBe(true);
   // The checkbox's box sits on the panel's content edge, with the subject.
   const subject = app.layout("id:agent-proposal-subject")!;

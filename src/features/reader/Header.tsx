@@ -4,6 +4,7 @@
 // The recipients and the time fold into one summary line by default; the
 // chevron beside the sender opens them (To, Cc, Bcc, each clamped to two lines
 // until asked, and the full time), and the choice is remembered.
+import { fullTime } from "../../mail/listModel";
 import { Clipboard, computed, signal, Text, View, effect, untracked } from "nsh";
 import { ContextMenuArea, MenuItem, ToolButton, FILL, TEXT, cx } from "../../ui";
 import { readerPrefs } from "./prefs";
@@ -101,7 +102,11 @@ export function Header(props: HeaderProps) {
   const from = computed(() => Mime.fullAddress(props.summary.from as Mime.Address));
   const details = computed(() => readerPrefs.headerDetails());
   const summaryLine = computed(() => recipientsSummary(props.summary as any));
-  const time = computed(() => String(props.summary.fullTime || ""));
+  // The system's clock (12- or 24-hour), as the list and the calendar show it.
+  const time = computed(() => {
+    const date = (props.summary as any).date;
+    return date instanceof Date && isFinite(date.getTime()) ? fullTime(date) : String(props.summary.fullTime || "");
+  });
   const hasRecipients = computed(() => KINDS.some((kind) => (((props.summary as any)[kind] ?? []) as Mime.Address[]).length > 0));
   return (
     <View testID="reader-header" class="gap-1" selectable>

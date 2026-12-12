@@ -5,7 +5,7 @@
 // quiet 10pt badge on a 14pt cap, for the status line and sidebar slots). The cap separates the key from its
 // label by shape, so the pairs sit close together.
 import { keymap, Text, View } from "nsh";
-import { cx, FILL, LINE, RADIUS, sizedBox, TEXT, TYPE } from "./tokens";
+import { cx, FILL, sizedBox, TEXT, TYPE } from "./tokens";
 
 export interface KbdProps {
   /** The key or chord: plain text ("j / k", "esc"), or a chord in any spelling ("mod-k", "Ctrl+Enter"), shown as this platform writes it ("⌘K" / "Ctrl+K"). */
@@ -165,12 +165,12 @@ export function Kbd(props: KbdProps) {
         compact() ? sizedBox("px-[3px]", "px", 3) : sizedBox("px-[5px]", "px", 5),
         // The mono face's caps sit low in a short line box: a 1pt lift centres them.
         compact() ? sizedBox("pb-[1px]", "pb", 1) : "",
+        // Folio: a quiet fill, no frame; a small corner so a short cap is not a pill.
         FILL.raised,
-        LINE.border,
-        RADIUS,
+        "rounded-[3px]",
       )}
     >
-      <Text class={cx(compact() ? TYPE.xxs : TYPE.sm, "leading-none", TEXT.mono, props.variant === "strong" ? "text-bright" : compact() ? "text-text-secondary" : "text-foreground")}>
+      <Text class={cx(compact() ? TYPE.xxs : TYPE.sm, "leading-[135%]", TEXT.mono, props.variant === "strong" ? "text-bright" : compact() ? "text-text-secondary" : "text-foreground")}>
         {keyCapLabel(props.keys)}
       </Text>
     </View>

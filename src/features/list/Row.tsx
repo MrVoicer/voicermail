@@ -160,7 +160,7 @@ export function MessageRow(props: MessageRowProps) {
       testID={"message-row-" + props.index()}
       role="row"
       fixedHeight
-      flush
+      inset
       // Ticking rows (Qt's selection mode): the checkbox ends the title line on
       // every row, always shown; otherwise `quickActions` overlay the metadata.
       accessibilityLabel={label()}

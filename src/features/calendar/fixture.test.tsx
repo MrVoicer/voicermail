@@ -123,7 +123,7 @@ test("Settings → Calendars lists the calendars and changes them only in memory
   const { app, guard } = await openGuarded("./testing/SettingsHarness.tsx", { width: 900, height: 1000 });
   await app.waitFor("id:calendar-settings");
   await app.waitFor("text:Team");
-  await app.waitFor("text:Other calendars");
+  await app.waitFor("text:OTHER CALENDARS");
   await app.waitFor("text:Home");
   await app.waitFor("id:invitation-calendar-picker");
   expectSharedSpines(app);
@@ -166,7 +166,7 @@ for (const [name, calendar, settings] of [
     assertGuarded(guard);
 
     const opened = await openGuarded(settings, { width: 900, height: 1000 });
-    await opened.app.waitFor("text:Other calendars");
+    await opened.app.waitFor("text:OTHER CALENDARS");
     if (real) await opened.app.screenshot(SHOTS + "/calendar-settings-base16-" + name + ".png");
     assertGuarded(opened.guard);
   });
@@ -201,7 +201,7 @@ for (const palette of ["ink", "paper", "tokyo-night", "flexoki-light"] as const)
 
       const settings = { ...storage, "calendar.page": "settings" };
       const opened = await openGuarded("./testing/Stored.tsx", { width: 900, height: 1000, storage: settings });
-      await opened.app.waitFor("text:Other calendars");
+      await opened.app.waitFor("text:OTHER CALENDARS");
       if (real) await opened.app.screenshot(name("settings"));
       assertGuarded(opened.guard);
     });
@@ -256,7 +256,8 @@ test("the top hour in view keeps its label, and every column ends before the scr
   await app.waitFor("text:Conference");
   // The timeline opens on 08:00 at its top edge: its label shows, inside the grid.
   const scroll = app.layout("id:calendar-time-scroll")!;
-  const eight = app.texts().find((t) => /^0?8:00( AM)?$/.test(t));
+  // The rail writes a 12-hour clock's hour as "8 AM", a 24-hour one's as "08:00".
+  const eight = app.texts().find((t) => /^(0?8:00|8 AM)$/.test(t));
   expect(eight).toBeDefined();
   expect(app.layout("text:" + eight)!.y).toBeGreaterThanOrEqual(scroll.y - 0.5);
   // The all-day bar ends where the grid's last column does, before the gutter.

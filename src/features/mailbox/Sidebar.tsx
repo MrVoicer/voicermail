@@ -247,8 +247,11 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
           {(box) => <MailboxRow box={box()} collapsed={collapsed()} />}
         </Each>
         <If when={rows().length > 0}>
-          <View class="py-1.5">
-            <Separator />
+          {/* Folio: space and the section heading part the groups, not a rule (a rule only when collapsed, with no heading). */}
+          <View class={collapsed() ? "py-1.5" : sizedBox("h-3", "h", 12)}>
+            <If when={collapsed()}>
+              <Separator />
+            </If>
           </View>
           <If when={!collapsed()}>
             <SectionHeading label="Labels" testID="labels-heading" />
@@ -259,14 +262,20 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
                 row={row()}
                 collapsed={collapsed()}
                 monitored={row().selectable && mailboxStore.isMonitored(accountId(), row().id)}
-                reserveFold={foldDepths().has(row().depth)}
+                // Every label row keeps the fold slot, chevron or not: a child then
+                // sits one indent inside its parent, and a childless top-level
+                // label lines up with an expandable one.
+                reserveFold={true}
               />
             )}
           </Each>
         </If>
         <If when={groups().length > 0}>
-          <View class="py-1.5">
-            <Separator />
+          {/* Folio: space and the section heading part the groups, not a rule (a rule only when collapsed, with no heading). */}
+          <View class={collapsed() ? "py-1.5" : sizedBox("h-3", "h", 12)}>
+            <If when={collapsed()}>
+              <Separator />
+            </If>
           </View>
           <Each of={groups()} key={(g: LabelGroup) => g.accountId}>
             {(group) => (
@@ -281,7 +290,7 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
                       accountId={group().accountId}
                       collapsed={collapsed()}
                       monitored={row().selectable && mailboxStore.isMonitored(group().accountId, row().id)}
-                      reserveFold={group().rows.some((r: LabelRow) => r.hasChildren && r.depth === row().depth)}
+                      reserveFold={true}
                     />
                   )}
                 </Each>
@@ -291,7 +300,7 @@ export function MailboxSidebar(props: MailboxSidebarProps = {}) {
         </If>
         </NavList>
       </Scroll>
-      <View class="border-t border-border py-1.5 gap-0.5">
+      <View class="border-t border-divider py-1.5 gap-0.5">
         <If when={calendarAvailable()}>
           <NavRow
             testID="sidebar-calendar"

@@ -4,6 +4,8 @@
 // action leaves, new-mail arrivals and reload depth. Nothing here touches the
 // backend or the screen, so every rule is tested on its own (listModel.test.ts).
 
+import { formatTime } from "./calendar/format";
+
 export interface Address {
   name?: string;
   email?: string;
@@ -636,7 +638,7 @@ export function relativeTime(date: Date | null, now: Date): string {
   if (minutes < 60) return minutes + "m";
   const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
     && date.getDate() === now.getDate();
-  if (sameDay) return pad(date.getHours()) + ":" + pad(date.getMinutes());
+  if (sameDay) return formatTime(date);
   const days = Math.floor(elapsed / 86400000);
   if (days < 3) return WEEKDAYS[date.getDay()];
   if (days < 365) return MONTHS[date.getMonth()] + " " + date.getDate();
@@ -646,7 +648,7 @@ export function relativeTime(date: Date | null, now: Date): string {
 export function fullTime(date: Date | null): string {
   if (!date || !isFinite(date.getTime())) return "";
   return MONTHS[date.getMonth()] + " " + date.getDate() + ", " + date.getFullYear()
-    + " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+    + " " + formatTime(date);
 }
 
 /** A summary from the backend, with its date made a Date and its time read. */

@@ -84,7 +84,12 @@ export interface Settings {
   showBarIcon: boolean;
   unifiedMailboxes: boolean;
   suggestEvents: boolean;
+  /** The interface's typeface: the system's sans, or the theme's mono throughout (Folio's look). */
+  interfaceFont: InterfaceFont;
 }
+
+export const INTERFACE_FONTS = ["Sans", "Mono"] as const;
+export type InterfaceFont = (typeof INTERFACE_FONTS)[number];
 
 export const DEFAULTS: Settings = {
   refreshIntervalSec: 120,
@@ -100,6 +105,7 @@ export const DEFAULTS: Settings = {
   showBarIcon: true,
   unifiedMailboxes: false,
   suggestEvents: false,
+  interfaceFont: "Sans",
 };
 
 function text(value: unknown): string {
@@ -165,6 +171,7 @@ export function normalizeSettings(raw: unknown, platform: Platform = { omarchy: 
     showBarIcon: bool(source.showBarIcon, DEFAULTS.showBarIcon),
     unifiedMailboxes: bool(source.unifiedMailboxes, DEFAULTS.unifiedMailboxes),
     suggestEvents: bool(source.suggestEvents, DEFAULTS.suggestEvents),
+    interfaceFont: text(source.interfaceFont).toLowerCase() === "mono" ? "Mono" : "Sans",
   };
 }
 

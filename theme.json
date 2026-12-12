@@ -1,7 +1,7 @@
 {
   "cssVars": {
     "theme": {
-      "radius": "2px",
+      "radius": "6px",
       "font-mono": "monospace"
     },
     "light": {

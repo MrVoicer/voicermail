@@ -1,10 +1,10 @@
 // A small set of named, mutually exclusive options in a row: a view's
 // density, the reader's "Original / Plain" switch. Built on nsh/base Tabs, so
 // the arrows move between options and screen readers hear a tab list with a
-// selected tab. Visual language v2: one hairline frame with hairlines between
-// the options; the chosen one is filled with primary (its label in
-// on-primary, semibold), the fill sliding natively to it. Never color alone:
-// the chosen label is also bold, and screen readers hear "selected".
+// selected tab. Visual language v3 (after Folio): a soft track, the chosen
+// option a page-colored chip in accent text, sliding natively to it. Never
+// color alone: the chip also stands out by fill, and screen readers hear
+// "selected".
 //
 // Every option has a word. An icon may stand beside it, not for it.
 import { Text } from "nsh";
@@ -53,20 +53,21 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
       accessibilityLabel={props.label}
       // The chosen fill, sliding from one option to the next natively (and at
       // once under reduced motion, which the core honors for indicators).
-      indicatorClass="inset-y-0 bg-primary"
+      // Folio: a soft track with the pick as a raised chip in accent text, not a primary slab.
+      indicatorClass={cx("inset-y-[2px] bg-background", RADIUS)}
       // No frame of its own: each segment draws its part of the one outline,
       // and the pick draws its part in primary, so the fill reaches the
       // silhouette (never an inset box). Hugging, it leaves its cross-axis
       // placement to the parent (a row's items-center centres it).
       class={cx(
-        "flex-row items-stretch overflow-hidden",
+        "flex-row items-stretch overflow-hidden bg-surface-raised/70 px-[2px]",
         HEIGHT[size()],
         RADIUS,
         width() === "fill" ? "w-full" : "",
       )}
     >
       <Each of={props.options} key={(o) => o.value}>
-        {(option, index) => (
+        {(option) => (
           <Tab
             testID={props.testID ? `${props.testID}-${option().value}` : undefined}
             selected={props.value === option().value}
@@ -83,21 +84,20 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
             class={cx(
               "group flex-row items-center justify-center gap-1.5 px-3 h-full",
               width() === "fill" ? "flex-1" : "",
-              "border-y border-l border-border selected:border-primary",
-              index() === props.options.length - 1 ? "border-r" : "",
-              "text-text-secondary hover:bg-surface-raised hover:text-foreground",
-              "selected:text-primary-foreground selected:hover:bg-transparent",
+              RADIUS,
+              "text-text-secondary hover:text-foreground",
+              "selected:text-primary selected:hover:bg-transparent",
               "focus-visible:outline focus-visible:outline-primary disabled:opacity-40",
               CLASS.wash,
             )}
           >
             <If when={option().icon}>
-              <Icon name={option().icon!} size={14} class={props.value === option().value ? "text-primary-foreground" : "text-text-secondary"} />
+              <Icon name={option().icon!} size={14} class={props.value === option().value ? "text-primary" : "text-text-secondary"} />
             </If>
             <Text
               class={cx(
                 TEXT_SIZE[size()],
-                props.value === option().value ? "text-primary-foreground font-semibold" : "text-text-secondary group-hover:text-foreground",
+                props.value === option().value ? "text-primary" : "text-text-secondary group-hover:text-foreground",
               )}
             >
               {option().label}

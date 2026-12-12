@@ -5,7 +5,7 @@
 import { cleanup, signal, Text, View, type JSX } from "nsh";
 import { app } from "../app/store";
 import { hasCommand, keyReport, runCommand } from "../keys/commands";
-import { Button, cx, LINE, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, uiScale } from "../ui";
+import { Button, cx, LINE, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
 import { AppMenu } from "./AppMenu";
 import type { Mode } from "./layout";
 import { releaseSearchFocus, SearchBar } from "./SearchBar";
@@ -14,6 +14,9 @@ export interface HeaderProps {
   mode: Mode;
   canQuit: boolean;
   onQuit: () => void;
+  /** The open mailbox's name for the breadcrumb ("Inbox", a label's leaf).
+   * Given by the shell, so the header itself never loads the mailbox store. */
+  mailbox?: () => string;
 }
 
 const height = signal(0);
@@ -37,6 +40,38 @@ function ReleasesSearch(props: { children: JSX.Element }) {
   );
 }
 
+/** Where the window is, Folio's way: "Voicermail / Inbox", the place bright, the root muted and a way home. */
+function Breadcrumb(props: { compact: boolean; mailbox?: () => string }) {
+  const place = () => {
+    if (app.showPage()) return app.navPage().kind === "settings" ? "Settings" : "Add a mailbox";
+    if (app.calendarVisible()) return "Calendar";
+    return app.accounts().length > 0 ? props.mailbox?.() ?? "" : "";
+  };
+  const home = () => app.showPage() && app.nav().length > 1;
+  return (
+    <View testID="header-breadcrumb" class="flex-row items-center gap-2 min-w-0 shrink" role="header">
+      <If when={!props.compact}>
+        <View
+          testID="header-home"
+          role={home() ? "button" : undefined}
+          focusable={home()}
+          accessibilityLabel={home() ? "Back to mail" : "Voicermail"}
+          onPress={() => {
+            if (home()) app.back();
+          }}
+          class="group"
+        >
+          <Text class={cx(TYPE.md, "text-text-secondary", home() ? "group-hover:text-foreground" : "")}>Voicermail</Text>
+        </View>
+        <If when={place() !== ""}>
+          <Text class={cx(TYPE.md, "text-text-faint")}>/</Text>
+        </If>
+      </If>
+      <Text testID="header-place" class={cx(TYPE.md, "text-bright font-semibold line-clamp-1 min-w-0")}>{place()}</Text>
+    </View>
+  );
+}
+
 export function Header(props: HeaderProps) {
   cleanup(() => height.set(0));
   const mailTools = () => !app.showPage() && !app.composing() && !app.calendarVisible();
@@ -44,12 +79,13 @@ export function Header(props: HeaderProps) {
   const loading = () => keyReport().listLoading === true;
   return (
     <View onLayout={(e) => height.set(e.bounds.size.height)}>
-    <TitleBar title={props.mode === "compact" ? null : "Voicermail"} class={cx(sizedBox("h-11", "h", 44), LINE.divider)}>
+    <TitleBar title={null} class={cx(sizedBox("h-11", "h", 44), LINE.divider)}>
       <View class={cx("flex-1 flex-row items-center gap-3")}>
-        <View class={cx("flex-row items-center gap-1")}>
+        <View class={cx("flex-row items-center gap-2 min-w-0")}>
           <ReleasesSearch>
             <AppMenu canQuit={props.canQuit} onQuit={props.onQuit} />
           </ReleasesSearch>
+          <Breadcrumb compact={props.mode === "compact"} mailbox={props.mailbox} />
         </View>
         <View class="flex-1 flex-row justify-center">
           <If when={mailTools()}>
@@ -74,6 +110,7 @@ export function Header(props: HeaderProps) {
             <ReleasesSearch>
               <Button
                 label="Compose"
+                icon="pencil"
                 size="small"
                 disabled={!ready()}
                 tooltip={<Tooltip label="Compose" shortcut="c" />}

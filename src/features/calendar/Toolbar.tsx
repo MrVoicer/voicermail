@@ -136,7 +136,7 @@ function NarrowToolbar() {
           disabled={controller.noCalendars()} onPress={() => composer.begin()} />
       </ActionBar>
       <View class="px-3 pb-2">
-        <ViewSwitch fill />
+        <ViewSwitch />
       </View>
     </View>
   );

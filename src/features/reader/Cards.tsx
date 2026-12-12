@@ -21,7 +21,7 @@ const MAIL_ANSWERS = [
 const GUESTS_SHOWN = 6;
 
 // Titled-border panels (DESIGN.md, Visual language v2), not filled cards.
-const BODY = "px-4 pt-4 pb-3 gap-1.5";
+const BODY = "px-3 pt-3 pb-3 gap-1.5";
 
 function Line(props: { icon: IconKey; text: string; testID?: string }) {
   return (
@@ -231,7 +231,7 @@ export function threadDraftHeading(count: number): string {
  * reader shows the thread's drafts under the message, as Gmail does. */
 export function ThreadDraftsCard(props: ThreadDraftsCardProps) {
   return (
-    <Titled testID="threadDrafts" role="group" title={threadDraftHeading(props.drafts.length)} bodyClass="px-4 pt-3 pb-3 gap-3">
+    <Titled testID="threadDrafts" role="group" title={threadDraftHeading(props.drafts.length)} bodyClass="px-3 pt-3 pb-3 gap-3">
       <Each of={props.drafts} key={(d) => d.id}>
         {(draft) => (
           <View class="gap-1.5">

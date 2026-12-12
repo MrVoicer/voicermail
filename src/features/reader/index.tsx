@@ -10,6 +10,7 @@ import {
   MenuButton, MenuItem, MenuLabel, MenuSeparator,
   NoticeStack, ReaderSkeleton, SegmentedControl, ToolButton, TEXT, LINE, RADIUS, cx, scaled, sizedBox, uiScale,
   type NoticeItem, type SegmentOption,
+  touchUI,
 } from "../../ui";
 import { app } from "../../app/store";
 import { registerCommand } from "../../keys/commands";
@@ -206,18 +207,12 @@ function BlankSlate() {
   const searching = () => app.query() !== "";
   const count = () => listStore.messages().length;
   const empty = () => !listStore.loading() && count() === 0;
-  const legend = computed(() => {
-    listStore.messages();
-    return [
-      { key: "j / k", action: "Move through the list" },
-      { key: "Enter or o", action: "Open the selected message" },
-      { key: "e", action: actionName(listStore.keyAction("archive") || "archive") },
-      { key: "d", action: actionName(listStore.keyAction("trash") || "trash") },
-      { key: Keys.keycapLabel(Keys.hintKeyFor(Keys.byId("toggleCheck"))), action: "Select or deselect a message" },
-      { key: "r", action: "Reply" },
-      { key: "c", action: "Compose" },
-    ];
-  });
+  // Three essentials; the status line and "?" carry the rest (one home per hint).
+  const legend = [
+    { keys: ["j", "k"], action: "Move through the list" },
+    { keys: ["enter"], action: "Open the selected message" },
+    { keys: ["c"], action: "Compose" },
+  ];
   const title = () => {
     const q = app.query();
     return searching() ? "\"" + (q.length > 36 ? q.substring(0, 35) + "…" : q) + "\"" : mailboxLabel();
@@ -232,15 +227,20 @@ function BlankSlate() {
       />
       <If when={!empty()}>
         <View class="gap-1.5" accessibilityLabel="Keyboard shortcuts">
-          <Each of={legend()} key={(row) => row.key}>
+          <Each of={legend} key={(row) => row.action}>
             {(row) => (
               <View class="flex-row items-center gap-3">
-                <View class={cx(sizedBox("w-24", "w", 96), "items-end")}><Kbd keys={row().key} /></View>
+                <View class={cx(sizedBox("w-24", "w", 96), "flex-row justify-end gap-1")}>
+                  {row().keys.map((key) => <Kbd keys={key} />)}
+                </View>
                 <Text class={TEXT.caption}>{row().action}</Text>
               </View>
             )}
           </Each>
-          <Text class={cx(TEXT.caption, "pt-2 text-center")}>? for every shortcut</Text>
+          <View class="flex-row items-center justify-center gap-1.5 pt-2">
+            <Kbd keys="?" />
+            <Text class={TEXT.caption}>every shortcut</Text>
+          </View>
         </View>
       </If>
     </View>
@@ -305,23 +305,26 @@ function Footer(props: { compact: boolean }) {
   // filing stay in view, spread over the width as a phone's toolbar is, and
   // how to show the message, its zoom and the browser go to a menu at the
   // end.
+  // Spread over the width only on a touch screen (a phone's toolbar); on a
+  // desktop the actions keep together at the start and the menu ends the bar.
+  const gap = () => (touchUI() ? <ActionBarSpacer /> : null);
   const compactBar = () => (
     <ActionBar label="Message actions" edge="bottom" testID="reader-actions">
       <If when={answering()}>
         {reply()}
-        <ActionBarSpacer />
+        {gap()}
         {replyAll()}
-        <ActionBarSpacer />
+        {gap()}
         {forward()}
-        <ActionBarSpacer />
+        {gap()}
       </If>
       <If when={caps().archive}>
         {archive()}
-        <ActionBarSpacer />
+        {gap()}
       </If>
       <If when={caps().move || caps().labels}>
         {move()}
-        <ActionBarSpacer />
+        {gap()}
       </If>
       {trash()}
       <If when={reader.hasHtml() || readerPrefs.zoom() !== 1 || caps().web}>

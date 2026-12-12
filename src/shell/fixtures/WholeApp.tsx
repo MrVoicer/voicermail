@@ -9,7 +9,8 @@
 // mod+shift+d dark (tokyo-night), mod+shift+b base size 16, mod+shift+n 14,
 // mod+shift+o shows m1's content in the reader, mod+shift+h back to the inbox,
 // mod+shift+i / mod+shift+p switch to Ink / Paper, mod+shift+l / mod+shift+d to
-// Omarchy's flexoki-light / tokyo-night, mod+shift+k asks a synthetic question through ui confirm().
+// Omarchy's flexoki-light / tokyo-night, mod+shift+k asks a synthetic question through ui confirm(),
+// mod+shift+f / mod+shift+g set the interface font to Mono / Sans.
 import "../../features/compose/fixtures/syntheticBackend";
 import "../../features/reader/fixtures/memory";
 import { batch, keymap, mount } from "nsh";
@@ -183,6 +184,9 @@ mount(() => {
   keymap.bind("mod+shift+b", () => setOmarchyFont({ family: null, baseSize: 16 }), { when: "always" });
   keymap.bind("mod+shift+n", () => setOmarchyFont({ family: null, baseSize: 14 }), { when: "always" });
   keymap.bind("mod+shift+o", () => showMessage(), { when: "always" });
+  // Interface font for the polish shots: mono (Folio) and the system's sans.
+  keymap.bind("mod+shift+f", () => settings.setInterfaceFont("Mono"), { when: "always" });
+  keymap.bind("mod+shift+g", () => settings.setInterfaceFont("Sans"), { when: "always" });
   // A synthetic question through ui's confirm(), to see where it asks.
   keymap.bind("mod+shift+k", () => {
     void confirm({ title: "Delete the synthetic draft?", actionLabel: "Delete", tone: "danger" });

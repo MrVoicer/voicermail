@@ -14,6 +14,7 @@ import { IdentityFields, MailboxList, SignatureFields } from "./mailboxes";
 import {
   AiSection,
   AppearanceSection,
+  InterfaceFontSection,
   GeneralSection,
   GoogleClientSection,
   openGoogleClientSetup,
@@ -89,6 +90,8 @@ export function SettingsPage() {
         wide.set(e.bounds.size.width >= scaled(760));
         narrow.set(e.bounds.size.width < scaled(560));
       }}>
+      {/* On a desktop the header's breadcrumb names the page and leads back ("Voicermail / Settings"): no second band. */}
+      <If when={touchUI()}>
       <View class={cx(sizedBox("h-11", "h", 44), "flex-row items-center gap-3 px-4 border-b", LINE.divider)}>
         <If when={app.nav().length > 1}>
           <Button testID="settings-back" size={touchUI() ? "large" : "small"} variant="ghost" icon="arrow-left" label="Back" onPress={() => app.back()} />
@@ -97,6 +100,7 @@ export function SettingsPage() {
           Settings
         </Text>
       </View>
+      </If>
       <View class="flex-1 flex-row min-h-0">
         <If when={wide()}>
           <View
@@ -131,6 +135,7 @@ export function SettingsPage() {
           </If>
           <SettingSection testID="settings-section-appearance" title="Appearance" viewRef={ref("appearance")}>
             <AppearanceSection />
+            <InterfaceFontSection />
           </SettingSection>
           <SettingSection testID="settings-section-reading" title="Reading" viewRef={ref("reading")}>
             <ReadingSection />

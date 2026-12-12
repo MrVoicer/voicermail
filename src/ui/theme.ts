@@ -20,7 +20,9 @@ export type ThemeMode = "system" | "light" | "dark" | "omarchy";
 export const THEME_MODES: ThemeMode[] = ["system", "light", "dark", "omarchy"];
 
 /** Corners of controls, panels and popups. */
-export const RADIUS_TOKEN = "2px";
+export const RADIUS_TOKEN = "6px";
+/** RADIUS_TOKEN in points, as the tokens report it. */
+const RADIUS_PT = 6;
 /** The generic family `font-mono` ends in. */
 export const MONO_FALLBACK = "monospace";
 
@@ -167,7 +169,8 @@ export const ROLES = Object.keys(INK);
 export const OMARCHY_FALLBACK: Record<string, string[]> = {
   "surface-raised": ["accent", "surface", "card"],
   "rule-strong": ["input", "border"],
-  // Omarchy's look keeps its strong structural lines: the divider is the border.
+  // Structural lines are quieter than content borders (Folio): completeOmarchy
+  // blends the border halfway to the background when the palette has none.
   divider: ["border"],
   "text-faint": ["text-secondary", "muted-foreground"],
   "primary-hover": ["primary", "omarchy-accent"],
@@ -194,8 +197,22 @@ export const OMARCHY_FALLBACK: Record<string, string[]> = {
 };
 
 /** The theme file of the app's own palettes (what theme.json holds). */
-export function ownTheme(mono: string): { cssVars: { theme: Palette; light: Palette; dark: Palette } } {
-  return { cssVars: { theme: { radius: RADIUS_TOKEN, "font-mono": mono }, light: { ...PAPER }, dark: { ...INK } } };
+export function ownTheme(mono: string, font: InterfaceFont = "sans"): { cssVars: { theme: Palette; light: Palette; dark: Palette } } {
+  return { cssVars: { theme: { radius: RADIUS_TOKEN, "font-mono": mono, ...sansToken(font, mono) }, light: { ...PAPER }, dark: { ...INK } } };
+}
+
+/** `a` blended toward `b` by `t` (0: a, 1: b), for #rgb / #rrggbb (/ #rrggbbaa: alpha dropped) colors; null for anything else. */
+export function mixHex(a: string, b: string, t: number): string | null {
+  const parse = (c: string): number[] | null => {
+    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(c.trim());
+    if (!m) return null;
+    const h = m[1].length === 3 ? m[1].replace(/./g, (x) => x + x) : m[1];
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  };
+  const x = parse(a);
+  const y = parse(b);
+  if (!x || !y) return null;
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -223,10 +240,13 @@ export function completeOmarchy(read: (name: string) => string | undefined): Pal
     if (found) out[name] = found;
     return found;
   };
+  const ownDivider = read("divider");
   for (const name of ROLES) {
     // A role nothing fills keeps a readable value rather than none.
     if (!resolve(name)) out[name] = read("foreground") ?? INK[name];
   }
+  // No divider of its own, or one that is just the border: quieter, halfway to the background.
+  if ((!ownDivider || ownDivider === read("border")) && out.border && out.background) out.divider = mixHex(out.border, out.background, 0.5) ?? out.divider;
   return out;
 }
 
@@ -259,6 +279,25 @@ export function isOmarchyDesktop(): boolean {
 /** Marks this as an Omarchy desktop or not (font.ts, from shell.toml; tests). */
 export function setOmarchyDesktop(on: boolean): void {
   if (untracked(omarchyDesktop) !== on) omarchyDesktop.set(on);
+}
+
+/** The interface's family: the system's sans (default), or the theme's mono throughout (Folio's look). */
+export type InterfaceFont = "sans" | "mono";
+const interfaceFont = signal<InterfaceFont>("sans");
+
+/** The Interface font setting (reactive). */
+export function interfaceFontChoice(): InterfaceFont {
+  return interfaceFont();
+}
+
+/** Sets the Interface font; applies at once where `startTheme` runs. */
+export function setInterfaceFont(font: InterfaceFont): void {
+  if (untracked(interfaceFont) !== font) interfaceFont.set(font);
+}
+
+/** `font-sans`'s value for a choice: the mono family, or none (the system's sans). */
+function sansToken(font: InterfaceFont, family: string): Record<string, string> {
+  return font === "mono" ? { "font-sans": family } : {};
 }
 
 /** The family list `font-mono` draws in (reactive). */
@@ -309,19 +348,19 @@ export function startTheme(): void {
   // palette is applied now, before the root's views exist, so the first frame
   // already has every role (an effect runs only after rendering); the effect
   // applies later changes of the setting.
-  const apply = (mode: ThemeMode, family: string) => {
+  const apply = (mode: ThemeMode, family: string, font: InterfaceFont) => {
     if (mode === "omarchy") {
       Omarchy.followSystem();
       fillOmarchy();
     } else {
       Omarchy.stopFollowing();
-      setTheme(ownTheme(family));
+      setTheme(ownTheme(family, font));
       setColorScheme(mode);
     }
   };
   untracked(() => {
     const mode = themeMode();
-    apply(mode, mono());
+    apply(mode, mono(), interfaceFont());
     if (mode !== "omarchy") ready.set(true);
     else {
       // Never held for long: a palette that reports no change still shows.
@@ -333,11 +372,12 @@ export function startTheme(): void {
   effect(() => {
     const mode = themeMode();
     const family = mono();
+    const font = interfaceFont();
     if (first) {
       first = false;
       return;
     }
-    untracked(() => apply(mode, family));
+    untracked(() => apply(mode, family, font));
   });
 
   // An nsh-omarchy palette (the Omarchy mode, or an explicit
@@ -363,16 +403,18 @@ export function startTheme(): void {
   });
 }
 
-/** The tokens hold every role, Omamail's radius and the mono family. */
+/** The tokens hold every role, the app's radius, the mono family and the interface font. */
 function complete(raised: string | undefined, family: unknown, radius: unknown): boolean {
-  return !!raised && family === untracked(mono) && radius === 2;
+  const monoUi = read("font-sans") === untracked(mono);
+  return !!raised && family === untracked(mono) && radius === RADIUS_PT && monoUi === (untracked(interfaceFont) === "mono");
 }
 
 function fillOmarchy(): void {
   if (complete(readColor("surface-raised"), read("font-mono"), read("radius"))) return;
   // The tokens are an nsh-omarchy palette: keep its colors, fill the rest.
   const palette = completeOmarchy(readColor);
-  setTheme({ cssVars: { theme: { ...palette, radius: RADIUS_TOKEN, "font-mono": untracked(mono) } } });
+  const family = untracked(mono);
+  setTheme({ cssVars: { theme: { ...palette, radius: RADIUS_TOKEN, "font-mono": family, ...sansToken(untracked(interfaceFont), family) } } });
 }
 
 /**

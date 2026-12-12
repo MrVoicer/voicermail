@@ -59,10 +59,10 @@ function sizeOf(size: ControlSize | null | undefined): ControlSize {
 }
 
 /**
- * A button's colors by variant (Visual language v2): primary is filled
- * primary; default is a bordered control; ghost is text that fills
- * `surface-raised` on hover; danger is danger text, filled only where it
- * confirms (`confirm`). Selected is the selection fill; focus a 1pt border.
+ * A button's colors by variant (Folio): primary is filled primary; default
+ * is a soft `surface-raised` chip with no border at rest; ghost is text that
+ * fills on hover; danger is danger text, filled only where it confirms
+ * (`confirm`). Selected is the soft selection fill; focus a 1pt border.
  */
 function variantClass(variant: Variant, confirm: boolean): string {
   switch (variant) {
@@ -71,11 +71,11 @@ function variantClass(variant: Variant, confirm: boolean): string {
     case "danger":
       return confirm
         ? "bg-danger border-danger text-primary-foreground hover:opacity-90 active:opacity-80 focus-visible:border-foreground"
-        : "bg-transparent border-transparent text-danger hover:bg-surface-raised active:bg-selection focus-visible:border-primary selected:bg-selection";
+        : "bg-transparent border-transparent text-danger hover:bg-surface-raised active:bg-surface-raised focus-visible:border-primary selected:bg-surface-raised";
     case "ghost":
-      return "bg-transparent border-transparent text-foreground hover:bg-surface-raised active:bg-selection focus-visible:border-primary selected:bg-selection";
+      return "bg-transparent border-transparent text-foreground hover:bg-surface-raised active:bg-surface-raised focus-visible:border-primary selected:bg-surface-raised selected:text-primary";
     default:
-      return "bg-transparent border-border text-foreground hover:bg-surface-raised hover:border-rule-strong active:bg-selection focus-visible:border-primary selected:bg-selection";
+      return "bg-surface-raised border-transparent text-foreground hover:bg-border active:bg-border focus-visible:border-primary selected:text-primary";
   }
 }
 
@@ -127,10 +127,10 @@ export function IconButton(props: IconButtonProps) {
 /** A field's frame: background, a hairline that strengthens under the pointer, primary while it edits. */
 function fieldClass(invalid: boolean | undefined): string {
   return cx(
-    "rounded-(--radius) bg-background text-foreground transition-colors duration-[120ms] ease-out motion-reduce:transition-none",
+    "rounded-(--radius) text-foreground transition-colors duration-[120ms] ease-out motion-reduce:transition-none",
     invalid
       ? "border-danger hover:border-danger focus:border-danger"
-      : "border-border hover:bg-background hover:border-rule-strong focus:bg-background focus:border-primary",
+      : "bg-surface-raised/60 border-transparent hover:bg-surface-raised focus:bg-surface-raised/60 focus:border-primary",
     "disabled:opacity-50",
   );
 }
@@ -282,8 +282,8 @@ export function NumberInput(props: NumberInputProps) {
   const [own, rest] = split(props, ["class"]);
   const look = () =>
     cx(
-      "rounded-(--radius) bg-background text-foreground",
-      rest.invalid ? "border-danger" : "border-border hover:bg-background hover:border-rule-strong focus-within:bg-background focus-within:border-primary",
+      "rounded-(--radius) text-foreground",
+      rest.invalid ? "border-danger" : "bg-surface-raised/60 border-transparent hover:bg-surface-raised focus-within:border-primary",
       controlHeight("medium"),
       sized([["w", 144], ["text", 13]]),
     );

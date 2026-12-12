@@ -305,7 +305,7 @@ export function Body(props: BodyProps) {
   const classes = computed(() => {
     const reading = mode() === "reader";
     return {
-      root: cx("font-sans text-foreground gap-3", reading && "gap-4"),
+      root: cx("font-[family-name:sans-serif] text-foreground gap-3", reading && "gap-4"),
       paragraph: "text-foreground",
       heading: "text-bright font-semibold",
       link: "text-primary underline",

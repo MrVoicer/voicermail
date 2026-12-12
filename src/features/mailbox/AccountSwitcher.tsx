@@ -174,12 +174,19 @@ export function AccountFooter(props: { collapsed: boolean }) {
     if (app.accounts().length === 0) return "No mailbox";
     if (app.unified()) return UNIFIED_LABEL;
     const a = account();
-    return a ? chosenName(a) || a.email || a.label : "";
+    if (!a) return "";
+    // No name of its own: the address over both lines ("prem" / "@example.com"),
+    // so a long one is read whole instead of cut on one line.
+    if (!chosenName(a) && !accountDetail(a).text && a.email.includes("@")) return a.email.split("@")[0];
+    return chosenName(a) || a.email || a.label;
   };
   const detail = () => {
     if (app.unified()) return `${app.accounts().length} mailboxes in one list`;
     const a = account();
-    return a ? accountDetail(a).text : "";
+    if (!a) return "";
+    const text = accountDetail(a).text;
+    if (!text && !chosenName(a) && a.email.includes("@")) return "@" + a.email.split("@").slice(1).join("@");
+    return text;
   };
   return (
     <PickerRow
@@ -195,7 +202,7 @@ export function AccountFooter(props: { collapsed: boolean }) {
           <InitialAvatar name={account() ? chosenName(account()!) : ""} email={account()?.email ?? ""} decorative size="small" />
         )
       }
-      accessibilityLabel={`${title()}. Switch account...`}
+      accessibilityLabel={`${app.unified() ? title() : chosenName(account() ?? ({} as AccountRef)) || account()?.email || title()}. Switch account...`}
       tooltip={props.collapsed && !switcherOpen() ? title() : undefined}
     />
   );

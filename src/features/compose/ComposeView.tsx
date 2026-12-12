@@ -131,7 +131,7 @@ export function ComposeView(props: ComposeViewProps) {
           </Releases>
         </If>
         <Releases>
-          <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly variant="danger" onPress={() => discard()} />
+          <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly onPress={() => discard()} />
         </Releases>
         <Releases>
           <View class="justify-center">
@@ -251,10 +251,13 @@ export function ComposeView(props: ComposeViewProps) {
                 inputRef={(ref) => (toRef = ref)}
               />
             </View>
-            <If when={!narrow()}>
-              <FieldToggles />
-            </If>
-            <ContactsPicker maxWidth={width() > 0 ? width() - scaled(32) : undefined} />
+            {/* Centred on the field's first line (one control tall), as the caption is. */}
+            <View class={cx("flex-row items-center gap-1", `h-[${Math.round(scaled(HEIGHT_PT.medium))}px]`)}>
+              <If when={!narrow()}>
+                <FieldToggles />
+              </If>
+              <ContactsPicker maxWidth={width() > 0 ? width() - scaled(32) : undefined} />
+            </View>
           </FieldRow>
           <If when={narrow() && hiddenFields()}>
             <FieldRow label="" compact>
@@ -350,7 +353,7 @@ export function ComposeView(props: ComposeViewProps) {
             <If when={hasCommand("askAgent")}>
               <ToolButton testID="compose-ask-ai" label="Ask AI about this draft..." icon="sparkles" iconOnly size="large" onPress={() => runCommand("askAgent")} />
             </If>
-            <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly size="large" variant="danger" onPress={() => discard()} />
+            <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly size="large" onPress={() => discard()} />
           </GlassGroup>
         </If>
         <ActionBarSpacer />
@@ -362,8 +365,9 @@ export function ComposeView(props: ComposeViewProps) {
             </Text>
           }
         >
-          {/* A chord means nothing on a touch screen. */}
-          <If when={!mobile}>
+          {/* A chord means nothing on a touch screen; in the main window the
+              status line already says it, so only a detached window shows it here. */}
+          <If when={!mobile && !!props.windowed}>
             <KeyHints testID="compose-send-hint" hints={[{ key: SEND_SHORTCUT, label: "to send" }]} />
           </If>
         </If>
