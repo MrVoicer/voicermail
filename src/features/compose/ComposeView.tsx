@@ -130,6 +130,11 @@ export function ComposeView(props: ComposeViewProps) {
           </If>
           <Text testID="compose-title" role="header" class={cx(TYPE.md, "text-bright font-semibold flex-1 min-w-0 line-clamp-1")}>{compose.title()}</Text>
         </View>
+        {/* Attach with the draft's other tools (no bar of its own for one action). */}
+        <Releases>
+          <ToolButton testID="compose-attach" label="Attach…" icon="attachment" iconOnly
+            loading={compose.attaching()} onPress={() => void chooseFiles()} />
+        </Releases>
         <If when={!props.windowed && platform.desktop && !!props.onDetach}>
           <Releases>
             <ToolButton testID="compose-detach" label="Open in window…" icon="window" iconOnly onPress={() => props.onDetach?.()} />
@@ -356,19 +361,23 @@ export function ComposeView(props: ComposeViewProps) {
         </View>
       </Scroll>
 
-      {/* On a phone the footer has no rule: Attach floats on a glass capsule. */}
-      <ActionBar testID="compose-footer" label="Message actions" edge={mobile ? "none" : "bottom"}
-        insetStart={mobile ? undefined : scaled(4.7)}>
-        <GlassGroup>
-          <ToolButton
-            testID="compose-attach"
-            label="Attach…"
-            icon="attachment"
-            size={mobile ? "large" : undefined}
-            loading={compose.attaching()}
-            onPress={() => void chooseFiles()}
-          />
-        </GlassGroup>
+      {/* On a phone the footer has no rule: Attach floats on a glass capsule.
+          On a desktop Attach is in the header, and the footer shows only to
+          say why Send is off (or, in its own window, how to send). */}
+      <If when={mobile || compose.sendBlockedReason() !== "" || !!props.windowed}>
+      <ActionBar testID="compose-footer" label="Message actions" edge={mobile ? "none" : "bottom"} inset={mobile ? undefined : scaled(24)}>
+        <If when={mobile}>
+          <GlassGroup>
+            <ToolButton
+              testID="compose-attach"
+              label="Attach…"
+              icon="attachment"
+              size="large"
+              loading={compose.attaching()}
+              onPress={() => void chooseFiles()}
+            />
+          </GlassGroup>
+        </If>
         <If when={mobile}>
           <GlassGroup>
             <If when={hasCommand("askAgent")}>
@@ -393,6 +402,7 @@ export function ComposeView(props: ComposeViewProps) {
           </If>
         </If>
       </ActionBar>
+      </If>
 
       <If when={dragging()}>
         <View

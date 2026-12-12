@@ -107,6 +107,12 @@ export function Header(props: HeaderProps) {
     const date = (props.summary as any).date;
     return date instanceof Date && isFinite(date.getTime()) ? fullTime(date) : String(props.summary.fullTime || "");
   });
+  // The folded line's date: without this year's number ("Dec 13, 1:56 AM"),
+  // so the recipients keep the room; the details show it whole.
+  const shortTime = computed(() => {
+    const year = String(new Date().getFullYear());
+    return time().replace(", " + year + " ", ", ");
+  });
   const hasRecipients = computed(() => KINDS.some((kind) => (((props.summary as any)[kind] ?? []) as Mime.Address[]).length > 0));
   return (
     <View testID="reader-header" class="gap-1" selectable>
@@ -194,8 +200,8 @@ export function Header(props: HeaderProps) {
             </View>
           </If>
           <If when={time() !== ""}>
-            <Text testID="reader-time" class={cx(TEXT.caption, TEXT.figures, "shrink-0")} style={{ textAlign: align() }}>
-              {time()}
+            <Text testID="reader-time" tooltip={time()} class={cx(TEXT.caption, TEXT.figures, "shrink-0")} style={{ textAlign: align() }}>
+              {shortTime()}
             </Text>
           </If>
         </View>

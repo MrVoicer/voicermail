@@ -75,7 +75,9 @@ export function TextEditor(props: TextEditorProps) {
       style={{ height: height() }}
       class={cx(
         "px-3 py-2 text-foreground placeholder:text-text-secondary",
-        props.size === "compact" ? TYPE.md : props.size === "message" ? TYPE.message : TYPE.lg,
+        // A message is written in the face it is read in (the reader's sans),
+        // whatever the interface font.
+        props.size === "compact" ? TYPE.md : props.size === "message" ? cx(TYPE.message, "font-[family-name:sans-serif]") : TYPE.lg,
         props.plain
           ? cx("bg-transparent", props.invalid ? cx(RADIUS, LINE.danger) : "")
           : cx("bg-surface-raised/25 hover:bg-surface-raised/40", RADIUS, props.invalid ? LINE.danger : "border border-transparent", LINE.inputFocus, CLASS.wash),

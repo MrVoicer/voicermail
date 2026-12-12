@@ -511,7 +511,9 @@ export function ListRow(props: ListRowProps) {
               class={cx(
                 TYPE.md,
                 "shrink min-w-0 line-clamp-1",
-                props.unread ? "font-semibold" : "", props.selected ? SELECTED_TEXT : props.unread ? "text-foreground" : "text-text-secondary",
+                // One weight for names (v3): unread is the brighter colour and
+                // the dot; a read sender still a step above its preview.
+                props.selected ? SELECTED_TEXT : props.unread ? "text-bright" : "text-foreground/80",
               )}
             >
               {props.overline ?? ""}
@@ -567,7 +569,8 @@ export function ListRow(props: ListRowProps) {
             class={cx(
               TYPE.body,
               "flex-1 min-w-0 line-clamp-1",
-              props.unread ? "font-semibold" : "", props.selected || props.unread ? "text-bright" : "text-foreground",
+              // Unread: the subject alone carries a medium weight.
+              props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground",
             )}
           >
             {props.title}

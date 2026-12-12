@@ -22,7 +22,7 @@ export interface SettingSectionProps {
 /** A section of settings: a heading over its rows. */
 export function SettingSection(props: SettingSectionProps) {
   return (
-    <View testID={props.testID} ref={(ref: ViewRef) => props.viewRef?.(ref)} class={cx("gap-1 pt-6")}>
+    <View testID={props.testID} ref={(ref: ViewRef) => props.viewRef?.(ref)} class={cx("gap-1 pt-4")}>
       <SectionHeading label={props.title} inset="flush" />
       <View>{props.children}</View>
     </View>

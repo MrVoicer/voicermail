@@ -40,6 +40,9 @@ export function StatusBar(props: StatusBarProps) {
   // Hints are a nicety and the address a fact: they step off whole rather
   // than arrive cut in half.
   const hintsFit = () => barWidth() - leftWidth() - 24 >= hintsWidth();
+  // Narrow, the last two (the context's way out and its key action, or
+  // "? shortcuts"): still keyboard-first where the sidebar has gone.
+  const shown = () => (props.mode === "compact" ? hints().slice(-2) : hints());
   const selecting = () => app.checked().length > 0 && !app.showPage() && !app.composing();
   return (
     <View
@@ -98,7 +101,7 @@ export function StatusBar(props: StatusBarProps) {
           </If>
         </View>
       </If>
-      <If when={notice() === "" && props.mode !== "compact"}>
+      <If when={notice() === ""}>
         <View
           testID="status-key-hints"
           class={hintsFit() ? "opacity-100" : "opacity-0"}
@@ -107,7 +110,7 @@ export function StatusBar(props: StatusBarProps) {
         >
           {/* One cap per key (⇧J ⇧K), not KeyHints' one cap per hint. */}
           <View class={cx("flex-row items-center gap-3")} accessibilityLabel="Keyboard shortcuts">
-            <Each of={hints()} key={(h) => `${h.caps.join(" ")}\u0000${h.label}`}>
+            <Each of={shown()} key={(h) => `${h.caps.join(" ")}\u0000${h.label}`}>
               {(hint) => (
                 <View class={cx("flex-row items-center gap-1")}>
                   <Each of={hint().caps} key="index">{(cap) => <Kbd keys={cap()} size="compact" />}</Each>

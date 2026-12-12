@@ -68,7 +68,8 @@ test("a message opens on its reading, header first, and asks for every picture",
   await app.waitFor("text:Reading body");
   expect(app.shows("text:Ann Lee <ann@example.com>")).toBe(true);
   expect(app.shows("text:To: jane@example.com")).toBe(true);
-  expect(app.shows("text:Nov 27, 2026 09:30")).toBe(true);
+  // This year's dates drop the year in the folded line.
+  expect(app.texts().some((t) => /^Nov 27, (2026 )?09:30$/.test(t))).toBe(true);
   expect(app.shows("id:notice-blocked-images")).toBe(false);
   const opened = log.filter((r) => r.method === "reader.open");
   expect(opened.length).toBe(2);

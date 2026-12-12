@@ -12,8 +12,8 @@ import { Scroll, Text, View, cleanup, computed, createAnimatedValue, effect, red
 import type { ScrollRef } from "nsh";
 import * as Calendar from "../../mail/calendar/calendar";
 import { WEEKDAYS } from "../../mail/calendar/format";
-import { CLASS, Icon, LINE, cx, TEXT, sizedBox, TYPE, scaled } from "../../ui";
-import { eventLabel, eventTitle, eventTone, isAllDay, rangeLabel } from "./parts";
+import { CLASS, Icon, LINE, cx, TEXT, sizedBox, TYPE, scaled, interfaceFontChoice } from "../../ui";
+import { cardRangeLabel, eventLabel, eventTitle, eventTone, isAllDay, rangeLabel } from "./parts";
 import { controller, eventKey, view } from "./service";
 import { localeHourCycle } from "./time";
 import type { CalendarEvent } from "./controller";
@@ -624,11 +624,12 @@ function EventCard(props: {
   const width = () => Math.max(0, props.item.span * laneWidth() - (props.item.lane + props.item.span < props.item.lanes ? 2 : 0));
   // The time only where it fits whole: a cut "2:30…" says less than none
   // (the tooltip and the accessibility label still carry it).
-  const showsTime = () => height() >= scaled(34) && width() >= scaled(104);
+  // Its width estimated from the characters at the caption size (a mono face
+  // is wider), plus the bar and the card's margins.
+  const timeText = () => (props.saving ? "Saving · " : "") + cardRangeLabel(event());
+  const timeWidth = () => timeText().length * scaled(11) * (interfaceFontChoice() === "mono" ? 0.62 : 0.55) + 3 + 2 * props.cardMargin + 4;
+  const showsTime = () => height() >= scaled(34) && width() >= timeWidth();
   const tight = () => height() - 2 < scaled(16) + 4;
-  // A narrow card keeps its title to one line rather than breaking words; a
-  // second line is only taken when the time still fits below it.
-  const narrow = () => width() < scaled(72);
   const canMove = () => controller.rescheduleRefusal(event()) === "";
   const edgeAt = (y: number): "" | "start" | "end" => !canMove() ? ""
     : y < props.resizeEdge ? "start" : y > height() - props.resizeEdge ? "end" : "";
@@ -663,13 +664,14 @@ function EventCard(props: {
         style={{ paddingLeft: props.cardMargin, paddingRight: props.cardMargin,
           paddingTop: tight() ? 0 : Math.min(props.cardMargin, Math.max(0, (height() - scaled(16)) / 2)) }}>
         <Text class={cx(TYPE.sm, selected() ? "text-bright font-semibold" : "text-foreground font-medium",
-          showsTime() && !narrow() && height() >= scaled(52) ? "line-clamp-2" : "line-clamp-1")}
+          // A second title line wherever the card is tall enough for it.
+          height() >= scaled(52) || (!showsTime() && height() >= scaled(40)) ? "line-clamp-2" : "line-clamp-1")}
           style={tight() ? { lineHeight: Math.max(scaled(16), height() - 4) } : undefined}>
           {eventTitle(event())}
         </Text>
         <If when={showsTime()}>
           <Text class={cx(TEXT.caption, TEXT.figures, "line-clamp-1")}>
-            {props.saving ? "Saving · " + rangeLabel(event()) : rangeLabel(event())}
+            {timeText()}
           </Text>
         </If>
       </View>

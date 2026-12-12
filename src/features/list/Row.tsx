@@ -182,7 +182,7 @@ export function MessageRow(props: MessageRowProps) {
           {/* A starred row keeps a quiet mark on the trailing spine, named for screen
               readers (as Qt, not while ticking rows). */}
           <If when={caps().star && row().starred && !selectionMode()}>
-            <Icon name="star" filled size={scaled(12)} label="Starred" class="text-primary" />
+            <Icon name="star" filled size={12} label="Starred" class="text-primary" />
           </If>
         </>
       }

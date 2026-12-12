@@ -106,15 +106,19 @@ for (const palette of PALETTES) {
 // message and for the saved draft (which shows attachments under the body).
 for (const base of ["14", "16"] as const) {
   for (const blank of [true, false]) {
-    test(`the body reaches down to the footer (base ${base}, ${blank ? "new message" : "draft"})`, async () => {
+    test(`the body reaches down to the window's foot (base ${base}, ${blank ? "new message" : "draft"})`, async () => {
       const { app, guard } = await preview("ink", base, blank);
-      await app.waitFor("id:compose-footer");
+      // On a desktop the footer shows only to say why Send is off: without it
+      // the body reaches down to the compose view's own bottom edge.
+      await app.waitFor("id:compose-body");
       const gap = 16 * (Number(base) / 14);
       let last = "";
       const end = Date.now() + 3000;
       for (;;) {
         const body = app.layout("id:compose-body")!;
-        const footer = app.layout("id:compose-footer")!;
+        const shown = app.layout("id:compose-footer");
+        const view = app.layout("id:compose")!;
+        const footer = shown ?? { y: view.y + view.height };
         const scroller = app.layout("id:compose-attachments") ?? null;
         // With content under the body (attachments), the body's bottom is
         // that much higher; measure to whatever sits last in the scroll view.

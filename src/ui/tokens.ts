@@ -22,11 +22,11 @@ export const FILL = {
   hover: "hover:bg-surface-raised/60",
   pressed: "active:bg-surface-raised",
   /** Folio's selection: a soft accent-tinted fill, with accent text. */
-  selected: "bg-selection/60",
+  selected: "bg-selection/85",
   /** A list row's selection: the same fill (rows are inset and rounded like nav rows). */
-  rowSelected: "bg-selection/60",
+  rowSelected: "bg-selection/85",
   /** The selected fill as a Button's `selected:` state. */
-  selectedState: "selected:bg-selection/60",
+  selectedState: "selected:bg-selection/85",
   /** Popups, dialogs, toasts and tooltips. */
   surface: "bg-surface",
   /** Deep wells: sidebars, the status line, inset fields. */

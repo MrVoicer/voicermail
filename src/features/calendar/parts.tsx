@@ -41,6 +41,24 @@ export function rangeLabel(event: CalendarEvent): string {
   return Calendar.timeRangeLabel(start, end, localeHourCycle());
 }
 
+/** A timed card's range, short: "2–3:30 PM" (one meridiem, no ":00"),
+ * "09:00–10:30" on a 24-hour clock; otherwise the full `rangeLabel`. */
+export function cardRangeLabel(event: CalendarEvent): string {
+  if (!event?.start || isAllDay(event) || Calendar.spansMultipleDays(event)) return rangeLabel(event);
+  const start = new Date(Number(event.start.ms));
+  const end = new Date(event.end ? Number(event.end.ms) : Number(event.start.ms));
+  const cycle = localeHourCycle();
+  if (cycle !== "h12" && cycle !== "h11") return Calendar.timeRangeLabel(start.getTime(), end.getTime(), cycle);
+  const part = (d: Date) => {
+    const hour = d.getHours() % 12 || 12;
+    return d.getMinutes() === 0 ? String(hour) : hour + ":" + String(d.getMinutes()).padStart(2, "0");
+  };
+  const meridiem = (d: Date) => (d.getHours() < 12 ? "AM" : "PM");
+  return meridiem(start) === meridiem(end)
+    ? part(start) + "–" + part(end) + " " + meridiem(end)
+    : part(start) + " " + meridiem(start) + "–" + part(end) + " " + meridiem(end);
+}
+
 /** The calendar an event is on, by name: its color bar says the same, and
  * color alone must not carry it. */
 export function calendarName(event: CalendarEvent | null | undefined): string {

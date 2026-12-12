@@ -39,11 +39,12 @@ export function GeneralSection() {
       </SettingRow>
       <SettingRow
         title="Diagnose"
-        description="Writes a report without addresses, subjects or message text, and opens it in your AI agent — or copies it, to paste there."
+        description="A report with no addresses or message text, for your AI agent."
       >
         <Button
           testID="settings-diagnose"
           size="small"
+          variant="ghost"
           label="Diagnose with AI…"
           loading={diagnosing()}
           disabled={diagnosing()}
@@ -78,7 +79,7 @@ export function InterfaceFontSection() {
   return (
     <SettingRow
       title="Interface font"
-      description="Sans uses the desktop's interface font. Mono uses the theme's monospace font everywhere except message text."
+      description="Mono uses the theme's monospace font; messages stay in sans."
       testID="settings-interface-font"
     >
       <SegmentedControl
@@ -322,6 +323,7 @@ export function MailClientSection() {
         <Button
           testID="settings-mail-client-toggle"
           size="small"
+          variant="ghost"
           label={isDefault() ? "Undo" : "Set as default"}
           accessibilityLabel={
             isDefault()

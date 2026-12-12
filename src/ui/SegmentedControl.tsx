@@ -95,12 +95,13 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
             )}
           >
             <If when={option().icon}>
-              <Icon name={option().icon!} size={14} class={props.value === option().value ? "text-primary" : "text-text-secondary"} />
+              <Icon name={option().icon!} size={14} class={props.value === option().value ? "text-primary" : unchosen() ? "text-foreground" : "text-text-secondary"} />
             </If>
             <Text
               class={cx(
                 TEXT_SIZE[size()],
-                props.value === option().value ? "text-primary" : "text-text-secondary group-hover:text-foreground",
+                props.value === option().value ? "text-primary"
+                  : unchosen() ? "text-foreground group-hover:text-bright" : "text-text-secondary group-hover:text-foreground",
               )}
             >
               {option().label}
