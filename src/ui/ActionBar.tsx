@@ -48,6 +48,9 @@ export interface ActionBarProps {
   /** The bar's side padding in points (default 12): a pane passes its content
    * inset less a ToolButton's glyph inset, so the end glyphs sit on its edges. */
   inset?: number;
+  /** The start side's padding, when it differs from `inset` (a bar under a
+   * window's header keeps the header's left spine). */
+  insetStart?: number;
   testID?: string;
 }
 
@@ -60,7 +63,8 @@ export function ActionBar(props: ActionBarProps) {
   const barClass = () =>
     cx(
       sizedBox("h-11", "h", 44), "flex-row items-center gap-1 bg-background",
-      props.inset == null ? "px-3" : `px-[${props.inset}px]`,
+      props.inset == null ? "pr-3" : `pr-[${props.inset}px]`,
+      props.insetStart != null ? `pl-[${props.insetStart}px]` : props.inset == null ? "pl-3" : `pl-[${props.inset}px]`,
       props.edge === "none" ? "" : props.edge === "top" ? "border-b border-divider" : "border-t border-divider",
     );
   // STOPGAP (NSH issue draft: scratchpad nsh-issue-titlebar-press.md, second

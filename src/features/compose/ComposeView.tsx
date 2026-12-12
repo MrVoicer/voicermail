@@ -121,7 +121,9 @@ export function ComposeView(props: ComposeViewProps) {
         {/* The title takes what the actions leave, on one line: Send stays on screen at any width. */}
         {/* The main window's breadcrumb (Header.tsx), so the top line reads the
             same on every screen: "Voicermail / New message". */}
-        <View class="px-1 flex-1 min-w-0 flex-row items-center gap-2">
+        {/* Back and the title on the header's spines: the glyph on the
+            sidebar icons' axis, "Voicermail" on its labels' edge. */}
+        <View class="flex-1 min-w-0 flex-row items-center gap-2" style={{ marginLeft: mobile ? 0 : -scaled(2.5) }}>
           <If when={!props.windowed}>
             <Text class={cx(TYPE.md, "text-text-secondary")}>Voicermail</Text>
             <Text class={cx(TYPE.md, "text-text-faint")}>/</Text>
@@ -213,7 +215,7 @@ export function ComposeView(props: ComposeViewProps) {
         <View desktop={{ windowDrag: true }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background">
           {/* The shell header's height and rule (44pt, the divider), so the
               page does not jump a point when a draft opens. */}
-          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(20)}>{bar()}</ActionBar>
+          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(20)} insetStart={scaled(9.5)}>{bar()}</ActionBar>
         </View>
       </If>
 
