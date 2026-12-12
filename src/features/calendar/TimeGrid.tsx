@@ -424,8 +424,8 @@ export function TimeGrid() {
                 // Whole points, so every line covers the same pixels (a
                 // fractional top blurs some lines heavier than others), in the
                 // quiet divider color (Folio's hairlines).
-                <View class={cx("absolute left-0 right-0 h-px", hour() % hourLabelStep() === 0 ? "bg-divider" : "bg-divider/50")}
-                  style={{ top: Math.round(hour() * hourHeight()) }} />
+                <View class={cx("absolute left-0 right-0", hour() % hourLabelStep() === 0 ? "bg-divider" : "bg-divider/50")}
+                  style={{ top: Math.round(hour() * hourHeight()), height: 1 }} />
               )}
             </Each>
             <View class="absolute top-0 bottom-0 right-0 w-px bg-divider" />
