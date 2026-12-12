@@ -22,7 +22,7 @@ export interface SettingSectionProps {
 /** A section of settings: a heading over its rows. */
 export function SettingSection(props: SettingSectionProps) {
   return (
-    <View testID={props.testID} ref={(ref: ViewRef) => props.viewRef?.(ref)} class={cx("gap-1 pt-4")}>
+    <View testID={props.testID} ref={(ref: ViewRef) => props.viewRef?.(ref)} class={cx("gap-1 pt-3")}>
       <SectionHeading label={props.title} inset="flush" />
       <View>{props.children}</View>
     </View>
@@ -71,7 +71,7 @@ export function SettingRow(props: SettingRowProps) {
         sizedBox("min-h-11", "min-h", 44),
         // Hairlines between rows only (Folio): the last row of a section
         // leaves the space before the next heading clear.
-        "py-2.5 border-b border-divider last:border-b-0",
+        "py-2 border-b border-divider last:border-b-0",
         stacked() ? "gap-2" : "flex-row items-center gap-6",
       )}
     >

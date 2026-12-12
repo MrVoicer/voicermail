@@ -8,7 +8,7 @@ import { Text, View, signal } from "nsh";
 import * as Keys from "../../keys/keymap";
 import * as Calendar from "../../mail/calendar/calendar";
 import { formatDate, MONTHS } from "../../mail/calendar/format";
-import { ActionBar, ActionBarGroup, Calendar as DayPicker, Popover, SegmentedControl, Spinner, ToolButton, cx, TEXT } from "../../ui";
+import { ActionBar, ActionBarGroup, Calendar as DayPicker, Popover, SegmentedControl, Spinner, ToolButton, cx, TEXT, scaled } from "../../ui";
 import { narrow } from "./layout";
 import { composer, controller, view } from "./service";
 import type { ViewMode } from "./view";
@@ -98,7 +98,7 @@ function ViewSwitch(props: { fill?: boolean }) {
 
 function WideToolbar() {
   return (
-    <ActionBar testID="calendar-toolbar" label="Calendar" edge="top">
+    <ActionBar testID="calendar-toolbar" label="Calendar" edge="top" inset={scaled(24)} insetStart={12}>
       <ActionBarGroup label="Period">
         <PeriodControls />
         <View class="w-2" />

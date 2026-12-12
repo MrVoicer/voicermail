@@ -101,7 +101,8 @@ const notices = computed<NoticeItem[]>(() => {
   if (detail !== "") {
     const label = reader.unsubscribeLabel();
     out.push({
-      id: "unsubscribe", tone: "info", icon: "unsubscribe", text: detail,
+      // The short line ("One-click unsubscribe"): an optional action, not news.
+      id: "unsubscribe", tone: "info", icon: "unsubscribe", text: reader.unsubscribeShortDetail() || detail,
       shortText: reader.unsubscribeShortDetail() || undefined,
       action: label !== "" ? {
         label, busy: reader.unsubscribing(), busyLabel: "Unsubscribing…",

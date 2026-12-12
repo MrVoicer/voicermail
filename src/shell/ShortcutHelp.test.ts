@@ -22,7 +22,7 @@ test("opening a message is one row with every key that does it", () => {
 test("calendar-editor keys sit with the calendar, not under Writing", () => {
   const groups = Keys.helpGroups();
   const writing = groups.find((g) => g.name === "Writing")!.rows.map((r) => r.action);
-  for (const action of ["Create an event", "Save and close the event", "Next guest suggestion", "Previous guest suggestion", "Choose guest suggestion"]) {
+  for (const action of ["Create an event", "Save and close the event", "Next guest", "Previous guest", "Choose the guest"]) {
     expect(writing.includes(action)).toBe(false);
   }
   expect(groups.find((g) => g.name === "Calendar")!.rows.some((r) => r.action === "Create an event")).toBe(true);

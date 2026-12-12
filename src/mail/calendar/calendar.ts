@@ -1402,6 +1402,34 @@ export function dayLanes(events: CalendarEvent[] | null | undefined, day: DayBou
       item.span = span
       out.push(item)
     }
+    // Cascade (as calendars draw a later meeting over an earlier one): an
+    // event that starts a half hour or more after everything it overlaps in
+    // the lanes to its left is indented over them rather than squeezed beside
+    // them, and an event whose overlaps to its right are all indented keeps
+    // the column's full width, its title clear above them.
+    var room = height / 2
+    var overlaps = function(a: DayLaneItem, b: DayLaneItem) { return a.start < b.end && b.start < a.end }
+    for (var x = 0; x < cluster.length; x++) {
+      var it = cluster[x]
+      if (it.lane === 0) continue
+      var staggered = true
+      for (var y = 0; y < cluster.length && staggered; y++) {
+        var other = cluster[y]
+        if (other.lane < it.lane && overlaps(other, it) && it.start - other.start < room) staggered = false
+      }
+      if (staggered) it.indent = true
+    }
+    for (var u = 0; u < cluster.length; u++) {
+      var low2 = cluster[u]
+      if (low2.indent) continue
+      var clear = true
+      var any = false
+      for (var v = 0; v < cluster.length; v++) {
+        var hi = cluster[v]
+        if (hi.lane > low2.lane && overlaps(hi, low2)) { any = true; if (!hi.indent) clear = false }
+      }
+      if (any && clear) low2.span = low2.lanes - low2.lane
+    }
     cluster = []
     laneEnds = []
     clusterEnd = -Infinity
@@ -1419,7 +1447,9 @@ export function dayLanes(events: CalendarEvent[] | null | undefined, day: DayBou
   close()
   out.sort(function(a, b) { return a.index - b.index })
   return out.map(function(item) {
-    return { event: item.event, lane: item.lane, lanes: item.lanes, span: item.span }
+    var placed: DayLane = { event: item.event, lane: item.lane, lanes: item.lanes, span: item.span }
+    if (item.indent) placed.indent = true
+    return placed
   })
 }
 

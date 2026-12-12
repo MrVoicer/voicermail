@@ -148,7 +148,7 @@ export function Select(props: SelectProps) {
           onLayout={(e) => triggerWidth.set(e.bounds.size.width)}
           class={cx(
             "flex-row items-center gap-2 px-3 min-w-[160px] border",
-            props.plain ? "bg-transparent border-transparent" : "bg-surface-raised/60 hover:bg-surface-raised",
+            props.plain ? "bg-transparent border-transparent" : "bg-surface-raised/80 hover:bg-surface-raised",
             props.invalid ? "border-danger" : props.plain ? "" : "border-transparent",
             controlHeight(size()),
             RADIUS,

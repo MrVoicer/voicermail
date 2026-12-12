@@ -80,11 +80,11 @@ export function Tabs(props: TabsProps) {
       class={cx(
         "flex-row",
         segmented()
-          ? "items-stretch overflow-hidden rounded-(--radius) bg-surface-raised/70 px-[2px]"
+          ? "items-stretch overflow-hidden rounded-(--radius) bg-muted px-[2px]"
           : "items-end border-b border-border",
         own.class ?? "",
       )}
-      indicatorClass={segmented() ? "bg-selection/85 rounded-(--radius)" : "bottom-0 bg-primary"}
+      indicatorClass={segmented() ? "bg-selection rounded-(--radius)" : "bottom-0 bg-primary"}
       indicatorStyle={segmented() ? { top: scaled(2), bottom: scaled(2) } : { bottom: 0, height: scaled(2) }}
     >
       <TabsContext.Provider value={state}>{own.children}</TabsContext.Provider>

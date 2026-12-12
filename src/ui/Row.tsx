@@ -296,6 +296,9 @@ export function NavRow(props: NavRowProps) {
 type ViewHostProps = Parameters<typeof View>[0];
 
 export interface ListRowProps {
+  /** Selected while another pane has the keyboard: a softer fill, the sender
+   * in plain text (the list's own selection is the stronger one). */
+  passive?: boolean;
   /** What screen readers call the row ("Ada Lovelace, Lunch on Friday, 10:24"). */
   accessibilityLabel?: string;
   /** "button" (default), or "row" / "option" inside a list that owns the cursor. */
@@ -489,7 +492,7 @@ export function ListRow(props: ListRowProps) {
         // Selected wins over hover: the selection fill, never the hover wash.
         // A keyboard cursor away from the selection takes the hover fill
         // (a ring would read as a second selection).
-        props.selected ? FILL.rowSelected : props.cursor ? FILL.raised : FILL.hover,
+        props.selected ? (props.passive ? "bg-selection/45" : FILL.rowSelected) : props.cursor ? FILL.raised : FILL.hover,
         FILL.pressed,
         CLASS.wash,
       )}
@@ -517,7 +520,7 @@ export function ListRow(props: ListRowProps) {
                 "shrink min-w-0 line-clamp-1",
                 // One weight for names (v3): unread is the brighter colour and
                 // the dot; a read sender still a step above its preview.
-                props.selected ? SELECTED_TEXT : props.unread ? "text-bright" : "text-foreground/80",
+                props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground/90",
               )}
             >
               {props.overline ?? ""}

@@ -12,6 +12,7 @@ import { app } from "../../app/store";
 import type { Summary } from "../../mail/listModel";
 import * as M from "../../mail/listModel";
 import { rowIsConversation } from "../../mail/unified";
+import { keyContext } from "../../keys/router";
 import { Checkbox, Icon, ControlledContextMenu, ListRow, listRowHeight, cx, scaled, ShortcutTooltip, SwipeRow, touchUI, type RowQuickAction, type SwipeAction, TEXT } from "../../ui";
 import { messageDrag } from "../mailbox/drag";
 import { RowMenu } from "./RowMenu";
@@ -195,6 +196,8 @@ export function MessageRow(props: MessageRowProps) {
       // As Qt's MessageRow: one fill for the reader's row, the cursor, checked
       // rows and the menu's row (so ListRow's cursor bar stays off; hover is its own wash).
       selected={filled()}
+      // The reader has the keys: its row stays marked, but quieter.
+      passive={selected() && !cursor() && !checked() && !menuOpen() && keyContext() === "reader"}
       checked={checked()}
       onPress={press}
       onLongPress={touch ? longPress : undefined}

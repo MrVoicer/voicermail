@@ -130,7 +130,7 @@ function fieldClass(invalid: boolean | undefined): string {
     "rounded-(--radius) text-foreground transition-colors duration-[120ms] ease-out motion-reduce:transition-none",
     invalid
       ? "border-danger hover:border-danger focus:border-danger"
-      : "bg-surface-raised/60 border-transparent hover:bg-surface-raised focus:bg-surface-raised/60 focus:border-primary",
+      : "bg-surface-raised/80 border-transparent hover:bg-surface-raised focus:bg-surface-raised/80 focus:border-primary",
     "disabled:opacity-50",
   );
 }
@@ -283,7 +283,7 @@ export function NumberInput(props: NumberInputProps) {
   const look = () =>
     cx(
       "rounded-(--radius) text-foreground",
-      rest.invalid ? "border-danger" : "bg-surface-raised/60 border-transparent hover:bg-surface-raised focus-within:border-primary",
+      rest.invalid ? "border-danger" : "bg-surface-raised/80 border-transparent hover:bg-surface-raised focus-within:border-primary",
       controlHeight("medium"),
       sized([["w", 144], ["text", 13]]),
     );

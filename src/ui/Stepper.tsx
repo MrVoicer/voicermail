@@ -49,7 +49,7 @@ export function Stepper(props: StepperProps) {
       testID={props.testID}
       accessibilityLabel={props.name}
       // The segmented control's track: a quiet fill, no frame.
-      class={cx("flex-row self-start items-stretch bg-surface-raised/70 overflow-hidden", RADIUS, sizedBox("h-[26px]", "h", 26))}
+      class={cx("flex-row self-start items-stretch bg-muted overflow-hidden", RADIUS, sizedBox("h-[26px]", "h", 26))}
     >
       <StepButton
         dir={-1}

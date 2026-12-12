@@ -128,7 +128,7 @@ export function ChipInput(props: ChipInputProps) {
         // A field's look (Controls.tsx): a soft fill, no frame at rest, the accent while focused.
         props.plain
           ? "bg-transparent"
-          : cx(RADIUS, "border bg-surface-raised/60", focused() ? "border-primary" : "border-transparent hover:bg-surface-raised"),
+          : cx(RADIUS, "border bg-surface-raised/80", focused() ? "border-primary" : "border-transparent hover:bg-surface-raised"),
         props.disabled ? "opacity-40" : "",
         CLASS.wash,
       )}

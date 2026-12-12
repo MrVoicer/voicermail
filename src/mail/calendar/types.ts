@@ -397,6 +397,8 @@ export interface DayLane {
   lane: number;
   lanes: number;
   span: number;
+  /** Drawn indented over the events to its left (it starts well after them). */
+  indent?: boolean;
 }
 
 /** One week's piece of an event that spans days, in the month grid. */

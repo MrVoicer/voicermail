@@ -14,6 +14,7 @@ import { Tooltip as OmTooltip } from "./Tooltip";
 import { Icon, type IconKey } from "./Icon";
 import { CLASS } from "./motion";
 import { cx, HEIGHT, RADIUS, TEXT_SIZE, type Size } from "./tokens";
+import { scaled } from "./font";
 
 export interface SegmentOption<T extends string = string> {
   value: T;
@@ -58,14 +59,17 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
       // once under reduced motion, which the core honors for indicators).
       // Folio: a soft track with the pick as a raised chip in accent text, not a primary slab.
       // The pick in the list's selection: the accent fill and accent text.
-      indicatorClass={cx("inset-y-[2px] bg-selection/85", RADIUS)}
+      indicatorClass={cx("bg-selection", RADIUS)}
+      indicatorStyle={{ top: scaled(2), bottom: scaled(2) }}
       // No frame of its own: each segment draws its part of the one outline,
       // and the pick draws its part in primary, so the fill reaches the
       // silhouette (never an inset box). Hugging, it leaves its cross-axis
       // placement to the parent (a row's items-center centres it).
       class={cx(
         "flex-row items-stretch overflow-hidden px-[2px]",
-        props.onRaised ? "bg-background/80" : "bg-surface-raised/70",
+        // A recessed track (the inset color) under the selection fill: the
+        // pick stands about 1.3:1 off it, not a step of one grey on another.
+        props.onRaised ? "bg-background/80" : "bg-muted",
         HEIGHT[size()],
         RADIUS,
         width() === "fill" ? "w-full" : "",

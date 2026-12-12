@@ -74,7 +74,7 @@ export function InviteCard(props: InviteCardProps) {
   const showGuests = signal(false);
   return (
     // The title sits close under its heading: one card, not two blocks.
-    <Titled testID="eventCard" role="group" title={String(Calendar.headline(props.invite) || "Event")} bodyClass="px-3 pt-1.5 pb-3 gap-1.5">
+    <Titled testID="eventCard" role="group" title={String(Calendar.headline(props.invite) || "Event")} bodyClass="px-3 pt-1.5 pb-2.5 gap-1">
       <Text testID="invite-title" class={TEXT.title}>{String(props.invite.summary || "(no title)")}</Text>
       <If when={when() !== ""}>
         <Text class={TEXT.body}>{when()}</Text>

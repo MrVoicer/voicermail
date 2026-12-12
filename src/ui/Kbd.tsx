@@ -190,7 +190,7 @@ export function Kbd(props: KbdProps) {
       {/* No ligatures: a coding face fuses "Ctrl++" or "->" into one glyph, and a cap must show each key. */}
       <Text
         style={{ fontFeatureSettings: '"calt" 0, "liga" 0' }}
-        class={cx(compact() ? TYPE.xxs : TYPE.sm, "leading-[135%]", TEXT.mono, props.variant === "strong" ? "text-bright" : compact() ? "text-text-secondary" : "text-foreground")}
+        class={cx(compact() ? TYPE.xxs : TYPE.sm, "leading-[135%]", TEXT.mono, props.variant === "strong" ? "text-bright" : "text-foreground")}
       >
         {keyCapLabel(props.keys)}
       </Text>

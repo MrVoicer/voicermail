@@ -142,7 +142,7 @@ test("a link opens only after the real address was shown and accepted", async ()
 
 test("a one-click list is left with one POST, and says so", async () => {
   const { app, log } = await openReader();
-  expect(app.shows("text:This sender accepts a one-click unsubscribe")).toBe(true);
+  expect(app.shows("text:One-click unsubscribe")).toBe(true);
   await app.press("text:Unsubscribe");
   await app.waitFor("text:Unsubscribed from this list");
   expect(log.find((r) => r.method === "public.unsubscribe")!.params).toEqual({ url: "https://lists.example.com/u?x=1" });
@@ -159,7 +159,7 @@ test("a one-click POST that fails says why and offers the list's page next", asy
   // The reason goes to the window's status line, which this harness does not
   // draw (its sentence is covered in unsubscribe.test.ts). The same header's
   // URL is now a page to open, and the notice says so.
-  await app.waitFor("text:Unsubscribing opens this sender's page in a browser");
+  await app.waitFor("text:Unsubscribe on the web");
   app.onDialog((dialog) => (dialog.buttons.includes("Open link") ? "Open link" : null));
   await app.press("text:Unsubscribe…");
   await app.waitUntil(() => app.openedUrls().length > 0);
@@ -186,7 +186,7 @@ test("a list that takes mail is left with one message, sent on the press", async
     payload: { headers: [{ name: "List-Unsubscribe", value: "<mailto:leave@lists.example.com?subject=remove>" }] },
   };
   const { app, log } = await openReader({}, resource);
-  expect(app.shows("text:Unsubscribing sends a message to this list")).toBe(true);
+  expect(app.shows("text:Unsubscribe by email")).toBe(true);
   await app.press("text:Unsubscribe");
   await app.waitFor("text:Unsubscribe request sent to leave@lists.example.com");
   const built = log.find((r) => r.method === "message.compose")!;
@@ -234,9 +234,9 @@ test("a JMAP account without submission offers no mail unsubscribe, only the pag
   const { app, log } = await openReader({ "harness.provider": "jmap" }, resource, {
     "jmap.session": () => ({ data: {}, state: { session, mailboxes: [{ id: "b1", role: "inbox" }] } }),
   });
-  await app.waitFor("text:Unsubscribing opens this sender's page in a browser");
+  await app.waitFor("text:Unsubscribe on the web");
   expect(log.find((r) => r.method === "jmap.session")!.params.accountId).toBe("jane@example.com");
-  expect(app.shows("text:Unsubscribing sends a message to this list")).toBe(false);
+  expect(app.shows("text:Unsubscribe by email")).toBe(false);
 });
 
 test("a Gmail invitation follows Calendar: the event's fields and the owner's answer", async () => {
@@ -286,8 +286,8 @@ test("a Microsoft 365 mailbox that cannot send offers no mail unsubscribe, only 
   const { app, log } = await openReader({ "harness.provider": "m365" }, resource, {
     "m365.verify": () => ({ ok: true, email: "jane@example.com", roles: {}, refusals: { send: "This mailbox has no Sent folder" } }),
   });
-  await app.waitFor("text:Unsubscribing opens this sender's page in a browser");
-  expect(app.shows("text:Unsubscribing sends a message to this list")).toBe(false);
+  await app.waitFor("text:Unsubscribe on the web");
+  expect(app.shows("text:Unsubscribe by email")).toBe(false);
   // One mailbox check, the accounts feature's; the reader asks none of its own.
   expect(log.filter((r) => r.method === "m365.verify").length).toBe(1);
   // The page opens only after its real address was shown and accepted.

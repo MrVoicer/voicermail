@@ -782,7 +782,11 @@ test("test_calendar_feed.js", () => {
       .map((l: DayLane) => [l.event.uid, l.lane, l.lanes, l.span])
     assert.deepStrictEqual(lanes([ev("a", at(9), at(10))]), [["a", 0, 1, 1]], "a lone event keeps the column")
     assert.deepStrictEqual(lanes([ev("a", at(9), at(10)), ev("b", at(9), at(10)), ev("c", at(9, 30), at(11))]),
-      [["a", 0, 3, 1], ["b", 1, 3, 1], ["c", 2, 3, 1]], "three at once are three lanes")
+      [["a", 0, 3, 1], ["b", 1, 3, 2], ["c", 2, 3, 1]], "three at once are three lanes (c, a half hour later, cascades over b)")
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(feed.dayLanes([ev("a", at(9), at(10)), ev("b", at(9), at(10)), ev("c", at(9, 30), at(11))], day)))
+      .map((l: DayLane) => !!l.indent), [false, false, true], "a later overlap is indented over the earlier ones")
+    assert.deepStrictEqual(lanes([ev("a", at(9), at(10)), ev("b", at(9, 15), at(10))]),
+      [["a", 0, 2, 1], ["b", 1, 2, 1]], "a quarter hour apart, side by side")
     assert.deepStrictEqual(lanes([ev("a", at(9), at(12)), ev("b", at(9), at(10)), ev("c", at(10), at(11))]),
       [["a", 0, 2, 1], ["b", 1, 2, 1], ["c", 1, 2, 1]], "a lane is reused once its event has ended")
     assert.deepStrictEqual(lanes([ev("a", at(9), at(10)), ev("b", at(13), at(14))]),

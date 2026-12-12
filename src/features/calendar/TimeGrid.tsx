@@ -313,7 +313,7 @@ export function TimeGrid() {
           }}
         </Each>
         </View>
-        <View style={{ width: GUTTER() }} />
+        <View class={cx("border-b", LINE.divider)} style={{ width: GUTTER() }} />
       </View>
 
       {/* All-day lane */}
@@ -356,7 +356,7 @@ export function TimeGrid() {
           </Each>
         </View>
         </View>
-        <View style={{ width: GUTTER() }} />
+        <View class={cx("border-b", LINE.divider)} style={{ width: GUTTER() }} />
       </View>
 
       {/* Timeline */}
@@ -474,7 +474,17 @@ export function TimeGrid() {
               )}
             </If>
           </View>
-          <View style={{ width: GUTTER() }} />
+          {/* The scrollbar's gutter carries the hour lines (and the last
+              day's tint) on to the window's edge, as the toolbar's rule does. */}
+          <View class={cx("relative", days().length > 0 && days()[days().length - 1].isoDate === view.todayIso() ? "bg-primary/5" : "")}
+            style={{ width: GUTTER() }}>
+            <Each of={Array.from({ length: HOURS }, (_, hour) => hour)} key="index">
+              {(hour) => (
+                <View class={cx("absolute left-0 right-0", hour() % hourLabelStep() === 0 ? "bg-divider" : "bg-divider/50")}
+                  style={{ top: Math.round(hour() * hourHeight()), height: 1 }} />
+              )}
+            </Each>
+          </View>
         </View>
       </Scroll>
     </View>
@@ -588,7 +598,7 @@ function DayColumn(props: {
 }
 
 function EventCard(props: {
-  item: { event: CalendarEvent; lane: number; lanes: number; span: number };
+  item: { event: CalendarEvent; lane: number; lanes: number; span: number; indent?: boolean };
   day: Day;
   columnWidth: number;
   hourHeight: number;
@@ -620,8 +630,12 @@ function EventCard(props: {
   const top = () => Calendar.eventTop(event(), props.day, 0, props.hourHeight) as number;
   const height = () => Calendar.eventHeight(event(), props.day, props.hourHeight) as number;
   const laneWidth = () => Math.max(0, props.columnWidth - 6) / Math.max(1, props.item.lanes);
-  const left = () => 2 + props.item.lane * laneWidth();
-  const width = () => Math.max(0, props.item.span * laneWidth() - (props.item.lane + props.item.span < props.item.lanes ? 2 : 0));
+  // Indented (cascaded) over the earlier events: a step in, to the column's end.
+  const step = () => Math.min(laneWidth(), Math.max(0, props.columnWidth - 6) * 0.35);
+  const left = () => 2 + props.item.lane * (props.item.indent ? step() : laneWidth());
+  const width = () => props.item.indent
+    ? Math.max(0, props.columnWidth - 6 - props.item.lane * step())
+    : Math.max(0, props.item.span * laneWidth() - (props.item.lane + props.item.span < props.item.lanes ? 2 : 0));
   // The time only where it fits whole: a cut "2:30…" says less than none
   // (the tooltip and the accessibility label still carry it).
   // Its width estimated from the characters at the caption size (a mono face
@@ -660,7 +674,8 @@ function EventCard(props: {
         cursor: props.hoveredEdge ? "ns-resize" : canMove() ? "grab" : "pointer" }}
       // Opaque under its tint: the hour lines never show through a card.
       class={cx("flex-row rounded-(--radius) overflow-hidden border bg-background", CLASS.wash, CLASS.fade,
-        "border-transparent hover:border-rule-strong focus-visible:border-primary")}
+        // A cascaded card is cut from the one under it by the page color.
+        props.item.indent ? "border-background" : "border-transparent", "hover:border-rule-strong focus-visible:border-primary")}
     >
       <View class={cx("absolute inset-0", selected() ? tone().fillSelected : tone().fill)} />
       <View class={cx("w-[3px]", tone().bar)} />
