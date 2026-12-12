@@ -537,7 +537,10 @@ export function ListRow(props: ListRowProps) {
           >
             {props.meta}
             <If when={props.time}>
-              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : "")}>
+              {/* A right-aligned lane as wide as "Dec 30": the star before it
+                  keeps one column from row to row. */}
+              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : "")}
+                style={{ minWidth: scaled(46), textAlign: "right" }}>
                 {props.time}
               </Text>
             </If>

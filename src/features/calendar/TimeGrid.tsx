@@ -75,7 +75,9 @@ export function TimeGrid() {
   // ---------------------------------------------------------- the hours
   const timelineHeight = () => Math.max(0, viewport().height - HEADER() - allDayHeight());
   const automatic = () => Calendar.automaticHourHeight(timelineHeight() + allDayHeight() - 32,
-    scaled(Calendar.HOUR_HEIGHT_USUAL), Math.max(scaled(Calendar.HOUR_HEIGHT_READABLE), CAPTION() * 2.5)) as number;
+    // At least 42pt an hour: a half-hour event is then drawn at its true
+    // length (its title line fits it) rather than stretched to the minimum.
+    scaled(Calendar.HOUR_HEIGHT_USUAL), Math.max(scaled(Calendar.HOUR_HEIGHT_READABLE), CAPTION() * 2.5, scaled(42))) as number;
   // Snapped down to a multiple of 4pt (5 device px at 1.25x, 8 at 2x), so
   // every hour line falls on a whole pixel and the rows share one pitch; the
   // exact height only where a snapped grid would not fill the view.
@@ -548,7 +550,7 @@ function DayColumn(props: {
   const lanes = computed(() => Calendar.dayLanes(Calendar.eventsOnDay(props.events, props.day), props.day,
     // A cascade leaves the earlier card's title whole: its glyphs, set at the
     // card's top edge (see `covered`).
-    props.hourHeight, scaled(15)) as Array<{ event: CalendarEvent; lane: number; lanes: number; span: number; indent?: boolean; covered?: boolean }>);
+    props.hourHeight, scaled(21)) as Array<{ event: CalendarEvent; lane: number; lanes: number; span: number; indent?: boolean; covered?: boolean }>);
   const now = () => Calendar.nowOffset(props.day, 0, HOURS, props.hourHeight, controller.nowMs()) as number;
   // The column holding a dragged card paints over its neighbours, so the
   // card stays visible as it crosses into them.
@@ -688,7 +690,7 @@ function EventCard(props: {
       <View class={cx("flex-1 overflow-hidden", tight() ? "justify-center" : "")}
         style={{ paddingLeft: props.cardMargin, paddingRight: props.cardMargin,
           // Under a cascaded card the title sits at the top edge, clear of it.
-          paddingTop: tight() ? 0 : props.item.covered ? 1 : Math.min(props.cardMargin, Math.max(0, (height() - scaled(16)) / 2)) }}>
+          paddingTop: tight() ? 0 : props.item.covered ? 3 : Math.min(props.cardMargin, Math.max(0, (height() - scaled(16)) / 2)) }}>
         <Text class={cx(TYPE.sm, selected() ? "text-bright font-semibold" : "text-foreground font-medium",
           // A second title line wherever the card is tall enough for it, but
           // never in a narrow one, where it would break a word in two.
@@ -697,7 +699,8 @@ function EventCard(props: {
           {eventTitle(event())}
         </Text>
         <If when={showsTime()}>
-          <Text class={cx(TEXT.caption, TEXT.figures, "line-clamp-1")}>
+          {/* On the event's tint the secondary color falls under 4.5:1. */}
+          <Text class={cx(TYPE.sm, TEXT.figures, "text-foreground/80 line-clamp-1")}>
             {timeText()}
           </Text>
         </If>

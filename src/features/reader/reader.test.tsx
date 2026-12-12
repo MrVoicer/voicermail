@@ -142,7 +142,7 @@ test("a link opens only after the real address was shown and accepted", async ()
 
 test("a one-click list is left with one POST, and says so", async () => {
   const { app, log } = await openReader();
-  expect(app.shows("text:One-click unsubscribe")).toBe(true);
+  expect(app.shows("text:From a mailing list")).toBe(true);
   await app.press("text:Unsubscribe");
   await app.waitFor("text:Unsubscribed from this list");
   expect(log.find((r) => r.method === "public.unsubscribe")!.params).toEqual({ url: "https://lists.example.com/u?x=1" });

@@ -2,7 +2,7 @@
 // the agent found in it (EventSuggestionCard.qml). Application UI built from
 // the calendar part and the agent's job: every value is still plain text.
 import { computed, signal, Text, View, effect, untracked } from "nsh";
-import { Button, Icon, SegmentedControl, TEXT, Titled, cx, type IconKey } from "../../ui";
+import { Button, Icon, SegmentedControl, TEXT, TYPE, Titled, cx, type IconKey } from "../../ui";
 import * as Calendar from "../../mail/message/calendar";
 import { suggestionWhen, type EventSuggestion } from "../../mail/agent/events";
 import { relativeTime } from "../../mail/listModel";
@@ -75,7 +75,8 @@ export function InviteCard(props: InviteCardProps) {
   return (
     // The title sits close under its heading: one card, not two blocks.
     <Titled testID="eventCard" role="group" title={String(Calendar.headline(props.invite) || "Event")} bodyClass="px-3 pt-1.5 pb-2.5 gap-1">
-      <Text testID="invite-title" class={TEXT.title}>{String(props.invite.summary || "(no title)")}</Text>
+      {/* Below the subject's size: the reader keeps two heading sizes. */}
+      <Text testID="invite-title" class={cx(TYPE.md, "text-bright font-semibold")}>{String(props.invite.summary || "(no title)")}</Text>
       <If when={when() !== ""}>
         <Text class={TEXT.body}>{when()}</Text>
       </If>

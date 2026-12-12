@@ -189,7 +189,8 @@ export function Switch(props: SwitchProps) {
         <View
           class={cx(
             "rounded-full transition-transform duration-[120ms] ease-out motion-reduce:transition-none",
-            value.get() ? "bg-primary-foreground" : "bg-foreground",
+            // Off: a page-colored knob on the grey track (a dark one reads as on in light themes).
+            value.get() ? "bg-primary-foreground" : "bg-background",
           )}
           style={{ width: scaled(12), height: scaled(12), transform: [{ translateX: value.get() ? travel() : 0 }] }}
         />

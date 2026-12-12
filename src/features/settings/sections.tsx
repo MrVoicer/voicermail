@@ -45,7 +45,7 @@ export function GeneralSection() {
           <Button
             testID="settings-diagnose"
             size="small"
-            variant="ghost"
+            action
             label="Diagnose with AI…"
             loading={diagnosing()}
             disabled={diagnosing()}
@@ -63,7 +63,7 @@ export function AppearanceSection() {
   return (
     <SettingRow
       title="Theme"
-      description="System follows light or dark mode; Omarchy follows the desktop theme."
+      description="System follows light or dark mode. Omarchy follows your desktop."
       testID="settings-theme"
     >
       <SegmentedControl
@@ -153,7 +153,7 @@ export function ReadingSection() {
           <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
             <Button
               size="small"
-              variant="ghost"
+              action
               label="Reset"
               disabled={zoomPercent() === 100}
               onPress={() => settings.resetBodyZoom()}
@@ -328,7 +328,7 @@ export function MailClientSection() {
           <Button
             testID="settings-mail-client-toggle"
             size="small"
-            variant="ghost"
+            action
             label={isDefault() ? "Undo" : "Set as default"}
             accessibilityLabel={
               isDefault()

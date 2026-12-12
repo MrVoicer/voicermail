@@ -125,7 +125,7 @@ export function SettingsPage() {
           </View>
         </If>
         <Scroll class="flex-1 min-w-0" contentClass={cx(narrow() ? "px-4" : "px-6", "pb-6")}>
-          <View class={cx("w-full", sizedBox("max-w-[760px]", "max-w", 760))} style={motion.style}>
+          <View class={cx("w-full", sizedBox("max-w-[880px]", "max-w", 880))} style={motion.style}>
           <SettingSection testID="settings-section-general" title="General" viewRef={ref("general")}>
             <GeneralSection />
           </SettingSection>

@@ -146,11 +146,11 @@ export function ComposeView(props: ComposeViewProps) {
           </Releases>
         </If>
         <Releases>
-          <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly onPress={() => discard()} />
+          <ToolButton testID="compose-discard" label="Discard…" icon="trash" iconOnly onPress={() => requestLeave()} />
         </Releases>
         <Releases>
           {/* A step apart from Discard: the two must never be one mis-click away. */}
-          <View class={cx("justify-center", mobile ? "" : sizedBox("pl-2", "pl", 8))}>
+          <View class={cx("justify-center", mobile ? "" : sizedBox("pl-4", "pl", 16))}>
             <Button
               testID="compose-send"
               label="Send"
@@ -383,7 +383,7 @@ export function ComposeView(props: ComposeViewProps) {
             <If when={hasCommand("askAgent")}>
               <ToolButton testID="compose-ask-ai" label="Ask AI about this draft…" icon="sparkles" iconOnly size="large" onPress={() => runCommand("askAgent")} />
             </If>
-            <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly size="large" onPress={() => discard()} />
+            <ToolButton testID="compose-discard" label="Discard…" icon="trash" iconOnly size="large" onPress={() => requestLeave()} />
           </GlassGroup>
         </If>
         <ActionBarSpacer />

@@ -67,7 +67,7 @@ export function ShortcutHelp() {
                 {(group) => {
                   return (
                     <View class={cx("gap-1.5")}>
-                      <Text class={TEXT.section} role="header">{group().name}</Text>
+                      <Text class={cx(TEXT.section, "text-foreground/75")} role="header">{group().name}</Text>
                       <Each of={group().rows} key="index">
                         {(row) => (
                           <View class={cx("flex-row items-start gap-3")}>

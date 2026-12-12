@@ -96,16 +96,21 @@ type Props<C> = C extends (props: infer P) => unknown ? P : never;
 export type ButtonProps = Props<typeof OmButton> & {
   /** A danger button that confirms (a dialog's destructive action): filled danger. */
   confirm?: boolean;
+  /** A quiet action that ends a settings row: ghost, in accent text, so it
+   * does not read as the row's value. */
+  action?: boolean;
 };
 /** A button (nsh-omarchy's behavior: icon, loading, tooltip, group), drawn in v2's look at the base size. */
 export function Button(props: ButtonProps) {
-  const [own, rest] = split(props, ["class", "confirm"]);
+  const [own, rest] = split(props, ["class", "confirm", "action"]);
   const look = () => {
     const s = sizeOf(rest.size);
     return cx(
       BUTTON_BASE,
       hugClass(own.class),
-      variantClass(rest.variant ?? "default", own.confirm === true),
+      own.action
+        ? "bg-transparent border-transparent text-primary hover:bg-surface-raised hover:text-primary-hover active:bg-surface-raised focus-visible:border-primary disabled:text-foreground disabled:opacity-45"
+        : variantClass(rest.variant ?? "default", own.confirm === true),
       controlHeight(s),
       sized([["px", PADDING[s]], ["gap", GAP[s]], ["text", TEXT[s]]]),
     );

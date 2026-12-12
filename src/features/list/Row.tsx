@@ -197,7 +197,8 @@ export function MessageRow(props: MessageRowProps) {
       // rows and the menu's row (so ListRow's cursor bar stays off; hover is its own wash).
       selected={filled()}
       // The reader has the keys: its row stays marked, but quieter.
-      passive={selected() && !cursor() && !checked() && !menuOpen() && keyContext() === "reader"}
+      // (The cursor rests on the reader's row too: only the keys' owner counts.)
+      passive={selected() && !checked() && !menuOpen() && keyContext() === "reader"}
       checked={checked()}
       onPress={press}
       onLongPress={touch ? longPress : undefined}
