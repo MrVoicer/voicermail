@@ -132,7 +132,7 @@ function PlainNotice(props: NoticeProps & { tone: Tone; role: "alert" | undefine
       testID={props.testID}
       role={props.role}
       style={props.style}
-      class={cx(sizedBox("min-h-[30px]", "min-h", 30), "flex-row items-center gap-2 py-1 pl-3 pr-1.5", "bg-surface-raised/50", RADIUS)}
+      class={cx(sizedBox("min-h-[30px]", "min-h", 30), "flex-row items-center gap-2 py-1", sizedBox("pl-[14px]", "pl", 14), sizedBox("pr-[2px]", "pr", 2), "bg-surface-raised/50", RADIUS)}
     >
       <NoticeBody
         stacked={props.stacked}

@@ -53,7 +53,7 @@ export function StatusBar(props: StatusBarProps) {
       <View
         // The toggle's glyph on the sidebar icons' line (12 in); without a
         // sidebar, the address's text 12 in, as the hints are at the right.
-        class={cx("flex-row items-center gap-2 shrink", props.sidebarToggle ? sizedBox("pl-[10px]", "pl", 10) : sizedBox("pl-[6px]", "pl", 6))} onLayout={(e) => leftWidth.set(e.bounds.size.width)}>
+        class={cx("flex-row items-center gap-2 shrink", props.sidebarToggle ? sizedBox("pl-[9.5px]", "pl", 9.5) : sizedBox("pl-[6px]", "pl", 6))} onLayout={(e) => leftWidth.set(e.bounds.size.width)}>
         <If when={props.sidebarToggle}>
           <StatusButton
             testID="status-sidebar-toggle"

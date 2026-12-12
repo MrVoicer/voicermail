@@ -597,7 +597,8 @@ export function ThreadCount(props: ThreadCountProps) {
       class="items-center justify-center"
     >
       {/* Caption figures in the secondary colour, a quiet count beside the name. */}
-      <Text class={cx(TEXT.caption, TEXT.figures)}>{String(props.count)}</Text>
+      {/* A middle dot sets it apart from the name in any face ("Grace Hopper · 3"). */}
+      <Text class={cx(TEXT.caption, TEXT.figures)}>{"· " + String(props.count)}</Text>
     </View>
   );
 }

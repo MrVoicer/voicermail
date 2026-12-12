@@ -123,7 +123,7 @@ export function ComposeView(props: ComposeViewProps) {
             same on every screen: "Voicermail / New message". */}
         {/* Back and the title on the header's spines: the glyph on the
             sidebar icons' axis, "Voicermail" on its labels' edge. */}
-        <View class="flex-1 min-w-0 flex-row items-center gap-2" style={{ marginLeft: mobile ? 0 : -scaled(2.5) }}>
+        <View class="flex-1 min-w-0 flex-row items-center gap-2" style={{ marginLeft: mobile ? 0 : -scaled(0.1) }}>
           <If when={!props.windowed}>
             <Text class={cx(TYPE.md, "text-text-secondary")}>Voicermail</Text>
             <Text class={cx(TYPE.md, "text-text-faint")}>/</Text>
@@ -215,7 +215,7 @@ export function ComposeView(props: ComposeViewProps) {
         <View desktop={{ windowDrag: true }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background">
           {/* The shell header's height and rule (44pt, the divider), so the
               page does not jump a point when a draft opens. */}
-          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(24)} insetStart={scaled(9.5)}>{bar()}</ActionBar>
+          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(24)} insetStart={scaled(7.1)}>{bar()}</ActionBar>
         </View>
       </If>
 
@@ -358,7 +358,7 @@ export function ComposeView(props: ComposeViewProps) {
 
       {/* On a phone the footer has no rule: Attach floats on a glass capsule. */}
       <ActionBar testID="compose-footer" label="Message actions" edge={mobile ? "none" : "bottom"}
-        insetStart={mobile ? undefined : scaled(9.5)}>
+        insetStart={mobile ? undefined : scaled(4.7)}>
         <GlassGroup>
           <ToolButton
             testID="compose-attach"

@@ -142,7 +142,7 @@ export const TEXT = {
   get title(): string { return `${TYPE.lg} text-bright font-semibold`; },
   /** The reader's subject: 20pt, semibold, in the message's own family (it is
    * the message's title, set above its sans text), whatever the interface font. */
-  get subject(): string { return `${TYPE.xl} font-sans text-bright font-semibold`; },
+  get subject(): string { return `${TYPE.xl} font-[family-name:sans-serif] text-bright font-semibold`; },
   /** Message text: 15pt with 1.6 lines. */
   get message(): string { return `${TYPE.message} text-foreground`; },
   /** A section heading (Folio): 11pt letter-spaced capitals, muted, regular weight. */

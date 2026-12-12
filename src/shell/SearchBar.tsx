@@ -5,7 +5,7 @@
 import { cleanup, effect, signal, Text, untracked, View } from "nsh";
 import { app } from "../app/store";
 import { keyReport, registerEscape } from "../keys/commands";
-import { FILL, HEIGHT_PT, IconButton, Input, RADIUS, scaled, Spinner, TEXT, Tooltip, cx } from "../ui";
+import { FILL, HEIGHT_PT, IconButton, Input, RADIUS, scaled, sizedBox, Spinner, TEXT, Tooltip, cx } from "../ui";
 import { Icon } from "../ui/Icon";
 
 export const SEARCH_PLACEHOLDER = "Search mail";
@@ -127,7 +127,10 @@ export function SearchBar(props: SearchBarProps = {}) {
     <View
       testID="header-search-field"
       class={cx(
-        "flex-row items-center gap-1 pl-2.5 pr-1 border border-transparent focus-within:border-primary",
+        // The magnifier on the list rows' text spine (16pt into the box, which
+        // starts on their selection fill); its words the usual 9pt after it.
+        "flex-row items-center pr-1 border border-transparent focus-within:border-primary",
+        sizedBox("pl-[15px]", "pl", 15),
         RADIUS,
         // One control height across the header (the toolbar buttons are medium),
         // and no box at rest (Folio's header holds no boxed control): the
@@ -141,7 +144,8 @@ export function SearchBar(props: SearchBarProps = {}) {
       onFocusOut={() => app.setSearchFocused(false)}
     >
       <Icon name="search" size={14} class={TEXT.secondary} />
-      <View class="flex-1">{field()}</View>
+      {/* The input's own 12pt inset, less 3, is the gap after the icon. */}
+      <View class="flex-1" style={{ marginLeft: -scaled(3) }}>{field()}</View>
       <If when={searching()}>
         <View class={cx("flex-row items-center gap-1")} accessibilityLabel="Searching server">
           <Spinner size={scaled(12)} />

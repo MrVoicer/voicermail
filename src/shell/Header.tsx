@@ -92,7 +92,7 @@ export function Header(props: HeaderProps) {
             (2.5pt left of the bar's inset) and "Voicermail" on the sidebar
             labels' edge (41pt in), so header and sidebar share both lines. */}
         <View class={cx("flex-row items-center min-w-0", wide() && listStart() === 0 ? "flex-1 basis-0" : "")}
-          style={listStart() > 0 ? { marginLeft: -scaled(2.5), width: listStart() + scaled(7) - scaled(12) - scaled(12) + scaled(2.5) } : { marginLeft: -scaled(2.5) }}>
+          style={listStart() > 0 ? { marginLeft: -scaled(3.6), width: listStart() + scaled(7) - scaled(12) - scaled(12) + scaled(3.6) } : { marginLeft: -scaled(3.6) }}>
           {/* One column with a message open: the way back to the list takes
               the menu's place, instead of a bar of its own over the reader. */}
           <If
@@ -105,7 +105,7 @@ export function Header(props: HeaderProps) {
           >
             <ToolButton testID="reader-back" label="Back" icon="back" iconOnly shortcut="esc" onPress={() => app.back()} />
           </If>
-          <View style={{ marginLeft: scaled(2) }} class="min-w-0 shrink">
+          <View style={{ marginLeft: scaled(3.1) }} class="min-w-0 shrink">
             <Breadcrumb compact={props.mode === "compact"} mailbox={props.mailbox} />
           </View>
         </View>
