@@ -101,8 +101,8 @@ function Harness(props: { probes?: boolean }) {
       <If when={kind() !== "settings" && kind() !== "picker" && kind() !== "setup"}>
         <View class="flex-1 items-center justify-center gap-3">
           <Text class="text-sm text-text-secondary">Accounts preview</Text>
-          <Button testID="preview-picker" label="Add a mailbox..." onPress={() => app.push("picker")} />
-          <Button testID="preview-settings" label="Settings..." onPress={() => app.openPage("settings")} />
+          <Button testID="preview-picker" label="Add a mailbox…" onPress={() => app.push("picker")} />
+          <Button testID="preview-settings" label="Settings…" onPress={() => app.openPage("settings")} />
         </View>
       </If>
       <If when={props.probes}>

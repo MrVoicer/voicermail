@@ -137,7 +137,7 @@ export function AccountSwitcher(props: AccountSwitcherProps) {
           <Separator />
           <PickerRow
             testID="account-switcher-add"
-            label="Add a mailbox..."
+            label="Add a mailbox…"
             icon="addAccount"
             onPress={() =>
               batch(() => {
@@ -148,7 +148,7 @@ export function AccountSwitcher(props: AccountSwitcherProps) {
           />
           <PickerRow
             testID="account-switcher-manage"
-            label="Manage accounts..."
+            label="Manage accounts…"
             icon="settings"
             onPress={() =>
               batch(() => {
@@ -202,7 +202,7 @@ export function AccountFooter(props: { collapsed: boolean }) {
           <InitialAvatar name={account() ? chosenName(account()!) : ""} email={account()?.email ?? ""} decorative size="small" />
         )
       }
-      accessibilityLabel={`${app.unified() ? title() : chosenName(account() ?? ({} as AccountRef)) || account()?.email || title()}. Switch account...`}
+      accessibilityLabel={`${app.unified() ? title() : chosenName(account() ?? ({} as AccountRef)) || account()?.email || title()}. Switch account…`}
       tooltip={props.collapsed && !switcherOpen() ? title() : undefined}
     />
   );

@@ -258,7 +258,7 @@ export function OutlookSetup(props: { context: SetupContext }) {
               size="small"
               variant="ghost"
               icon="external-link"
-              label="Open Outlook IMAP help..."
+              label="Open Outlook IMAP help…"
               onPress={() => void openExternal(Microsoft.OUTLOOK_IMAP_HELP_URL)}
             />
           </View>
@@ -279,7 +279,7 @@ export function OutlookSetup(props: { context: SetupContext }) {
               size="small"
               variant="ghost"
               icon="external-link"
-              label="Open Microsoft Entra app registrations..."
+              label="Open Microsoft Entra app registrations…"
               onPress={() => void openExternal(Microsoft.ENTRA_APPS_URL)}
             />
           </View>
@@ -294,7 +294,7 @@ export function OutlookSetup(props: { context: SetupContext }) {
               ? "One more code, to allow Microsoft Graph (sending and the calendar). Enter it on the Microsoft page opened in your browser:"
               : "Enter this code on the Microsoft page opened in your browser:"
           }
-          reopenLabel="Open Microsoft sign-in again..."
+          reopenLabel="Open Microsoft sign-in again…"
         />
       </If>
       <Progress text={busy() && !code() ? stage() || "Finish the sign-in in your browser…" : ""} />
@@ -303,7 +303,7 @@ export function OutlookSetup(props: { context: SetupContext }) {
           <Button
             testID="setup-sign-in"
             variant="primary"
-            label="Sign in with Microsoft..."
+            label="Sign in with Microsoft…"
             loading={busy()}
             disabled={busy() || address().trim() === "" || (!builtin && clientId().trim() === "")}
             onPress={() => void signIn()}
@@ -316,7 +316,7 @@ export function OutlookSetup(props: { context: SetupContext }) {
           <Button
             testID="setup-allow-graph"
             variant="primary"
-            label="Allow Microsoft Graph..."
+            label="Allow Microsoft Graph…"
             loading={busy()}
             disabled={busy()}
             onPress={() => void allowGraph()}

@@ -31,7 +31,7 @@ export function MailboxTabs(props: MailboxTabsProps) {
     untracked(() => refs.get(key)?.reveal({ horizontal: "nearest" }));
   });
   return (
-    <Scroll horizontal testID={props.testID ?? "mailbox-tabs"} class="border-b border-border" contentClass="min-w-full flex-row justify-start px-1.5 py-1.5">
+    <Scroll horizontal testID={props.testID ?? "mailbox-tabs"} contentClass="min-w-full flex-row justify-start px-1.5 py-1.5">
       <Tabs
         value={current()}
         variant="segmented"

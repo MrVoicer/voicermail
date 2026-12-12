@@ -77,6 +77,6 @@ for (const scheme of ["light", "dark"] as const) {
     await app.press("id:settings-rail-mailboxes");
     await app.wait(400);
     await shot(app, `.nsh/shots/settings-${scheme}-mailboxes.png`);
-    expect(app.shows("text:Add a mailbox...")).toBe(true);
+    expect(app.shows("text:Add a mailbox…")).toBe(true);
   });
 }

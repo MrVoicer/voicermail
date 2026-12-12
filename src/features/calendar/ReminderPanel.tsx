@@ -14,7 +14,7 @@ import type { ReminderRecord } from "./reminders";
 export function ReminderPanel(props: {
   /** Only this event's reminders (inside its detail), by key prefix. */
   eventKey?: string;
-  /** Inside the event's detail: no "Open event..." */
+  /** Inside the event's detail: no "Open event…" */
   inDetail?: boolean;
 }) {
   const inbox = reminders.inbox;
@@ -45,7 +45,7 @@ function ReminderRow(props: { record: ReminderRecord; inDetail: boolean }) {
           + Calendar.dateTimeLabel(props.record.start, "ddd", localeHourCycle())}
       </Text>
       <If when={!props.inDetail}>
-        <ToolButton label="Open event..." disabled={pending()} onPress={() => inbox.open(props.record)} />
+        <ToolButton label="Open event…" disabled={pending()} onPress={() => inbox.open(props.record)} />
       </If>
       <ToolButton label={"Snooze " + calendarSettings.snoozeMinutes() + " min"} icon="clock" disabled={pending()}
         onPress={() => inbox.action(props.record.key, "snooze", props.record.noticeId)} />

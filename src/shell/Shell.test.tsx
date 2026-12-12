@@ -37,7 +37,7 @@ test("a saved account opens on the mail, named in the sidebar's footer", async (
   expect(app.shows("label:Search mail")).toBe(true);
   expect(app.shows("id:sidebar-pane")).toBe(true);
   // The switcher's trigger says what it is and what it opens; the status line does not repeat the address.
-  expect(app.accessibility("id:account-footer")?.name).toBe("Jane. Switch account...");
+  expect(app.accessibility("id:account-footer")?.name).toBe("Jane. Switch account…");
   expect(app.shows("id:status-bar >> text:jane@example.com")).toBe(false);
 });
 

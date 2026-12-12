@@ -37,7 +37,7 @@ export function Spinner(props: SpinnerProps) {
 }
 
 export interface LoadingRowProps {
-  /** What is happening, in this app's words ("Searching all mail..."). */
+  /** What is happening, in this app's words ("Searching all mail…"). */
   label: string;
   /** `inline` (default) sits in a row of content; `block` centers itself in a pane. */
   layout?: "inline" | "block";

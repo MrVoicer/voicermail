@@ -23,7 +23,7 @@ export interface NoticeAction {
   onPress: () => void;
   /** While the action is in flight: the button says so (`busyLabel`) rather than vanishing under the pointer. */
   busy?: boolean;
-  /** The label while busy ("Loading images..."); the label otherwise. */
+  /** The label while busy ("Loading images…"); the label otherwise. */
   busyLabel?: string;
   /** The label on a narrow pane (a phone): a word or two ("Show"), so the notice keeps to one line. */
   shortLabel?: string;

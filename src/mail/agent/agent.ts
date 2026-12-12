@@ -330,7 +330,7 @@ export function pendingLimit(messages: string[], text: string): string {
 
 /** The slash commands the input offers, local to the dock. */
 export const COMMANDS = ["/clear", "/history", "/diagnose"] as const;
-export const COMMAND_LABELS: Record<string, string> = { "/clear": "New chat", "/history": "History...", "/diagnose": "Diagnose..." };
+export const COMMAND_LABELS: Record<string, string> = { "/clear": "New chat", "/history": "History…", "/diagnose": "Diagnose…" };
 export function commandMatches(input: string): string[] {
   const value = input.trim();
   return COMMANDS.filter((command) => value.charAt(0) === "/" && command.indexOf(value) === 0);

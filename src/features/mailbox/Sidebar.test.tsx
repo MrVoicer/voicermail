@@ -91,7 +91,7 @@ test("a new sub-label goes to the account whose menu asked, under its parent", a
   const { app, calls } = await start(JANE);
   await app.waitFor("id:label-Work");
   await app.rightClick("id:label-Work");
-  await app.press("text:New sub-label...");
+  await app.press("text:New sub-label…");
   await app.waitFor("id:label-name-field");
   await app.type("id:label-name-field", "Clients");
   await app.press("text:Create");
@@ -104,7 +104,7 @@ test("a name already taken is refused before the server is asked", async () => {
   const { app, calls } = await start(JANE);
   await app.waitFor("id:label-Work");
   await app.rightClick("id:label-Work");
-  await app.press("text:New sub-label...");
+  await app.press("text:New sub-label…");
   await app.type("id:label-name-field", "Invoices");
   await app.press("text:Create");
   await app.waitFor("text:There is already a label named Work/Invoices");
@@ -151,7 +151,7 @@ test("the label move picker answers j and Return", async () => {
   const { app, calls } = await start(JANE);
   await app.waitFor("id:label-Bills");
   await app.rightClick("id:label-Bills");
-  await app.press("text:Move to...");
+  await app.press("text:Move to…");
   await app.waitFor("id:label-move-row-0");
   await app.press("id:label-move-row-0");
   await app.keyboard.press("j");

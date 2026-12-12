@@ -12,7 +12,7 @@ import { assistant } from "./store";
 export const ROUTING_CHANGED = "The sender, recipients or quoted history changed. Edit the draft to send with your current choices.";
 
 const DELIVERY: Record<string, string> = {
-  queued: "Queued for sending", sending: "Sending...", sent: "Sent", failed: "Send failed",
+  queued: "Queued for sending", sending: "Sending…", sent: "Sent", failed: "Send failed",
   cancelled: "Send undone", unknown: "Check Sent — delivery unknown",
 };
 
@@ -150,7 +150,7 @@ export function ProposalCard(props: { proposal: Proposal; jobId: string }) {
       </If>
       <View class="flex-row flex-wrap justify-end gap-2">
         <Button
-          label="Edit draft..."
+          label="Edit draft…"
           disabled={!envelope() || !props.proposal.applicable || previousSubmission() || (submitted() && !["failed", "cancelled", "unknown"].includes(delivery()))}
           onPress={editDraft}
         />
@@ -159,7 +159,7 @@ export function ProposalCard(props: { proposal: Proposal; jobId: string }) {
           variant="primary"
           icon={delivery() === "sent" ? "check" : null}
           loading={sending() || delivery() === "sending"}
-          label={DELIVERY[delivery()] || (submitted() ? "Checking send status..." : "Send email")}
+          label={DELIVERY[delivery()] || (submitted() ? "Checking send status…" : "Send email")}
           disabled={!envelope() || !props.proposal.applicable || submitted() || routingChanged()}
           onPress={send}
         />

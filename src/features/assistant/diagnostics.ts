@@ -1,4 +1,4 @@
-// "Diagnose with AI...": a report of recent backend errors for the owner's
+// "Diagnose with AI…": a report of recent backend errors for the owner's
 // own AI agent, port of omarchy/scripts/diagnostics.py. Privacy first: only
 // error identifiers from a reviewed vocabulary, never server or provider
 // text, mail, settings, URLs or credentials; anything else is recorded as

@@ -1,6 +1,6 @@
 // The month grid (CalendarView.qml's month page): a weekday header, five or
 // six weeks of day cells, events spanning days as bars across a week, and
-// "+N more..." when a cell runs out of room, with the whole day on hover.
+// "+N more…" when a cell runs out of room, with the whole day on hover.
 //
 // An event drags to another day: the grid follows the pointer, the target
 // cell shows where the event lands ("Move to Tue 24 Nov · 09:30"), and the
@@ -22,7 +22,7 @@ const HEADER = () => scaled(32); // the weekday names
 const CELL_HEAD = () => scaled(24); // a cell's day number
 const ROW = () => scaled(22); // one event row
 const GAP = 2;
-const OVERFLOW = () => scaled(18); // "+N more..."
+const OVERFLOW = () => scaled(18); // "+N more…"
 const NARROW = () => scaled(140);
 
 interface Day { isoDate: string; day: number; month: number; year: number; startMs: number; endMs: number; inMonth: boolean }
@@ -232,7 +232,7 @@ function MonthCell(props: {
                 class={cx("px-1.5 rounded-(--radius) border border-transparent", CLASS.wash, "hover:bg-surface-raised", LINE.focus)}
                 style={{ height: OVERFLOW(), cursor: "pointer" }}
               >
-                <Text class={TEXT.caption}>{"+" + hidden() + " more..."}</Text>
+                <Text class={TEXT.caption}>{"+" + hidden() + " more…"}</Text>
               </View>
             }
           >

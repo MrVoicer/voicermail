@@ -190,7 +190,7 @@ export function MessageRow(props: MessageRowProps) {
       time={row().time}
       timeTooltip={<ShortcutTooltip label={M.fullTime(row().date)} />}
       title={row().subject || "(no subject)"}
-      detail={row().snippet || "\u00a0"}
+      detail={row().snippet || "No preview"}
       unread={row().unread}
       // As Qt's MessageRow: one fill for the reader's row, the cursor, checked
       // rows and the menu's row (so ListRow's cursor bar stays off; hover is its own wash).

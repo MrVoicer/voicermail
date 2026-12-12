@@ -167,13 +167,13 @@ export function GmailSetup(props: { context: SetupContext }) {
           <Button
             size="small"
             icon="external-link"
-            label="Open Google Cloud..."
+            label="Open Google Cloud…"
             onPress={() => void openExternal(Google.CLOUD_CLIENT_URL)}
           />
           <Button
             size="small"
             icon="external-link"
-            label="Enable Gmail API..."
+            label="Enable Gmail API…"
             onPress={() => void openExternal(Google.GMAIL_API_URL)}
           />
         </View>
@@ -218,7 +218,7 @@ export function GmailSetup(props: { context: SetupContext }) {
           <Button
             testID="gmail-sign-in"
             variant="primary"
-            label="Sign in with Google..."
+            label="Sign in with Google…"
             loading={busy()}
             disabled={busy() || !clientReady()}
             onPress={() => void signIn()}
@@ -228,7 +228,7 @@ export function GmailSetup(props: { context: SetupContext }) {
               size="small"
               variant="ghost"
               icon="external-link"
-              label="Consent screen..."
+              label="Consent screen…"
               onPress={() => void openExternal(Google.CONSENT_SCREEN_URL)}
             />
           </If>

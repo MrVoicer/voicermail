@@ -26,7 +26,7 @@ import {
 } from "./store";
 
 export interface ComposeViewProps {
-  /** Shown in a window of its own: no "Open in window...". */
+  /** Shown in a window of its own: no "Open in window…". */
   windowed?: boolean;
   /** Move the draft to a window of its own (desktops). */
   onDetach?: () => void;
@@ -130,12 +130,12 @@ export function ComposeView(props: ComposeViewProps) {
         </View>
         <If when={!props.windowed && platform.desktop && !!props.onDetach}>
           <Releases>
-            <ToolButton testID="compose-detach" label="Open in window..." icon="window" iconOnly onPress={() => props.onDetach?.()} />
+            <ToolButton testID="compose-detach" label="Open in window…" icon="window" iconOnly onPress={() => props.onDetach?.()} />
           </Releases>
         </If>
         <If when={hasCommand("askAgent")}>
           <Releases>
-            <ToolButton testID="compose-ask-ai" label="Ask AI about this draft..." icon="sparkles" iconOnly onPress={() => runCommand("askAgent")} />
+            <ToolButton testID="compose-ask-ai" label="Ask AI about this draft…" icon="sparkles" iconOnly onPress={() => runCommand("askAgent")} />
           </Releases>
         </If>
         <Releases>
@@ -210,8 +210,10 @@ export function ComposeView(props: ComposeViewProps) {
           background. It does not hide the system's bar itself (a window that
           shows one keeps it). */}
       <If when={!mobile} else={mobileBar()}>
-        <View desktop={{ windowDrag: true }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background border-b border-border">
-          <ActionBar label="Compose" edge="none" inTitleBar={titleArea().height > 0}>{bar()}</ActionBar>
+        <View desktop={{ windowDrag: true }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background">
+          {/* The shell header's height and rule (44pt, the divider), so the
+              page does not jump a point when a draft opens. */}
+          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0}>{bar()}</ActionBar>
         </View>
       </If>
 
@@ -355,7 +357,7 @@ export function ComposeView(props: ComposeViewProps) {
         <GlassGroup>
           <ToolButton
             testID="compose-attach"
-            label="Attach..."
+            label="Attach…"
             icon="attachment"
             size={mobile ? "large" : undefined}
             loading={compose.attaching()}
@@ -365,7 +367,7 @@ export function ComposeView(props: ComposeViewProps) {
         <If when={mobile}>
           <GlassGroup>
             <If when={hasCommand("askAgent")}>
-              <ToolButton testID="compose-ask-ai" label="Ask AI about this draft..." icon="sparkles" iconOnly size="large" onPress={() => runCommand("askAgent")} />
+              <ToolButton testID="compose-ask-ai" label="Ask AI about this draft…" icon="sparkles" iconOnly size="large" onPress={() => runCommand("askAgent")} />
             </If>
             <ToolButton testID="compose-discard" label="Discard" icon="trash" iconOnly size="large" onPress={() => discard()} />
           </GlassGroup>

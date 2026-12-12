@@ -63,13 +63,15 @@ export function InitialAvatar(props: InitialAvatarProps) {
       accessibilityLabel={label()}
       class={cx(RADIUS, "overflow-hidden", BOX[size()])}
       imageClass="size-full transition-opacity duration-[180ms] motion-reduce:transition-none"
-      fallbackClass={cx("size-full items-center justify-center", FILL.raised, RADIUS)}
+      // The accent tint (the selection's), so the chip reads on any band:
+      // a raised fill vanishes on Paper's muted sidebar.
+      fallbackClass={cx("size-full items-center justify-center bg-selection", RADIUS)}
       fallback={
         <View class="size-full items-center justify-center">
           {props.icon ? (
-            <Icon name={props.icon} size={GLYPH[size()]} class="text-foreground" />
+            <Icon name={props.icon} size={GLYPH[size()]} class="text-primary" />
           ) : (
-            <Text class={cx("font-bold text-foreground leading-none", LETTER[size()])}>
+            <Text class={cx("font-bold text-primary leading-none", LETTER[size()])}>
               {initialOf(props.name, props.email)}
             </Text>
           )}

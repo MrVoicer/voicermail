@@ -88,11 +88,11 @@ const notices = computed<NoticeItem[]>(() => {
     out.push({
       id: "no-text", tone: "info", text: "This message has no text to show",
       shortText: "No text to show",
-      action: reader.canOpenOnWeb() ? { label: "Open on the web...", shortLabel: "Web...", onPress: () => void listStore.openInBrowser(reader.id()) } : undefined,
+      action: reader.canOpenOnWeb() ? { label: "Open on the web…", shortLabel: "Web…", onPress: () => void listStore.openInBrowser(reader.id()) } : undefined,
     });
   }
   if (reader.remoteAllowed() && reader.remoteLoading()) {
-    out.push({ id: "loading-images", tone: "info", icon: "loading", text: "Loading images..." });
+    out.push({ id: "loading-images", tone: "info", icon: "loading", text: "Loading images…" });
   }
   if (reader.remoteAllowed() && !reader.remoteLoading() && reader.remoteFailed() > 0) {
     out.push({ id: "failed-images", tone: "warning", text: unloadedText(reader.remoteFailed()) });
@@ -104,7 +104,7 @@ const notices = computed<NoticeItem[]>(() => {
       id: "unsubscribe", tone: "info", icon: "unsubscribe", text: detail,
       shortText: reader.unsubscribeShortDetail() || undefined,
       action: label !== "" ? {
-        label, busy: reader.unsubscribing(), busyLabel: "Unsubscribing...",
+        label, busy: reader.unsubscribing(), busyLabel: "Unsubscribing…",
         onPress: () => void reader.runUnsubscribe(confirmLink),
       } : undefined,
     });
@@ -162,7 +162,7 @@ function Attachments(props: { onOpen: (attachment: Images.Attachment) => void })
                     </View>
                     <Text class={cx(TEXT.caption, TEXT.figures)}>{formatSize(file().size)}</Text>
                     <ToolButton
-                      label={reader.saving(String(file().attachmentId || "")) ? "Saving..." : "Save to Downloads"}
+                      label={reader.saving(String(file().attachmentId || "")) ? "Saving…" : "Save to Downloads"}
                       icon="download"
                       iconOnly
                       loading={reader.saving(String(file().attachmentId || ""))}
@@ -248,7 +248,7 @@ function Footer(props: { compact: boolean }) {
   const move = () => (
     <If when={caps().move || caps().labels}>
       <ToolButton
-        label="Move to..."
+        label="Move to…"
         icon="label"
         iconOnly
         shortcut="v"
@@ -326,7 +326,7 @@ function Footer(props: { compact: boolean }) {
             <If when={reader.hasHtml() || readerPrefs.zoom() !== 1}>
               <MenuSeparator />
             </If>
-            <MenuItem label="Open in browser..." icon="external-link" shortcut="b" onSelect={() => void listStore.openInBrowser(id())} />
+            <MenuItem label="Open in browser…" icon="external-link" shortcut="b" onSelect={() => void listStore.openInBrowser(id())} />
           </If>
         </MenuButton>
       </If>

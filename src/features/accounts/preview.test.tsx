@@ -105,7 +105,7 @@ for (const [scheme, entry] of [
     await app.setViewport(560, 800);
     await app.waitFor("id:settings-rail-backend", { state: "gone" });
     await shot(app, `.nsh/shots/settings-${scheme}-narrow.png`);
-    // Qt's "Advanced Google setup..." under the calendars opens the Gmail setup.
+    // Qt's "Advanced Google setup…" under the calendars opens the Gmail setup.
     await app.press("id:calendar-client-setup");
     await app.waitFor("text:Add a Gmail mailbox");
     assertGuarded(guard);

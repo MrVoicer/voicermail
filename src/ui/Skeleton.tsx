@@ -1,5 +1,5 @@
 // Shapes of what is coming, so a pane does not jump when it lands
-// (ListSkeleton.qml, ReaderSkeleton.qml). A word like "Opening..." says
+// (ListSkeleton.qml, ReaderSkeleton.qml). A word like "Opening…" says
 // nothing the click did not already say.
 import { View, type JSX } from "nsh";
 import { cx, FILL, RADIUS, sizedBox } from "./tokens";

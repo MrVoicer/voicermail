@@ -2,7 +2,7 @@
 // small vocabulary of fields can reach a label or leave the app (defense in
 // depth: a provider's error text is untrusted and may carry addresses or
 // message content). The Qt plugin handed the queue to a Python helper that
-// opened the system AI; here "Diagnose with AI..." is the assistant's command
+// opened the system AI; here "Diagnose with AI…" is the assistant's command
 // (`diagnoseError`), which reads `recentErrors()`.
 import { signal } from "nsh";
 

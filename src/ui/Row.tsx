@@ -515,7 +515,7 @@ export function ListRow(props: ListRowProps) {
               actions take its place while they show. */}
           <View
             testID={props.testID ? `${props.testID}-meta` : undefined}
-            class={cx("flex-row items-baseline gap-2", laneActions() ? metaHidden() : "", "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none")}
+            class={cx("flex-row items-center gap-2", laneActions() ? metaHidden() : "", "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none")}
           >
             {props.meta}
             <If when={(props.threadCount ?? 0) > 1}>
@@ -588,9 +588,10 @@ export function ThreadCount(props: ThreadCountProps) {
     <View
       testID={props.testID}
       accessibilityLabel={`${props.count} messages`}
-      class={cx("h-4 items-center justify-center")}
+      class="items-center justify-center"
     >
-      <Text class={cx(TYPE.xs, TEXT.figures, "text-text-secondary leading-[135%]")}>{String(props.count)}</Text>
+      {/* The time's size and color: one figure style in the row's meta. */}
+      <Text class={cx(TEXT.caption, TEXT.figures)}>{String(props.count)}</Text>
     </View>
   );
 }

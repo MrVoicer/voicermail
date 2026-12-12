@@ -36,7 +36,7 @@ for (const palette of ["paper", "ink"] as const) {
     // The bar: every action in view inside it, the mode switch in the menu.
     const bar = app.layout("id:reader-actions")!;
     expect(bar.width <= PHONE.width + 0.5).toBe(true);
-    for (const label of ["Reply", "Reply all", "Forward", "Archive", "Move to...", "Move to trash", "More actions"]) {
+    for (const label of ["Reply", "Reply all", "Forward", "Archive", "Move to…", "Move to trash", "More actions"]) {
       unclipped(app, "label:" + label);
       across(app, "label:" + label, "id:reader-actions");
     }

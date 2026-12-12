@@ -139,7 +139,7 @@ export function M365Setup(props: { context: SetupContext }) {
               size="small"
               variant="ghost"
               icon="external-link"
-              label="Open Microsoft Entra app registrations..."
+              label="Open Microsoft Entra app registrations…"
               onPress={() => void openExternal(M365.ENTRA_APPS_URL)}
             />
           </View>
@@ -152,7 +152,7 @@ export function M365Setup(props: { context: SetupContext }) {
           uri={code()!.verificationUri}
           showUri
           instructions="Enter this code on the Microsoft page opened in your browser, then sign in with your work account. If it offers another account, paste the page address below into a private window:"
-          reopenLabel="Open the Microsoft sign-in page again..."
+          reopenLabel="Open the Microsoft sign-in page again…"
         />
       </If>
       <If when={signedIn()}>
@@ -166,7 +166,7 @@ export function M365Setup(props: { context: SetupContext }) {
           <Button
             testID="setup-sign-in"
             variant="primary"
-            label={busy() ? "Waiting for Microsoft" : "Sign in with Microsoft..."}
+            label={busy() ? "Waiting for Microsoft" : "Sign in with Microsoft…"}
             loading={busy()}
             disabled={busy() || address().trim() === "" || clientId().trim() === ""}
             onPress={() => void signIn()}

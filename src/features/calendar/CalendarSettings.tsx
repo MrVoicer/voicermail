@@ -98,7 +98,7 @@ const REMINDER_MODES = [
 
 export interface CalendarSettingsProps {
   /** The Google OAuth client setup (Qt's `clientSetupRequested`). Given, the
-   * section ends with "Advanced Google setup..."; left out, there is none. */
+   * section ends with "Advanced Google setup…"; left out, there is none. */
   onClientSetup?: () => void;
 }
 
@@ -175,8 +175,8 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
   }
 
   function discoverLabel(account: Summary): string {
-    if (!account.signedIn) return "Sign in...";
-    if (controller.discoveringCalendars() && controller.discoveringAccountId() === String(account.id || "")) return "Finding...";
+    if (!account.signedIn) return "Sign in…";
+    if (controller.discoveringCalendars() && controller.discoveringAccountId() === String(account.id || "")) return "Finding…";
     const google = account.calendarProvider === "google";
     const base = accountCalendars(account.id).length > 0 ? "Refresh calendars" : google ? "Enable Google Calendar" : "Find calendars";
     return base + (google ? "..." : "");
@@ -212,7 +212,7 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
               role="button"
               focusable
               accessibilityLabel={"Change color for " + name()}
-              tooltip="Color..."
+              tooltip="Color…"
               onPress={() => {
                 if (untracked(busy)) return;
                 passwordEditing.set("");
@@ -292,7 +292,7 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
           <View class="items-start gap-2">
             <Hint text={BACKEND.canDiscover ? "Add a Google, Microsoft or iCloud mailbox to connect its calendars."
               : "Update the mail backend to connect account calendars."} />
-            <Button label="Add an account..." onPress={() => app.openPage("setup")} />
+            <Button label="Add an account…" onPress={() => app.openPage("setup")} />
           </View>
         </If>
 
@@ -332,7 +332,7 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
             <View class="flex-row flex-wrap gap-1.5">
               <Button size="small" label="Check again" disabled={busy()}
                 onPress={() => controller.discoverAccountCalendars(untracked(setupAccount))} />
-              <Button size="small" label="Sign in again..." onPress={() => app.openPage("setup")} />
+              <Button size="small" label="Sign in again…" onPress={() => app.openPage("setup")} />
             </View>
           </View>
         </If>
@@ -350,7 +350,7 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
               )}
             </Each>
             <View class="flex-row gap-2">
-              <Button variant="primary" label={controller.savingSource() ? "Saving..." : "Save calendar selection"}
+              <Button variant="primary" label={controller.savingSource() ? "Saving…" : "Save calendar selection"}
                 disabled={controller.savingSource()} onPress={() => controller.confirmDiscovery()} />
               <Button label="Cancel" onPress={() => controller.cancelDiscovery()} />
             </View>
@@ -368,7 +368,7 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
 
         <If when={!adding()}>
           <View class="items-start py-3">
-            <Button testID="calendar-connect-caldav" icon="plus" label="Connect a CalDAV calendar..." disabled={busy()}
+            <Button testID="calendar-connect-caldav" icon="plus" label="Connect a CalDAV calendar…" disabled={busy()}
               onPress={() => { colorEditing.set(""); passwordEditing.set(""); adding.set(true); }} />
           </View>
         </If>
@@ -499,7 +499,7 @@ export function CalendarSettings(props: CalendarSettingsProps = {}) {
       </If>
       <If when={props.onClientSetup}>
         <View class="items-start">
-          <Button testID="calendar-client-setup" size="small" variant="ghost" label="Advanced Google setup..."
+          <Button testID="calendar-client-setup" size="small" variant="ghost" label="Advanced Google setup…"
             onPress={() => props.onClientSetup?.()} />
         </View>
       </If>

@@ -31,13 +31,13 @@ mount(() => {
               testID="pop"
               open={popover()}
               onOpenChange={(e) => popover.set(e.open)}
-              trigger={<Button testID="open-pop" label="Popover..." />}
+              trigger={<Button testID="open-pop" label="Popover…" />}
             >
               <Input testID="pop-field" placeholder="Filter" />
             </Popover>
-            <Button testID="open-dialog" label="Dialog..." onPress={() => dialog.set(true)} />
-            <Button testID="open-sheet" label="Sheet..." onPress={() => sheet.set(true)} />
-            <Button testID="open-panel" label="Panel..." onPress={() => panel.set(true)} />
+            <Button testID="open-dialog" label="Dialog…" onPress={() => dialog.set(true)} />
+            <Button testID="open-sheet" label="Sheet…" onPress={() => sheet.set(true)} />
+            <Button testID="open-panel" label="Panel…" onPress={() => panel.set(true)} />
           </View>
           <Dialog testID="dlg" title="Dialog" open={dialog()} onOpenChange={(e) => dialog.set(e.open)}>
             <Input testID="dlg-field" placeholder="Name" />
@@ -54,7 +54,7 @@ mount(() => {
               testID="inner"
               open={inner()}
               onOpenChange={(e) => inner.set(e.open)}
-              trigger={<Button testID="open-inner" label="Inner..." />}
+              trigger={<Button testID="open-inner" label="Inner…" />}
             >
               <Text>Inside the dialog</Text>
             </Popover>

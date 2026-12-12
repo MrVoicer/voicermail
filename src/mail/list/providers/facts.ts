@@ -13,7 +13,7 @@ export interface ListCapabilities {
   conversations: boolean;
   batch: boolean;
   web: boolean;
-  /** "Open web inbox...": the provider has a web view of a query (core `webBox`). */
+  /** "Open web inbox…": the provider has a web view of a query (core `webBox`). */
   webBox: boolean;
   search: boolean;
 }
@@ -118,7 +118,7 @@ export function watchListsMessages(provider: string): boolean {
   return id !== "imap" && id !== "outlook";
 }
 
-/** The only origins "Open in browser" and "Open web inbox..." may open, per
+/** The only origins "Open in browser" and "Open web inbox…" may open, per
  * provider. Exactly the providers core `providers::PROVIDERS` gives `web` /
  * `webBox` (Gmail, HEY; `webBox` Gmail only), the hosts `providers::domain`
  * builds their URLs on from a server-controlled id or the list's query. */

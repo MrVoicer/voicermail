@@ -1,6 +1,6 @@
 // Voicermail has no in-app updater (nsh.json has none, and Omamail's would
 // install Omamail's releases): no check at launch, and no "Check for
-// Updates..." in the app menu or Settings. The updater is a stand-in that
+// Updates…" in the app menu or Settings. The updater is a stand-in that
 // records each call; nothing is downloaded.
 import { expect, open, test } from "nsh/test";
 
@@ -35,7 +35,7 @@ test("the app never looks for an update at launch", async () => {
   expect(prompts.length).toBe(0);
 });
 
-test("neither the app menu nor Settings offers Check for Updates...", async () => {
+test("neither the app menu nor Settings offers Check for Updates…", async () => {
   const prompts: Prompt[] = [];
   const app = await open("../../App.tsx", {
     width: 1280,

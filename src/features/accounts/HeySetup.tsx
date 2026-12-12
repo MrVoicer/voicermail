@@ -108,7 +108,7 @@ export function HeySetup(props: { context: SetupContext }) {
         <View class={cx("gap-3 p-4 border border-border bg-surface", RADIUS)}>
           <View class="flex-row items-center gap-1">
             <Text class={cx(TEXT.body, "font-semibold")}>Install the</Text>
-            <Button size="small" variant="ghost" label="HEY CLI..." onPress={() => void openExternal(CLI_URL)} />
+            <Button size="small" variant="ghost" label="HEY CLI…" onPress={() => void openExternal(CLI_URL)} />
           </View>
           <Text class={TEXT.caption}>Run this in a terminal:</Text>
           <View class={cx("flex-row items-center gap-2 px-3 py-2 border border-border bg-inset", RADIUS)}>
@@ -132,7 +132,7 @@ export function HeySetup(props: { context: SetupContext }) {
           <View class="flex-row items-center gap-3">
             <If
               when={busy()}
-              else={<Button testID="hey-sign-in" variant="primary" label="Sign in to HEY..." onPress={() => void signIn()} />}
+              else={<Button testID="hey-sign-in" variant="primary" label="Sign in to HEY…" onPress={() => void signIn()} />}
             >
               <Button testID="hey-cancel" label="Cancel" onPress={() => cancel()} />
               <Progress text="Waiting for the browser" />

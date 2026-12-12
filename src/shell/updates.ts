@@ -11,11 +11,11 @@ import { app } from "../app/store";
 export function checkForUpdatesQuietly(): void {
   promptForUpdate({ quiet: true }).catch(() => {
     // A check nobody asked for says nothing when it fails; the next launch
-    // or "Check for Updates..." tries again.
+    // or "Check for Updates…" tries again.
   });
 }
 
-/** "Check for Updates...": the user asked, so every outcome shows. */
+/** "Check for Updates…": the user asked, so every outcome shows. */
 export function checkForUpdates(): void {
   promptForUpdate({ quiet: false }).catch(() => app.setNotice("Could not check for updates"));
 }

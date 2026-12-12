@@ -39,7 +39,7 @@ export function ContactsPicker(props: ContactsPickerProps) {
           testID="compose-contacts-search"
           autoFocus
           value={query()}
-          placeholder="Search contacts..."
+          placeholder="Search contacts…"
           accessibilityLabel="Search contacts"
           onChange={(e) => query.set(e.value)}
         />

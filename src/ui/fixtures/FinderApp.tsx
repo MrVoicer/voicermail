@@ -26,7 +26,7 @@ function Finder() {
       onOpenChange={(e) => open.set(e.open)}
     >
       <FinderPanel testID="finder-field" title="Folder" count="3 / 12" bodyClass={cx("p-2")}>
-        <Input testID="finder-input" variant="plain" placeholder="Type to filter..." />
+        <Input testID="finder-input" variant="plain" placeholder="Type to filter…" />
       </FinderPanel>
       <Titled testID="finder-results" title="Results" bodyClass={cx("p-1 pt-2")}>
         <PickerRow label="Archive" icon="archive" selected onPress={() => { picked.set("Archive"); open.set(false); }} />
@@ -46,7 +46,7 @@ function App() {
         <Button testID="theme-dark" label="Ink" size="small" onPress={() => setThemeMode("dark")} />
         <Button testID="theme-light" label="Paper" size="small" onPress={() => setThemeMode("light")} />
         <Button testID="theme-omarchy" label="Omarchy" size="small" onPress={() => setThemeMode("omarchy")} />
-        <Button testID="open-finder" label="Move to..." onPress={() => open.set(true)} />
+        <Button testID="open-finder" label="Move to…" onPress={() => open.set(true)} />
         <Text testID="picked" class={TEXT.caption}>{`Picked: ${picked()}`}</Text>
       </View>
       <View class={cx("flex-row gap-6 p-6")}>
@@ -63,7 +63,7 @@ function App() {
             placement="top"
             width={250}
             padded={false}
-            trigger={<Button testID="switcher-trigger" label="Switch account..." size="small" />}
+            trigger={<Button testID="switcher-trigger" label="Switch account…" size="small" />}
           >
             <View class={cx("p-1")}>
               <PickerRow label="Jane Doe" detail="jane@example.com" icon="inbox" selected />

@@ -86,7 +86,7 @@ export function CalendarView() {
             icon="calendar"
             title="No calendars"
             description="Sign in to a Google or Microsoft account, or add a CalDAV calendar, to see events here."
-            actions={<Button label="Calendar settings..." onPress={() => app.openPage("settings")} />}
+            actions={<Button label="Calendar settings…" onPress={() => app.openPage("settings")} />}
           />
         </If>
       </View>

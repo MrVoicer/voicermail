@@ -102,7 +102,7 @@ function ComposerForm() {
       <If when={composer.editing() && !!composer.editingEvent()?.recurringEventId && composer.googleWrites()}>
         <View class="flex-row">
           <ToolButton
-            label={composer.loadingSeries() ? "Loading series" : "Edit entire series..."}
+            label={composer.loadingSeries() ? "Loading series" : "Edit entire series…"}
             icon="repeat"
             loading={composer.loadingSeries()}
             disabled={composer.loadingSeries() || composer.writePending()}
@@ -236,7 +236,7 @@ function ComposerForm() {
       <If when={composer.googleWrites()}>
         <Titled title="Options" bodyClass="gap-3 px-3 pt-4 pb-3">
         <View class="flex-row">
-          <ToolButton label="More options..." icon={composer.advancedOptionsOpen.get() ? "chevronUp" : "chevronDown"}
+          <ToolButton label="More options…" icon={composer.advancedOptionsOpen.get() ? "chevronUp" : "chevronDown"}
             selected={composer.advancedOptionsOpen.get()}
             onPress={() => composer.advancedOptionsOpen.set(!composer.advancedOptionsOpen.get())} />
         </View>

@@ -94,7 +94,7 @@ export function StatusBar(props: StatusBarProps) {
             {isError() ? "Error: " + notice() : notice()}
           </Text>
           <If when={isError() && hasCommand("diagnoseError")}>
-            <Button label="Diagnose with AI..." size="small" variant="ghost" onPress={() => runCommand("diagnoseError")} />
+            <Button label="Diagnose with AI…" size="small" variant="ghost" onPress={() => runCommand("diagnoseError")} />
           </If>
         </View>
       </If>

@@ -22,7 +22,7 @@ import { DiagnosticLog, diagnosticPrompt, diagnosticReport } from "./diagnostics
 /** Recent backend errors, reduced to known identifiers (diagnostics.ts). */
 export const diagnosticLog = new DiagnosticLog();
 
-/** Records one failed backend request for "Diagnose with AI...". The client
+/** Records one failed backend request for "Diagnose with AI…". The client
  * (or any caller) reports here; only allowlisted identifiers are kept. */
 export function recordBackendError(method: string, error: unknown): void {
   diagnosticLog.record(method, error);
@@ -285,7 +285,7 @@ export async function sendProposal(proposalId: string, envelope: ProposalEnvelop
   return result.ok;
 }
 
-/** Where "Diagnose with AI..." hands the report: the native helper and
+/** Where "Diagnose with AI…" hands the report: the native helper and
  * the clipboard (a test passes stand-ins). */
 export interface DiagnoseOutlets {
   openAgent(report: string): Promise<string>;
@@ -297,7 +297,7 @@ const SYSTEM_OUTLETS: DiagnoseOutlets = {
   copy: (text) => Clipboard.writeText(text),
 };
 
-/** "Diagnose with AI...": the privacy-reduced report and read-only
+/** "Diagnose with AI…": the privacy-reduced report and read-only
  * instructions for the owner's own agent. On Omarchy the report is saved
  * owner-only and opened in `omarchy-agent` (the native helper, fixed argv);
  * elsewhere, or when that fails for any reason, it goes on the clipboard for

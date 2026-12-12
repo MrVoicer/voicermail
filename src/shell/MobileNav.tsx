@@ -234,8 +234,8 @@ function AccountSheet() {
         )}
       </Each>
       <MenuSeparator />
-      <MenuItem testID="account-switcher-add" label="Add a mailbox..." glyph="addAccount" onSelect={() => open("setup")} />
-      <MenuItem testID="account-switcher-manage" label="Manage accounts..." glyph="settings" onSelect={() => open("settings")} />
+      <MenuItem testID="account-switcher-add" label="Add a mailbox…" glyph="addAccount" onSelect={() => open("setup")} />
+      <MenuItem testID="account-switcher-manage" label="Manage accounts…" glyph="settings" onSelect={() => open("settings")} />
     </Menu>
   );
 }
@@ -387,7 +387,7 @@ export function MobileToolbar(props: MobileToolbarProps) {
             {status()}
           </Text>
           <If when={isError() && hasCommand("diagnoseError")}>
-            <Button label="Diagnose..." size="small" variant="ghost" onPress={() => runCommand("diagnoseError")} />
+            <Button label="Diagnose…" size="small" variant="ghost" onPress={() => runCommand("diagnoseError")} />
           </If>
         </View>
         <View class={cx(sizedBox("w-[48px]", "w", 48), "flex-row justify-end")}>

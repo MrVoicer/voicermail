@@ -101,7 +101,7 @@ export function menuBar(): MenuItem[] {
       submenu: [
         { role: "about", label: "About Voicermail" },
         SEP,
-        command("Settings...", "settings"),
+        command("Settings…", "settings"),
         SEP,
         { role: "hide", label: "Hide Voicermail" },
         { role: "hideOthers", label: "Hide Others" },
@@ -170,7 +170,7 @@ export function menuBar(): MenuItem[] {
         SEP,
         command(unarchives() ? "Move to Inbox" : "Archive", "archive"),
         command(untrashes() ? "Restore" : "Move to Trash", "trash"),
-        command("Move To...", "moveToLabel"),
+        command("Move To…", "moveToLabel"),
         SEP,
         command("Star or Unstar", "star"),
         command("Mark as Read", "markRead"),
@@ -179,7 +179,7 @@ export function menuBar(): MenuItem[] {
         command("Select or Deselect", "toggleCheck"),
         command("Select All Messages", "checkAll"),
         SEP,
-        command("Ask AI...", "askAgent"),
+        command("Ask AI…", "askAgent"),
       ],
     },
     {
@@ -233,7 +233,7 @@ export function menuBar(): MenuItem[] {
             ...accounts.slice(0, 10).map((account, at) =>
               command(account.label || account.email, "goAccount", `Alt+${(at + 1) % 10}`)),
             ...(accounts.length > 0 ? [SEP] : []),
-            command("Switch Account...", "switchAccount"),
+            command("Switch Account…", "switchAccount"),
           ],
         },
       ],
@@ -253,7 +253,7 @@ export function menuBar(): MenuItem[] {
         command("Keyboard Shortcuts", "help"),
         SEP,
         { label: "Voicermail on GitHub", onSelect: () => openExternal(PROJECT_URL) },
-        { label: "Report an Issue...", onSelect: () => openExternal(ISSUES_URL) },
+        { label: "Report an Issue…", onSelect: () => openExternal(ISSUES_URL) },
       ],
     },
   ];

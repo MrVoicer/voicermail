@@ -104,7 +104,7 @@ export function SettingsPage() {
       <View class="flex-1 flex-row min-h-0">
         <If when={wide()}>
           <View
-            class={cx(sizedBox("w-46", "w", 184), "pt-1.5 bg-muted border-r", LINE.divider)}
+            class={cx(sizedBox("w-[185px]", "w", 185), "pt-1.5 bg-muted border-r", LINE.divider)}
             role="navigation"
             accessibilityLabel="Settings sections"
           >
@@ -154,7 +154,7 @@ export function SettingsPage() {
           </SettingSection>
           {/* The calendar's component brings its own headings; its top stands in for the rail, as in Qt. */}
           <View testID="settings-section-calendars" ref={ref("calendars")}>
-            {/* Qt's "Advanced Google setup..." (clientSetupRequested) opened the Gmail setup. */}
+            {/* Qt's "Advanced Google setup…" (clientSetupRequested) opened the Gmail setup. */}
             <CalendarSettings onClientSetup={() => openGoogleClientSetup()} />
           </View>
           <View testID="settings-section-contacts" ref={ref("contacts")}>

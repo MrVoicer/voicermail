@@ -28,7 +28,7 @@ export function AccountMenu() {
         <StatusButton
           testID="status-account"
           text={accountTitle()}
-          label={"Mailbox: " + accountTitle() + ". Switch account..."}
+          label={"Mailbox: " + accountTitle() + ". Switch account…"}
           shortcut="alt-a"
           popupOpen={open}
         />

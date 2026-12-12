@@ -320,7 +320,7 @@ export function SignatureFields() {
             testID="settings-signature-import"
             size="small"
             icon="file"
-            label={importing() ? "Importing" : "Import from file..."}
+            label={importing() ? "Importing" : "Import from file…"}
             tooltip="A PNG, JPEG, GIF or WebP picture, or an HTML file"
             loading={importing()}
             disabled={importing() || !id()}
@@ -391,7 +391,7 @@ export function MailboxList() {
               <Button
                 testID={"settings-mailbox-edit-" + account().id}
                 size="small"
-                label="Edit..."
+                label="Edit…"
                 accessibilityLabel={"Edit " + account().email + "..."}
                 onPress={() => edit(account())}
               />
@@ -400,7 +400,7 @@ export function MailboxList() {
         </Each>
       </View>
       <View class="flex-row py-2.5">
-        <Button testID="settings-add-mailbox" size="small" icon="plus" label="Add a mailbox..." onPress={() => app.push("picker")} />
+        <Button testID="settings-add-mailbox" size="small" icon="plus" label="Add a mailbox…" onPress={() => app.push("picker")} />
       </View>
     </View>
   );

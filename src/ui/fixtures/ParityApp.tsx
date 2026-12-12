@@ -57,7 +57,7 @@ mount(() => {
             />
             <Button
               testID="ask"
-              label="Delete..."
+              label="Delete…"
               onPress={() =>
                 void confirm({ title: "Delete this label?", description: "Messages keep their other labels.", actionLabel: "Delete", tone: "danger" })
                   .then((yes) => answer.set(yes ? "yes" : "no"))

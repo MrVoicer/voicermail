@@ -19,7 +19,7 @@ interface Scope {
   jobs?: AgentJob[];
 }
 
-const CHECKING = "Checking the selected AI agent...";
+const CHECKING = "Checking the selected AI agent…";
 
 function codeOf(error: unknown): string {
   return error && typeof (error as any).message === "string" ? String((error as any).message) : String(error ?? "");

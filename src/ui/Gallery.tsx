@@ -187,7 +187,7 @@ export function Gallery() {
             <Button testID="v2-primary" label="Send" variant="primary" />
             <Button testID="v2-default" label="Save draft" />
             <Button testID="v2-ghost" label="Discard" variant="ghost" />
-            <Button testID="v2-danger" label="Remove account..." variant="danger" />
+            <Button testID="v2-danger" label="Remove account…" variant="danger" />
             <Button testID="v2-small" label="Small" size="small" />
             <Button testID="v2-disabled" label="Disabled" disabled />
           </View>
@@ -230,7 +230,7 @@ export function Gallery() {
             text="Remote images are hidden."
             action={{
               label: "Show images",
-              busyLabel: "Loading images...",
+              busyLabel: "Loading images…",
               busy: loadingImages(),
               onPress: () => {
                 loadingImages.set(true);
@@ -238,7 +238,7 @@ export function Gallery() {
               },
             }}
           />
-          <Notice testID="notice-warning" tone="warning" text="This message failed its sender check." action={{ label: "Details...", onPress: () => {} }} />
+          <Notice testID="notice-warning" tone="warning" text="This message failed its sender check." action={{ label: "Details…", onPress: () => {} }} />
           <Notice testID="notice-danger" tone="danger" text="The draft could not be saved. Your text is kept here." action={{ label: "Retry", onPress: () => {} }} />
           <Notice tone="success" text="Unsubscribed. New mail from this list will not arrive." />
           {/* Titled: who it is about on the top hairline. */}
@@ -247,7 +247,7 @@ export function Gallery() {
             title="Agent"
             tone="warning"
             text="The agent stopped: the account needs signing in again."
-            action={{ label: "Sign in...", onPress: () => {} }}
+            action={{ label: "Sign in…", onPress: () => {} }}
           />
           <Caption>NoticeStack</Caption>
           <NoticeStack testID="stack" items={notices()} />
@@ -327,7 +327,7 @@ export function Gallery() {
               overline="Ada Lovelace"
               time="10:24"
               title="Lunch on Friday?"
-              detail="I found a place near the station that does..."
+              detail="I found a place near the station that does…"
               unread
               selected={rowSelected() === "r1"}
               onPress={(e) => {
@@ -444,10 +444,10 @@ export function Gallery() {
           <View class="w-96">
             <SettingSection title="Reading">
               <SettingRow title="Mark as read" description="After the message has been open for two seconds.">
-                <Button label="Change..." size="small" />
+                <Button label="Change…" size="small" />
               </SettingRow>
               <SettingRow title="Signature" stacked>
-                <Input testID="sig" placeholder="Sent with Voicermail..." />
+                <Input testID="sig" placeholder="Sent with Voicermail…" />
               </SettingRow>
               <Checkbox testID="cb" label="Load remote images" checked={false} />
               <Field label="Theme" description="Follows the desktop unless set here." required>
@@ -477,7 +477,7 @@ export function Gallery() {
 
         <Section title="Popover, ScrollBox">
           <View class="flex-row gap-4 items-start">
-            <Popover testID="pop" title="Contacts" width={260} padded={false} trigger={<Button testID="pop-trigger" label="Pick a contact..." size="small" />}>
+            <Popover testID="pop" title="Contacts" width={260} padded={false} trigger={<Button testID="pop-trigger" label="Pick a contact…" size="small" />}>
               <ScrollBox testID="box-one" maxHeight={120}>
                 <PickerRow label="Ada Lovelace" detail="ada@example.com" lead={<InitialAvatar name="Ada" size="small" decorative />} />
               </ScrollBox>
@@ -564,12 +564,12 @@ export function Gallery() {
             <ToolButton label="Saving" icon="check" loading />
             <ToolButton label="Disabled" icon="clock" disabled />
             <ActionBarSpacer />
-            <MenuButton testID="more" label="More actions" accessibilityLabel="More actions for this message..." iconOnly>
-              <MenuItem label="Print..." icon="file" shortcut="mod-p" />
-              <MenuItem label="Show original..." icon="terminal" />
+            <MenuButton testID="more" label="More actions" accessibilityLabel="More actions for this message…" iconOnly>
+              <MenuItem label="Print…" icon="file" shortcut="mod-p" />
+              <MenuItem label="Show original…" icon="terminal" />
             </MenuButton>
-            <ToolButton testID="open-panel" label="Keyboard shortcuts..." icon="menu" onPress={() => panelOpen.set(true)} />
-            <ToolButton testID="close-draft" label="Close draft..." accessibilityLabel="Close draft: Lunch on Friday..." icon="close" onPress={() => choiceOpen.set(true)} />
+            <ToolButton testID="open-panel" label="Keyboard shortcuts…" icon="menu" onPress={() => panelOpen.set(true)} />
+            <ToolButton testID="close-draft" label="Close draft…" accessibilityLabel="Close draft: Lunch on Friday…" icon="close" onPress={() => choiceOpen.set(true)} />
             <ChoiceDialog
               testID="choice"
               title="Save this draft?"
@@ -745,7 +745,7 @@ export function Gallery() {
         <Section title="Loading">
           <View class="flex-row items-center gap-3">
             <Spinner label="Working" />
-            <LoadingRow testID="loading" label="Searching all mail..." />
+            <LoadingRow testID="loading" label="Searching all mail…" />
           </View>
           <View class="flex-row gap-4">
             <View class="w-72 border border-border">

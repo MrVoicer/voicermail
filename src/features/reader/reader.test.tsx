@@ -160,7 +160,7 @@ test("a one-click POST that fails says why and offers the list's page next", asy
   // URL is now a page to open, and the notice says so.
   await app.waitFor("text:Unsubscribing opens this sender's page in a browser");
   app.onDialog((dialog) => (dialog.buttons.includes("Open link") ? "Open link" : null));
-  await app.press("text:Unsubscribe...");
+  await app.press("text:Unsubscribe…");
   await app.waitUntil(() => app.openedUrls().length > 0);
   expect(app.openedUrls()).toEqual(["https://lists.example.com/u?x=1"]);
   await app.waitFor("text:The unsubscribe page is open in your browser");
@@ -175,7 +175,7 @@ test("attachments fold under their count", async () => {
 
 test("Move to... opens the picker for the open message", async () => {
   const { app } = await openReader();
-  await app.press("label:Move to...");
+  await app.press("label:Move to…");
   await app.waitFor("text:No folders or labels to move into");
 });
 
@@ -262,7 +262,7 @@ test("an event the agent found is a card: Add opens no write, Dismiss waves it a
   const { app, log } = await openReader({ "harness.look": JSON.stringify(look) });
   await app.press("text:The agent found an event in this message");
   await app.waitFor("text:Design review");
-  await app.press("label:Add to calendar...");
+  await app.press("label:Add to calendar…");
   // With no calendar to write to, nothing is written: the owner is told instead.
   expect(log.some((r) => r.method.startsWith("calendar."))).toBe(false);
   await app.press("label:Dismiss");
@@ -283,7 +283,7 @@ test("a Microsoft 365 mailbox that cannot send offers no mail unsubscribe, only 
   expect(log.filter((r) => r.method === "m365.verify").length).toBe(1);
   // The page opens only after its real address was shown and accepted.
   app.onDialog((dialog) => (dialog.buttons.includes("Open link") ? "Open link" : null));
-  await app.press("text:Unsubscribe...");
+  await app.press("text:Unsubscribe…");
   await app.waitUntil(() => app.openedUrls().length > 0);
   expect(app.openedUrls()).toEqual(["https://lists.example.com/leave"]);
   expect(log.some((r) => r.method === "message.compose" || r.method === "m365.send")).toBe(false);

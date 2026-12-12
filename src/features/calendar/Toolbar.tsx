@@ -106,7 +106,7 @@ function WideToolbar() {
       </ActionBarGroup>
       <View class="flex-1" />
       <View class="flex-row items-center gap-2">
-        <ToolButton testID="calendar-new-event" label="Create event..." icon="addEvent" shortcut={shortcut("createEvent")}
+        <ToolButton testID="calendar-new-event" label="Create event…" icon="addEvent" shortcut={shortcut("createEvent")}
           disabled={controller.noCalendars()} onPress={() => composer.begin()} />
         <If when={controller.loading()}>
           <View class="flex-row items-center gap-1.5">
@@ -132,7 +132,7 @@ function NarrowToolbar() {
           <Spinner size={14} label="Loading calendars" />
         </If>
         <ToolButton testID="calendar-today" label="Today" shortcut={shortcut("calendarToday")} onPress={() => view.goToday()} />
-        <ToolButton testID="calendar-new-event" label="Create event..." icon="addEvent" iconOnly shortcut={shortcut("createEvent")}
+        <ToolButton testID="calendar-new-event" label="Create event…" icon="addEvent" iconOnly shortcut={shortcut("createEvent")}
           disabled={controller.noCalendars()} onPress={() => composer.begin()} />
       </ActionBar>
       {/* The switch hugs its four tabs on the period's left edge (a track
@@ -155,7 +155,7 @@ export function CalendarErrors(props: { onCopy: (text: string) => void; onOpen: 
           <If when={controller.lastErrorKind() === "googleApiDisabled"}>
             <View class="flex-row items-center gap-1">
               <ToolButton testID="calendarErrorCopy" label="Copy" icon="copy" onPress={() => props.onCopy(controller.lastError())} />
-              <ToolButton testID="calendarApiEnable" label="Enable API..." icon="browser"
+              <ToolButton testID="calendarApiEnable" label="Enable API…" icon="browser"
                 onPress={() => props.onOpen(Calendar.googleCalendarApiUrl())} />
             </View>
           </If>

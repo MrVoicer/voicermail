@@ -96,11 +96,11 @@ export function EventDetail() {
         <ToolButton label="Back" icon="back" iconOnly shortcut="Esc" onPress={() => view.closeDetail()} />
         <View class="flex-1" />
         <If when={canWrite()}>
-          <ToolButton testID="event-edit" label="Edit..." icon="edit"
+          <ToolButton testID="event-edit" label="Edit…" icon="edit"
             onPress={() => composer.beginEdit(String(event()!.sourceId || ""), event()!)} />
         </If>
         <If when={canDelete()}>
-          <ToolButton testID="event-delete" label="Delete..." icon="trash" variant="danger"
+          <ToolButton testID="event-delete" label="Delete…" icon="trash" variant="danger"
             onPress={() => deletion.ask(String(event()!.sourceId || ""), event()!)} />
         </If>
       </ActionBar>
@@ -120,7 +120,7 @@ export function EventDetail() {
         </View>
 
         <If when={view.detailLoading()}>
-          <LoadingRow label="Refreshing event details..." />
+          <LoadingRow label="Refreshing event details…" />
         </If>
         <If when={view.detailError() !== ""}>
           <Text class={cx(TEXT.caption, TEXT.danger)}>{view.detailError()}</Text>
@@ -135,7 +135,7 @@ export function EventDetail() {
               <ToolButton label={copied() ? "Copied" : "Copy meeting link"} icon={copied() ? "check" : "copy"} iconOnly
                 onPress={() => copy(meetingLink(), true)} />
             </View>
-            <ToolButton testID="event-join" label="Join meeting..." icon="video" onPress={() => open(meetingLink())} />
+            <ToolButton testID="event-join" label="Join meeting…" icon="video" onPress={() => open(meetingLink())} />
           </Titled>
         </If>
 
@@ -198,7 +198,7 @@ export function EventDetail() {
             <ToolButton testID="event-copy-location" label="Copy location" icon="copy" onPress={() => copy(locationText())} />
           </If>
           <If when={providerLink() !== "" && providerLink() !== meetingLink()}>
-            <ToolButton label="Open in provider..." icon="browser" onPress={() => open(providerLink())} />
+            <ToolButton label="Open in provider…" icon="browser" onPress={() => open(providerLink())} />
           </If>
         </View>
         </View>

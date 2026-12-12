@@ -131,7 +131,7 @@ test("with a shipped Google client, Change... saves the user's own client", asyn
   await app.press("id:provider-gmail");
   await app.waitFor("text:Using the built-in Google client (registered as Omamail)");
   expect(app.shows("id:gmail-client-id")).toBe(false);
-  await app.press("text:Change...");
+  await app.press("text:Change…");
   await app.waitFor("id:gmail-client-id");
   await app.type("id:gmail-client-id", "123-own.apps.googleusercontent.com");
   await app.type("id:gmail-client-secret", "GOCSPX-own");

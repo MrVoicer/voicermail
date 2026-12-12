@@ -626,7 +626,7 @@ async function storeAndOpen(name: string, data: string, failure: string, refused
   return true;
 }
 
-/** A picture from the viewer, in another application ("Open in another app..."). */
+/** A picture from the viewer, in another application ("Open in another app…"). */
 async function openPicture(entry: Images.GalleryEntry): Promise<string> {
   if (entry.kind === "attachment" && entry.attachment) {
     void openAttachment(entry.attachment);

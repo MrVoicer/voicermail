@@ -46,6 +46,7 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
   // row with its control under the words) and hugs elsewhere.
   const fillColumn = ControlFill();
   const width = () => props.width ?? (fillColumn() ? "fill" : "hug");
+  const unchosen = () => !props.options.some((option) => option.value === props.value);
   return (
     <Tabs
       testID={props.testID}
@@ -85,7 +86,9 @@ export function SegmentedControl<T extends string = string>(props: SegmentedCont
               "group flex-row items-center justify-center gap-1.5 px-3 h-full",
               width() === "fill" ? "flex-1" : "",
               RADIUS,
-              "text-text-secondary hover:text-foreground",
+              // Nothing chosen yet (an unanswered invitation): every option
+              // is an action, in full text, not three dim and disabled-looking.
+              unchosen() ? "text-foreground hover:text-bright" : "text-text-secondary hover:text-foreground",
               "selected:text-primary selected:hover:bg-transparent",
               "focus-visible:outline focus-visible:outline-primary disabled:opacity-40",
               CLASS.wash,

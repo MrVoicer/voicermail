@@ -32,7 +32,7 @@ mount(() => {
                 presses.update((n) => n + 1);
               }}
             />
-            <ToolButton testID="outlined-danger" outline variant="danger" label="Delete..." icon="trash" />
+            <ToolButton testID="outlined-danger" outline variant="danger" label="Delete…" icon="trash" />
             <ToolButton testID="outlined-icon" outline iconOnly label="Attachments" icon="attachment" />
           </View>
           <View class="flex-row gap-2">

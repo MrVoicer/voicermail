@@ -26,7 +26,7 @@ function previewEvent(startMs: number, endMs: number): CalendarEvent {
 
 
 /** The hour rail: wide enough for "12 PM" or "09:00" on one line at every base size. */
-const RAIL = () => scaled(64);
+const RAIL = () => scaled(72); // room for "all-day" in a mono face
 
 /** An hour's rail label: "9 AM" on a 12-hour clock, "09:00" on a 24-hour one. */
 function railLabel(hour: number, cycle: string): string {
@@ -96,7 +96,8 @@ export function TimeGrid() {
   function placeTopHour() {
     const height = untracked(hourHeight);
     // A little above the hour, so its label is not cut by the lane above.
-    const y = Math.max(0, Math.min(topHour * height - (topHour > 0 ? 10 : 0), height * HOURS - untracked(timelineHeight)));
+    // Whole points: a fractional offset draws some hour lines heavier than others.
+    const y = Math.floor(Math.max(0, Math.min(topHour * height - (topHour > 0 ? 10 : 0), height * HOURS - untracked(timelineHeight))));
     placedY = y;
     scrolledTo.set(y);
     scroller?.scrollTo({ y, animated: false });
@@ -283,7 +284,10 @@ export function TimeGrid() {
       {/* Day headers */}
       {/* The header's and the all-day lane's bottoms are structural lines
           (the divider); day columns and hour lines stay content borders. */}
-      <View class={cx("flex-row border-b", LINE.divider)} style={{ height: HEADER() }}>
+      {/* Rules end where the hour lines do, before the scrollbar's gutter,
+          and a hairline closes the grid on the right. */}
+      <View class="flex-row" style={{ height: HEADER() }}>
+        <View class={cx("flex-1 flex-row border-b border-r", LINE.divider)}>
         <View style={{ width: RAIL() }} />
         <Each of={days()} key={(day: Day) => day.isoDate}>
           {(day) => {
@@ -302,11 +306,13 @@ export function TimeGrid() {
             );
           }}
         </Each>
+        </View>
         <View style={{ width: GUTTER() }} />
       </View>
 
       {/* All-day lane */}
-      <View class={cx("flex-row border-b", LINE.divider, CLASS.fade)} style={{ height: allDayHeight() }}>
+      <View class={cx("flex-row", CLASS.fade)} style={{ height: allDayHeight() }}>
+        <View class={cx("flex-1 flex-row border-b border-r", LINE.divider)}>
         <View style={{ width: RAIL() }} class="items-end justify-start pt-1.5 pr-2">
           <Text class={TEXT.caption}>all-day</Text>
         </View>
@@ -342,6 +348,7 @@ export function TimeGrid() {
           <Each of={allDayLayout().segments} key={(segment) => eventKey(segment.event)}>
             {(segment) => <AllDayBar segment={segment()} columnWidth={columnWidth()} />}
           </Each>
+        </View>
         </View>
         <View style={{ width: GUTTER() }} />
       </View>
@@ -421,6 +428,7 @@ export function TimeGrid() {
                   style={{ top: Math.round(hour() * hourHeight()) }} />
               )}
             </Each>
+            <View class="absolute top-0 bottom-0 right-0 w-px bg-divider" />
             <View class="absolute inset-0 flex-row">
               <Each of={days()} key={(day: Day) => day.isoDate}>
                 {(day, column) => (
@@ -483,7 +491,7 @@ function AllDayBar(props: { segment: SpanSegment; columnWidth: number }) {
       onPress={() => view.activateEvent(event())}
       style={{ position: "absolute", top: 4 + props.segment.lane * ALL_DAY_ROW(), height: ALL_DAY_ROW() - 3,
         left: props.segment.startColumn * props.columnWidth + 2,
-        width: Math.max(0, (props.segment.endColumn - props.segment.startColumn + 1) * props.columnWidth - 4),
+        width: Math.max(0, (props.segment.endColumn - props.segment.startColumn + 1) * props.columnWidth - 6),
         cursor: "pointer" }}
       class={cx("flex-row items-center gap-1 rounded-(--radius) overflow-hidden border", CLASS.wash,
         "border-transparent", selected() ? tone().fillSelected : tone().fill,

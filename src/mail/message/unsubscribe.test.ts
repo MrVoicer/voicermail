@@ -112,7 +112,7 @@ test('unsubscribe: the ported cases', () => {
   assert.strictEqual(linkOnly.postUrl, "")
   assert.strictEqual(linkOnly.url, "https://list.example.com/u/1")
   assert.strictEqual(unsub.plan(linkOnly, true), "browser")
-  assert.strictEqual(unsub.label(linkOnly, true), "Unsubscribe...",
+  assert.strictEqual(unsub.label(linkOnly, true), "Unsubscribe…",
     "a label that opens a browser says so before it is pressed")
 
   // The header claims one-click over plain http, which RFC 8058 does not allow.
@@ -196,7 +196,7 @@ test('unsubscribe: a failed one-click POST falls back to what the header also na
   assert.strictEqual(rest.postUrl, "")
   assert.strictEqual(unsub.plan(rest, true), "mail", "an account that can send mails the list")
   assert.strictEqual(unsub.plan(rest, false), "browser", "otherwise the list's page")
-  assert.strictEqual(unsub.label(rest, false), "Unsubscribe...")
+  assert.strictEqual(unsub.label(rest, false), "Unsubscribe…")
 
   const pageOnly = unsub.withoutOneClick(unsub.from("<https://list.example.com/u/1>", "List-Unsubscribe=One-Click"))
   assert.strictEqual(unsub.plan(pageOnly, true), "browser", "the POST URL is still a page to visit")

@@ -29,14 +29,14 @@ export function LabelMenuItems(props: LabelMenuItemsProps) {
     <>
       <MenuLabel label={props.path} />
       <If when={manage() && real()}>
-        <MenuItem label="Rename..." icon="pencil" onSelect={() => askRename(props.accountId, props.labelId)} />
+        <MenuItem label="Rename…" icon="pencil" onSelect={() => askRename(props.accountId, props.labelId)} />
       </If>
       <If when={manage()}>
-        <MenuItem label="New label beside..." icon="plus" onSelect={() => askCreate(props.accountId, props.path, false)} />
-        <MenuItem label="New sub-label..." icon="plus" onSelect={() => askCreate(props.accountId, props.path, true)} />
+        <MenuItem label="New label beside…" icon="plus" onSelect={() => askCreate(props.accountId, props.path, false)} />
+        <MenuItem label="New sub-label…" icon="plus" onSelect={() => askCreate(props.accountId, props.path, true)} />
       </If>
       <If when={manage() && real()}>
-        <MenuItem label="Move to..." icon="folder" onSelect={() => askMove(props.accountId, props.labelId)} />
+        <MenuItem label="Move to…" icon="folder" onSelect={() => askMove(props.accountId, props.labelId)} />
       </If>
       <If when={real()}>
         <MenuSeparator />
@@ -48,7 +48,7 @@ export function LabelMenuItems(props: LabelMenuItemsProps) {
         />
       </If>
       <If when={manage() && real()}>
-        <MenuItem label="Delete..." icon="trash" danger onSelect={() => void askDelete(props.accountId, props.labelId)} />
+        <MenuItem label="Delete…" icon="trash" danger onSelect={() => void askDelete(props.accountId, props.labelId)} />
       </If>
     </>
   );

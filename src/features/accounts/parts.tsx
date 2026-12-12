@@ -122,7 +122,7 @@ export function Step(props: {
           {props.done && props.doneSummary ? props.doneSummary : props.title}
         </Text>
         <If when={props.done && props.onReopen}>
-          <Button size="small" variant="ghost" label="Change..." onPress={() => props.onReopen?.()} />
+          <Button size="small" variant="ghost" label="Change…" onPress={() => props.onReopen?.()} />
         </If>
       </View>
       <If when={!props.done}>

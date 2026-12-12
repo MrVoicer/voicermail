@@ -168,7 +168,7 @@ export function AssistantDock() {
     const n = matches().length;
     if (n > 0) commandIndex.set((commandIndex() - 1 + n) % n);
   });
-  // "Diagnose with AI..." on the status line, while this build runs agents.
+  // "Diagnose with AI…" on the status line, while this build runs agents.
   // Registered inside the effect: it goes when the capability does.
   effect(() => {
     if (agentCapable() === true) registerCommand("diagnoseError", () => void diagnose().then((text) => app.setNotice(text)));
@@ -266,7 +266,7 @@ export function AssistantDock() {
             <Icon name="agent" size={16} class={TEXT.secondary} />
             <Text class={cx(TEXT.title, "line-clamp-1 flex-1")}>{assistant.title()}</Text>
             <If when={!assistant.historyMode()}>
-              <ToolButton icon="clock" iconOnly label="History..." onPress={() => assistant.showHistory()} />
+              <ToolButton icon="clock" iconOnly label="History…" onPress={() => assistant.showHistory()} />
             </If>
             <ToolButton
               icon="close"

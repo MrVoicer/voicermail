@@ -650,7 +650,7 @@ export function canOpenWebInbox(): boolean {
   return !!account && capabilitiesOf(account.provider).webBox;
 }
 
-/** "Open web inbox..." (app menu): the provider's web view of the query this
+/** "Open web inbox…" (app menu): the provider's web view of the query this
  * list shows, as Qt's `openWebInbox` (`webBoxUrl` over the effective query). */
 export async function openWebInbox() {
   if (!untracked(() => canOpenWebInbox())) return;
@@ -712,7 +712,7 @@ export function markAllRead(): boolean {
   return sent;
 }
 
-/** "Move to..." (v): the mailbox feature's picker chooses, the list moves. */
+/** "Move to…" (v): the mailbox feature's picker chooses, the list moves. */
 export function openMove(ids?: readonly string[]): boolean {
   const targets = ids && ids.length > 0 ? ids.slice() : defaultTargets();
   if (targets.length === 0) return false;

@@ -32,7 +32,7 @@ function booksText(source: ContactSourceRow): string {
 }
 
 export function contactsDetail(source: ContactSourceRow): string {
-  if (source.state === "loading") return "Looking for address books...";
+  if (source.state === "loading") return "Looking for address books…";
   if (source.state !== "on") {
     const problem = contactsFailure(source.error);
     const consent = source.host
@@ -74,8 +74,8 @@ export function ContactsSettings() {
                 size="small"
                 disabled={source().state === "loading" || source().refreshing === true}
                 label={
-                  source().state === "loading" ? "Finding..."
-                    : source().refreshing ? "Refreshing..."
+                  source().state === "loading" ? "Finding…"
+                    : source().refreshing ? "Refreshing…"
                       : source().state === "on" ? "Refresh" : "Find address books"
                 }
                 onPress={() => contactBook.findBooks(source().id)}

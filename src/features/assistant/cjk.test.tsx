@@ -13,7 +13,7 @@ const FIELD = "label:Message AI";
 
 type App = Awaited<ReturnType<typeof open>>;
 const text = (app: App, id: string) => app.texts().find((t) => t.startsWith(id + ":")) ?? "";
-const commandsShown = (app: App) => app.texts().some((t) => t.includes("New chat") || t.includes("History..."));
+const commandsShown = (app: App) => app.texts().some((t) => t.includes("New chat") || t.includes("History…"));
 
 /** Takes a screenshot on a real platform; false headless. */
 async function shot(app: App, path: string): Promise<boolean> {

@@ -168,7 +168,7 @@ export function ImageViewer() {
           onLayout={(e) => box.set({ width: e.bounds.size.width, height: e.bounds.size.height })}
         >
           <If when={busy()}>
-            <LoadingRow label="Loading the image..." layout="block" />
+            <LoadingRow label="Loading the image…" layout="block" />
           </If>
           <If when={!busy() && problem() !== ""}>
             <View class="items-center gap-2" role="alert">
@@ -217,7 +217,7 @@ export function ImageViewer() {
             onPress={() => void save()}
           />
           <ToolButton
-            label="Open in another app..."
+            label="Open in another app…"
             icon="browser"
             iconOnly
             disabled={!entry() || (entry()?.kind !== "attachment" && source() === "")}

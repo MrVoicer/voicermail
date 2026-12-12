@@ -16,7 +16,7 @@ export interface CountBadgeProps {
   count: number;
   /** The largest number written out (default 999, the sidebar's). */
   cap?: number;
-  /** `accent` (default): a count worth noticing, in the accent and bold; `quiet`: secondary text. */
+  /** `accent` (default): a count worth noticing, in the accent (regular weight, Folio's one weight); `quiet`: secondary text. */
   variant?: "accent" | "quiet";
   /** What screen readers say after the number ("unread"). */
   noun?: string;
@@ -38,7 +38,7 @@ export function CountBadge(props: CountBadgeProps) {
         class={cx(
           TYPE.sm, "text-right",
           TEXT.figures,
-          props.variant === "quiet" ? "text-text-secondary" : "text-primary font-bold",
+          props.variant === "quiet" ? "text-text-secondary" : "text-primary",
         )}
       >
         {text()}

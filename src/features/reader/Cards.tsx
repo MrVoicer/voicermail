@@ -33,7 +33,7 @@ function Line(props: { icon: IconKey; text: string; testID?: string }) {
 }
 
 export function joinLabel(link: string): string {
-  return String(link || "").indexOf("meet.google.com") > 0 ? "Join with Google Meet..." : "Join the call...";
+  return String(link || "").indexOf("meet.google.com") > 0 ? "Join with Google Meet…" : "Join the call…";
 }
 
 export function goingLabel(response: string): string {
@@ -127,7 +127,7 @@ export function InviteCard(props: InviteCardProps) {
           </Text>
           <View class="flex-row flex-wrap gap-1.5">
             <If when={props.calendarUrl !== ""}>
-              <Button label="Open Calendar..." size="small" onPress={() => props.onOpen(props.calendarUrl)} />
+              <Button label="Open Calendar…" size="small" onPress={() => props.onOpen(props.calendarUrl)} />
             </If>
             <Each of={MAIL_ANSWERS} key={(a) => a.answer}>
               {(choice) => (
@@ -202,7 +202,7 @@ export function SuggestionsCard(props: SuggestionsCardProps) {
                   <Text class={TEXT.caption}>{item().notes}</Text>
                 </If>
                 <View class="flex-row gap-1.5 pt-1">
-                  <Button label="Add to calendar..." size="small" icon="calendar" onPress={() => props.onAdd(item())} />
+                  <Button label="Add to calendar…" size="small" icon="calendar" onPress={() => props.onAdd(item())} />
                   <Button label="Dismiss" size="small" variant="ghost" onPress={() => props.onDismiss(item().key)} />
                 </View>
               </View>

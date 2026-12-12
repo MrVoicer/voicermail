@@ -66,7 +66,7 @@ export function RowMenu() {
         <MenuItem label={M.actionName("unarchive", M.plainMailbox(view()) === "")} shortcut="e" disabled={gone()} onSelect={run("unarchive")} />
       </If>
       <If when={caps().move && !trashed()}>
-        <MenuItem label="Move to..." shortcut="v" disabled={gone()} onSelect={guarded(() => listStore.openMove(untracked(ids)))} />
+        <MenuItem label="Move to…" shortcut="v" disabled={gone()} onSelect={guarded(() => listStore.openMove(untracked(ids)))} />
       </If>
       <If when={trashed()}>
         <MenuItem label="Restore" shortcut="d" disabled={gone()} onSelect={run("untrash")} />
@@ -86,7 +86,7 @@ export function RowMenu() {
       </If>
       <MenuSeparator />
       <MenuItem
-        label="Ask AI..."
+        label="Ask AI…"
         disabled={gone() || !assistant.available()}
         onSelect={guarded((id) => {
           const owner = listStore.ownerOf(id);
@@ -97,7 +97,7 @@ export function RowMenu() {
         })}
       />
       <If when={caps().web && !plural()}>
-        <MenuItem label="Open in browser..." shortcut="b" disabled={gone()} onSelect={guarded((id) => void listStore.openInBrowser(id))} />
+        <MenuItem label="Open in browser…" shortcut="b" disabled={gone()} onSelect={guarded((id) => void listStore.openInBrowser(id))} />
       </If>
     </>
   );

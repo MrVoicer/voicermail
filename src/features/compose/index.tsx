@@ -1,7 +1,7 @@
 // Feature entry: the shell imports only what this file exports.
 //
 // `ComposeSurface` fills the mail window while a draft is open over it. On
-// desktops the draft can move to a window of its own ("Open in window...");
+// desktops the draft can move to a window of its own ("Open in window…");
 // the mail window then shows the mail again, and closing that window brings
 // the draft back over the mail rather than dropping it.
 import { View } from "nsh";

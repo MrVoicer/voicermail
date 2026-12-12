@@ -138,7 +138,7 @@ export interface ToolButtonProps {
   popupOpen?: boolean;
   /** No tooltip (a dialog's close button under the keyboard focus: the first Escape must close the dialog, not the tooltip). */
   hideTooltip?: boolean;
-  /** What screen readers call it when the visible label is not the whole name ("Mailbox: ada@example.com. Switch account..."). The label stays the visible text and the tooltip. */
+  /** What screen readers call it when the visible label is not the whole name ("Mailbox: ada@example.com. Switch account…"). The label stays the visible text and the tooltip. */
   accessibilityLabel?: string;
   onPress?: () => void;
   testID?: string;

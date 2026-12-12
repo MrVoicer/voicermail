@@ -44,7 +44,7 @@ export function GeneralSection() {
         <Button
           testID="settings-diagnose"
           size="small"
-          label="Diagnose with AI..."
+          label="Diagnose with AI…"
           loading={diagnosing()}
           disabled={diagnosing()}
           onPress={() => void runDiagnosis()}
@@ -345,7 +345,7 @@ export function MailClientSection() {
 export function KeyboardSection() {
   return (
     <SettingRow title="Keyboard shortcuts" description="Every action has a key. Press ? anywhere to see them.">
-      <Button testID="settings-shortcuts" size="small" label="Show shortcuts..." onPress={() => app.push("help")} />
+      <Button testID="settings-shortcuts" size="small" label="Show shortcuts…" onPress={() => app.push("help")} />
     </SettingRow>
   );
 }
@@ -355,7 +355,7 @@ export function KeyboardSection() {
 /**
  * The Google client's setup: on the Gmail mailbox's setup page, or a new
  * Gmail draft's when there is none. Opened from the OAuth client section and,
- * as in Qt's openClientSetup, from the calendars' "Advanced Google setup...".
+ * as in Qt's openClientSetup, from the calendars' "Advanced Google setup…".
  */
 export function openGoogleClientSetup() {
   const gmail = accountsStore.accounts().find((a) => a.provider === "gmail" && a.id);
@@ -378,7 +378,7 @@ export function GoogleClientSection() {
       title={configured() ? "Google client configured" : "Google client setup required"}
       description="Advanced setup · shared by Gmail and Google Calendar accounts"
     >
-      <Button testID="settings-google-client" size="small" label={configured() ? "Change..." : "Set up..."} onPress={() => openGoogleClientSetup()} />
+      <Button testID="settings-google-client" size="small" label={configured() ? "Change…" : "Set up…"} onPress={() => openGoogleClientSetup()} />
     </SettingRow>
   );
 }

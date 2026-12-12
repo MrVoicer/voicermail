@@ -76,7 +76,7 @@ async function start(accounts: Acct[] = LI, width = 1280) {
 test("a label named in Chinese is created only once the composition commits", async () => {
   const { app, calls } = await start();
   await app.rightClick("id:label-工作");
-  await app.press("text:New sub-label...");
+  await app.press("text:New sub-label…");
   await app.waitFor("id:label-name-field");
 
   await app.compose("id:label-name-field", "ke'hu");
@@ -109,9 +109,9 @@ test("an IMAP folder shows its decoded Chinese name; a rename sends the encoded 
   });
   await app.waitFor("id:label-中文");
   await app.rightClick("id:label-中文");
-  await app.waitFor("text:Rename...");
+  await app.waitFor("text:Rename…");
   await app.wait(150);
-  await app.press("text:Rename...");
+  await app.press("text:Rename…");
   await app.waitFor("id:label-name-field");
   await app.clear("id:label-name-field");
   await app.type("id:label-name-field", "中文邮件");
@@ -167,9 +167,9 @@ test("Return and Escape during a composition stay with the input method in the p
 
   // Rename: Return mid-composition renames nothing; Escape keeps the prompt.
   await app.rightClick("id:label-Travel");
-  await app.waitFor("text:Rename...");
+  await app.waitFor("text:Rename…");
   await app.wait(150);
-  await app.press("text:Rename...");
+  await app.press("text:Rename…");
   await app.waitFor("id:label-name-field");
   await app.compose("id:label-name-field", "lv'xing");
   await app.keyboard.press("enter");
@@ -186,10 +186,10 @@ test("Return and Escape during a composition stay with the input method in the p
 test("a rename to mixed Chinese, Latin and emoji round-trips", async () => {
   const { app, calls } = await start();
   await app.rightClick("id:label-Travel");
-  await app.waitFor("text:Rename...");
+  await app.waitFor("text:Rename…");
   // The menu takes presses once it has opened.
   await app.wait(150);
-  await app.press("text:Rename...");
+  await app.press("text:Rename…");
   await app.waitFor("text:Rename Travel");
   expect(app.value("id:label-name-field")).toBe("Travel");
   await app.compose("id:label-name-field", "shi'jie");

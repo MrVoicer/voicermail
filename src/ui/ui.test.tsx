@@ -57,7 +57,7 @@ test("a notice's busy action relabels itself rather than vanishing", async () =>
   const app = await open(GALLERY, SIZE);
   await app.waitFor("Remote images are hidden.");
   await app.press("id:notice-busy >> label:Show images");
-  await app.waitFor("id:notice-busy >> text:Loading images...");
+  await app.waitFor("id:notice-busy >> text:Loading images…");
   expect(app.enabled("id:notice-busy-action")).toBe(false);
   await app.waitFor("id:notice-busy >> text:Show images", { timeout: 4000 });
 });
@@ -123,10 +123,10 @@ test("a menu button opens its menu and stays selected while it is open", async (
   const app = await open(GALLERY, SIZE);
   await app.waitFor("id:more");
   await app.press("id:more");
-  await app.waitFor("Print...");
+  await app.waitFor("Print…");
   expect(app.accessibility("id:more")?.selected).toBe(true);
   await app.keyboard.press("escape");
-  await app.waitFor("Print...", { state: "gone" });
+  await app.waitFor("Print…", { state: "gone" });
   await app.waitUntil(() => app.accessibility("id:more")?.selected !== true);
 });
 
@@ -144,7 +144,7 @@ test("skeletons and loading rows are announced as busy", async () => {
   await app.waitFor("id:list-skeleton");
   expect(app.accessibility("id:list-skeleton")?.label).toBe("Loading messages");
   expect(app.accessibility("id:reader-skeleton")?.label).toBe("Loading message");
-  expect(app.texts()).toContain("Searching all mail...");
+  expect(app.texts()).toContain("Searching all mail…");
 });
 
 test("key hints and avatars read from their data", async () => {
@@ -495,10 +495,10 @@ test("a hugging segmented control centres in an items-center row", async () => {
 test("tool and menu buttons can name themselves beyond their label", async () => {
   const app = await open(GALLERY, SIZE);
   await app.waitFor("id:close-draft");
-  expect(app.accessibility("id:close-draft")?.label).toBe("Close draft: Lunch on Friday...");
-  expect(app.accessibility("id:more")?.label).toBe("More actions for this message...");
+  expect(app.accessibility("id:close-draft")?.label).toBe("Close draft: Lunch on Friday…");
+  expect(app.accessibility("id:more")?.label).toBe("More actions for this message…");
   // The visible text stays the label.
-  await app.waitFor("Close draft...");
+  await app.waitFor("Close draft…");
 });
 
 test("spacing classes follow the base size through cx", async () => {
@@ -641,11 +641,11 @@ test("menus, fields, selects and dialogs follow the base size", async () => {
     await app.keyboard.press("escape");
     await app.waitFor("Same as the desktop", { state: "gone" });
     await app.press("id:more");
-    await app.waitFor("Print...");
-    sizes.row = app.spanStyle("text:Print...").fontSize;
-    sizes.rowHeight = app.layout("role:menuitem[Print...]")?.height;
+    await app.waitFor("Print…");
+    sizes.row = app.spanStyle("text:Print…").fontSize;
+    sizes.rowHeight = app.layout("role:menuitem[Print…]")?.height;
     await app.keyboard.press("escape");
-    await app.waitFor("Print...", { state: "gone" });
+    await app.waitFor("Print…", { state: "gone" });
     await app.press("id:close-draft");
     await app.waitFor("Save this draft?");
     sizes.title = app.spanStyle("text:Save this draft?").fontSize;

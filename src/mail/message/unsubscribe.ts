@@ -190,7 +190,7 @@ export function plan(info: UnsubscribeInfo | null | undefined, canSend: boolean)
 export function label(info: UnsubscribeInfo | null | undefined, canSend: boolean): string {
   const how = plan(info, canSend);
   if (how === "") return "";
-  return how === "browser" ? "Unsubscribe..." : "Unsubscribe";
+  return how === "browser" ? "Unsubscribe…" : "Unsubscribe";
 }
 
 /** The sentence beside the button: what pressing it does. */
