@@ -664,8 +664,9 @@ function EventCard(props: {
         style={{ paddingLeft: props.cardMargin, paddingRight: props.cardMargin,
           paddingTop: tight() ? 0 : Math.min(props.cardMargin, Math.max(0, (height() - scaled(16)) / 2)) }}>
         <Text class={cx(TYPE.sm, selected() ? "text-bright font-semibold" : "text-foreground font-medium",
-          // A second title line wherever the card is tall enough for it.
-          height() >= scaled(52) || (!showsTime() && height() >= scaled(40)) ? "line-clamp-2" : "line-clamp-1")}
+          // A second title line wherever the card is tall enough for it, but
+          // never in a narrow one, where it would break a word in two.
+          width() >= scaled(72) && (height() >= scaled(52) || (!showsTime() && height() >= scaled(40))) ? "line-clamp-2" : "line-clamp-1")}
           style={tight() ? { lineHeight: Math.max(scaled(16), height() - 4) } : undefined}>
           {eventTitle(event())}
         </Text>
