@@ -9,8 +9,9 @@ test("every section's actions line up 12pt after its column's widest caps, caps 
   await app.keyboard.press("shift+/");
   await app.waitFor("id:help-action-Moving-0");
   await app.wait(300);
-  // One key lane for the whole sheet: the widest row of caps anywhere.
-  const columnWidest = (_x: number) => Math.max(...Keys.helpGroups()
+  // The groups whose first caps start at one x share a column, and its lane.
+  const columnWidest = (x: number) => Math.max(...Keys.helpGroups()
+    .filter((g) => Math.abs((app.layout(`id:help-keys-${g.name}-0`)?.x ?? -999) - x) <= 1)
     .flatMap((g) => g.rows.map((_, i) => app.layout(`id:help-keys-${g.name}-${i}`)?.width ?? 0)));
   for (const group of ["Moving", "Acting", "Going", "Reading", "Mailbox"]) {
     const rows = Keys.helpGroups().find((g) => g.name === group)!.rows;

@@ -17,7 +17,6 @@ export const AGENT_ROWS = ["askAgent", "assistantSend", "assistantChooseCommand"
 const STEP = 48;
 
 export function ShortcutHelp() {
-  const widest = signal(0);
   let scroll: ScrollRef | undefined;
   let offset = 0;
   const by = (direction: number) => {
@@ -56,10 +55,13 @@ export function ShortcutHelp() {
       </If>
       {/* The body starts on the title's edge. */}
       <View class={cx("flex-row gap-6 pb-8")}>
-        {/* One key lane for the whole sheet, as wide as its widest row of
-            caps (measured): every column starts its actions at one offset. */}
         <Each of={columns()} key="index">
           {(column) => {
+            // The key lane is as wide as this column's widest row of caps,
+            // measured: a column's sections start their actions at one
+            // offset. (One lane for the sheet would push a column of single
+            // keys' words so far right that Mono's longer actions wrap.)
+            const widest = signal(0);
             return (
             <View class={cx("flex-1 gap-3")}>
               <Each of={column()} key={(g) => g.name}>
