@@ -4,7 +4,7 @@
 import { appInfo, cleanup, signal, Text, View } from "nsh";
 import { MailClient } from "omamail-native";
 import { app } from "../../app/store";
-import { prefs, type ListDensity, type ReadingPane } from "../../app/prefs";
+import { prefs, type ListDensity, type MarkRead, type ReadingPane } from "../../app/prefs";
 import { AGENTS } from "../../mail/agent/options";
 import * as Google from "../../mail/providers/google";
 import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast, scaled, actionInset } from "../../ui";
@@ -173,6 +173,18 @@ export function ReadingSection() {
           options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]}
           value={prefs.listDensity()}
           onChange={(value) => prefs.setListDensity(value as ListDensity)}
+        />
+      </SettingRow>
+      <SettingRow
+        title="Mark as read"
+        description="When an opened message stops counting as unread. After 2 seconds lets you glance at one and move on."
+        testID="settings-mark-read"
+      >
+        <SegmentedControl
+          label="Mark as read"
+          options={[{ value: "open", label: "When opened" }, { value: "delay", label: "After 2 seconds" }, { value: "manual", label: "Manually" }]}
+          value={prefs.markRead()}
+          onChange={(value) => prefs.setMarkRead(value as MarkRead)}
         />
       </SettingRow>
       <SettingRow

@@ -440,6 +440,9 @@ function LaneAction(props: { action: RowQuickAction; testID?: string }) {
   );
 }
 
+/** A message row under the pointer: faint and neutral, never selection-like. */
+const ROW_HOVER = "hover:bg-foreground/5";
+
 /** A footer line's share of a row: a 20pt chip and its 6pt gap. */
 export const FOOTER_PT = 26;
 /** A compact (one-line) row. */
@@ -511,7 +514,9 @@ export function ListRow(props: ListRowProps) {
         // Selected wins over hover: the selection fill, never the hover wash.
         // A keyboard cursor away from the selection takes the hover fill
         // (a ring would read as a second selection).
-        props.selected ? (props.passive ? "bg-selection/70" : FILL.rowSelected) : props.cursor ? FILL.raised : FILL.hover,
+        // Hover is a neutral wash of the text colour, not the theme's raised
+        // surface: in teal themes that reads as a second selection.
+        props.selected ? (props.passive ? "bg-selection/70" : FILL.rowSelected) : props.cursor ? FILL.raised : ROW_HOVER,
         FILL.pressed,
         CLASS.wash,
       )}

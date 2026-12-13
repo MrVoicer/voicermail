@@ -115,3 +115,23 @@ test("the finder says when nothing matches, and Escape leaves it", async () => {
   await app.keyboard.press("Escape");
   await app.waitUntil(() => !app.shows("id:command-palette-field"));
 });
+
+test("Mark as read: Manually leaves an opened message unread; When opened marks it", async () => {
+  const app = await openApp();
+  const unreadRow = () => [0, 1, 2, 3, 4, 5].find((i) => String(app.accessibility("id:message-row-" + i)?.label ?? "").startsWith("Unread"));
+  const row = unreadRow();
+  expect(row).not.toBe(undefined);
+  await app.keyboard.press("ctrl+,");
+  await app.waitFor("id:settings-mark-read");
+  await app.press("id:settings-mark-read >> text:Manually");
+  await app.keyboard.press("escape");
+  await app.waitFor("text:Ada Lovelace");
+  await app.press("id:message-row-" + row);
+  await app.waitFor("id:reader-subject");
+  await new Promise((r) => setTimeout(r, 300));
+  expect(String(app.accessibility("id:message-row-" + row)?.label).startsWith("Unread")).toBe(true);
+  await app.keyboard.press("ctrl+,");
+  await app.waitFor("id:settings-mark-read");
+  await app.press("id:settings-mark-read >> text:When opened");
+  await app.keyboard.press("escape");
+});

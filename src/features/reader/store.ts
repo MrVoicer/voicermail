@@ -33,6 +33,7 @@ import * as Unsub from "../../mail/message/unsubscribe";
 import * as Calendar from "../../mail/message/calendar";
 import * as Mime from "../../mail/message/mime";
 import { readerPrefs } from "./prefs";
+import { prefs } from "../../app/prefs";
 import { downloads, type Source } from "./downloads";
 import { openDraft } from "./compose";
 
@@ -419,11 +420,25 @@ function apply(resource: any, cached: boolean, allowedAtRead: boolean, mine: num
 
 /** Opening is reading: the open row goes read at once, on the click rather than
  * when the body arrives, and once, quietly (its own Undo is noise). */
+let readTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Marks the open message read as Settings › Mark as read says: at once,
+ * after two seconds still open, or never by itself. */
 function markOpenRead() {
+  if (readTimer) clearTimeout(readTimer);
+  readTimer = null;
   if (markedRead) return;
+  const when = untracked(() => prefs.markRead());
+  if (when === "manual") return;
   const id = untracked(() => openId());
-  const row = untracked(() => listStore.rowFor(id));
-  if (row && row.unread) markedRead = listStore.act("markRead", [id], { quiet: true, stay: true });
+  const mark = () => {
+    readTimer = null;
+    if (markedRead || untracked(() => openId()) !== id) return;
+    const row = untracked(() => listStore.rowFor(id));
+    if (row && row.unread) markedRead = listStore.act("markRead", [id], { quiet: true, stay: true });
+  };
+  if (when === "delay") readTimer = setTimeout(mark, 2000);
+  else mark();
 }
 
 /** Gmail describes the calendar part rather than sending it: one more read. */
