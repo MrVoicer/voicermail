@@ -496,6 +496,33 @@ pub(super) fn substitute_part(payload: &mut Value, part: &Value, data: &str) -> 
 }
 
 /// `viewed_mailbox` is the native query filter's `inMailbox` value, or empty.
+/// One member of a conversation for the reader's collapsed card (JMAP's
+/// Thread lists its emails oldest first, and so do these).
+fn member_card(member: &Value, sent_mailbox: &str) -> Value {
+    let from = member["from"].as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
+    let name: String = from["name"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
+    let email: String = from["email"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(320).collect();
+    let subject: String = member["subject"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
+    let snippet: String = member["preview"].as_str().unwrap_or("").chars().map(|c| if c.is_control() { ' ' } else { c }).take(200).collect();
+    let date = member["receivedAt"]
+        .as_str()
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .map(|t| t.timestamp_millis())
+        .unwrap_or(0);
+    let is_sent = !sent_mailbox.is_empty() && member["mailboxIds"][sent_mailbox] == true;
+    json!({
+        "id": trim(&member["id"]),
+        "from": {"name": name, "email": email},
+        "subject": subject,
+        "snippet": snippet,
+        "dateMs": date,
+        "unread": !keyword(member, "$seen"),
+        "starred": keyword(member, "$flagged"),
+        "isSent": is_sent,
+        "isDraft": keyword(member, "$draft"),
+    })
+}
+
 pub(super) fn thread_blocks(
     representatives: &Value,
     threads: &Value,
@@ -507,8 +534,10 @@ pub(super) fn thread_blocks(
     for representative in array(representatives) {
         let thread = trim(&representative["threadId"]);
         let mut ids = Vec::new();
+        let mut cards = Vec::new();
         let mut unread = false;
         let mut flagged = false;
+        let sent = roles["sent"].as_str().unwrap_or("");
         for id in array(&threads[&thread]) {
             let member = &members[trim(id)];
             if !member.is_object() {
@@ -520,8 +549,9 @@ pub(super) fn thread_blocks(
             ids.push(trim(&member["id"]));
             unread |= !keyword(member, "$seen");
             flagged |= keyword(member, "$flagged");
+            cards.push(member_card(member, sent));
         }
-        blocks.insert(trim(&representative["id"]),json!({"id":thread,"count":ids.len(),"unread":unread,"flagged":flagged,"memberIds":ids}));
+        blocks.insert(trim(&representative["id"]),json!({"id":thread,"count":ids.len(),"unread":unread,"flagged":flagged,"memberIds":ids,"members":cards}));
     }
     Value::Object(blocks)
 }

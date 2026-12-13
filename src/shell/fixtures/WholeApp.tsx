@@ -61,7 +61,11 @@ const ROWS: Summary[] = [
     labelIds: ["INBOX", "L1", "L3"], attachmentCount: 3,
     attachments: [{ filename: "engine-tables.pdf", mimeType: "application/pdf" }, { filename: "figure-3.png", mimeType: "image/png" }, { filename: "notes.txt", mimeType: "text/plain" }] }),
   row("m2", { from: { name: "Grace Hopper" }, subject: "Compiler review on Thursday", snippet: "Can we move the review to the afternoon?", dateMs: NOW - 52 * MIN, starred: true,
-    thread: { id: "t2", count: 3, unread: false, flagged: true, memberIds: ["m2", "m2b", "m2c"] } }),
+    thread: { id: "t2", count: 3, unread: false, flagged: true, memberIds: ["m2b", "m2c", "m2"], members: [
+      { id: "m2b", from: { name: "Grace Hopper", email: "grace@example.com" }, subject: "Compiler review", snippet: "Shall we review the compiler on Thursday morning?", dateMs: NOW - 26 * 60 * MIN, unread: false, starred: false, isSent: false, isDraft: false },
+      { id: "m2c", from: { name: "Jane Doe", email: "jane@example.com" }, subject: "Re: Compiler review", snippet: "Thursday works. I'll book the room.", dateMs: NOW - 5 * 60 * MIN, unread: false, starred: false, isSent: true, isDraft: false },
+      { id: "m2", from: { name: "Grace Hopper", email: "grace@example.com" }, subject: "Compiler review on Thursday", snippet: "Can we move the review to the afternoon?", dateMs: NOW - 52 * MIN, unread: false, starred: true, isSent: false, isDraft: false },
+    ] } }),
   row("m3", { from: { name: "Katherine Johnson" }, subject: "Trajectory figures, a very long subject line that has to elide before the time", snippet: "", dateMs: NOW - 3 * 60 * MIN, unread: true }),
   row("m4", { from: { email: "billing@example.com" }, subject: "Your invoice is ready", snippet: "Invoice 2026-11 for the period ending November 30.", dateMs: NOW - 26 * 60 * MIN,
     labelIds: ["INBOX", "L3"], attachmentCount: 1, attachments: [{ filename: "invoice-2026-11.pdf", mimeType: "application/pdf" }] }),

@@ -1467,16 +1467,42 @@ export function useReader() {
 
 // ------------------------------------------------------------------ conversation
 
-/** The open conversation's messages, as ids the reader opens (the selected
- * row's thread; in the unified view, under its account). */
-const members = computed<string[]>(() => {
+/** One message of the open conversation as the stacked reader shows it
+ * collapsed: from the provider's member cards, else the list's row, else
+ * only its place ("known" false). */
+export interface ConversationCard {
+  id: string;
+  from: { name?: string; email?: string } | null;
+  subject: string;
+  snippet: string;
+  dateMs: number;
+  unread: boolean;
+  starred: boolean;
+  isSent: boolean;
+  known: boolean;
+}
+
+/** The open conversation's messages, oldest first when their dates are
+ * known (the selected row's thread; in the unified view, under its account). */
+const conversation = computed<ConversationCard[]>(() => {
   const row = listStore.rowFor(app.selectedId());
   const block = M.blockOf(row?.thread);
   if (!row || !block || block.count < M.MINIMUM_MEMBERS) return [];
-  // The unified list's rows already carry their members under the account
-  // (`composeThread`), so the ids are the reader's as they stand.
-  return block.memberIds.map(String);
+  const cards = new Map((block.members ?? []).map((m) => [m.id, m]));
+  const list: ConversationCard[] = block.memberIds.map((id) => {
+    const card = cards.get(id);
+    if (card) return { id, from: card.from, subject: card.subject, snippet: card.snippet, dateMs: card.dateMs, unread: card.unread, starred: card.starred, isSent: card.isSent, known: true };
+    const listed = listStore.rowFor(id);
+    if (listed) {
+      return { id, from: listed.from ?? null, subject: listed.subject, snippet: listed.snippet, dateMs: M.summaryMs(listed), unread: listed.unread, starred: listed.starred, isSent: false, known: true };
+    }
+    return { id, from: null, subject: "", snippet: "", dateMs: 0, unread: false, starred: false, isSent: false, known: false };
+  });
+  // The rows (the provider's order) unless every date is known: then by date.
+  return list.every((c) => c.dateMs > 0) ? list.slice().sort((a, b) => a.dateMs - b.dateMs) : list;
 });
+
+const members = computed<string[]>(() => conversation().map((c) => c.id));
 
 /** "2 of 3": where the open message sits in its conversation; null when it
  * is not one, or the open message is not among its ids. */
@@ -1485,6 +1511,13 @@ const memberPosition = computed<{ index: number; count: number } | null>(() => {
   const index = ids.indexOf(openId());
   return index < 0 ? null : { index, count: ids.length };
 });
+
+/** Opens one message of the conversation in place (a collapsed card pressed). */
+function openMemberId(id: string): boolean {
+  if (!untracked(members).includes(id) || id === untracked(() => openId())) return false;
+  open(id);
+  return true;
+}
 
 /** N / P: the conversation's next or previous message, in the same reader;
  * the list keeps its row. */
@@ -1520,6 +1553,9 @@ export const reader = {
   id: () => openId(),
   memberPosition: () => memberPosition(),
   openMember,
+  openMemberId,
+  /** The open conversation's messages (empty when the message stands alone). */
+  conversation: () => conversation(),
   summary: summaryOf,
   loading: () => loading(),
   painted: () => painted(),

@@ -30,7 +30,8 @@ function AccountOffline(props: { id: string; email: string; provider: string }) 
   const on = () => status()?.enabled === true;
   const supported = () => status()?.supported !== false && status() !== null;
   const budget = () => status()?.budgetBytes ?? DEFAULT_BUDGET;
-  const paused = () => status()?.state === "paused";
+  // Paused by the person (Resume); a limit's pause lifts when there is room.
+  const paused = () => status()?.state === "paused" && (status()?.reason ?? "manual") === "manual";
   const slug = () => props.id.replace(/[^a-z0-9]+/gi, "-");
 
   async function remove() {

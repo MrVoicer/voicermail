@@ -68,6 +68,7 @@ function setError(accountId: string, text: string) {
 const SENTENCES: Record<string, string> = {
   offline_unsupported_provider: "This kind of mailbox can't keep mail on this computer yet",
   offline_attachments_unsupported: "Keeping attachments isn't available yet",
+  offline_account_unknown: "This mailbox is no longer set up",
 };
 
 async function run(accountId: string, method: string, params: Record<string, unknown> = {}): Promise<boolean> {
@@ -159,7 +160,10 @@ export function stateText(s: OfflineStatus): string {
     case "upToDate":
       return "Up to date · " + count(s.downloaded) + (s.downloaded === 1 ? " message" : " messages");
     case "paused":
-      return "Paused · " + count(s.downloaded) + " downloaded";
+      // Paused by the person, or by the storage limit or a nearly full disk.
+      return s.reason === "budget" ? "Storage limit reached · " + count(s.downloaded) + " downloaded"
+        : s.reason === "lowDisk" ? "This computer is low on space · paused"
+        : "Paused · " + count(s.downloaded) + " downloaded";
     case "waiting":
       return s.reason === "offline" ? "Offline · reading downloaded mail" : s.reason === "metered" ? "Waiting for an unmetered connection" : "Waiting";
     case "backoff":

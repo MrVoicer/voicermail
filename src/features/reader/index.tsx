@@ -20,6 +20,7 @@ import * as Keys from "../../keys/keymap";
 import { dock } from "../../app/dock";
 import { listStore } from "../list/store";
 import { listSlots } from "../../app/listSlots";
+import { ConversationCards, ConversationTitle } from "./Conversation";
 import { actionName } from "../../mail/listModel";
 import { mailboxes } from "../../mail/providers/registry";
 import * as Images from "../../mail/message/images";
@@ -430,6 +431,9 @@ function Message() {
       >
         {/* Header, notes and cards 8pt apart: one block above the message. */}
         <View class="gap-2" onLayout={(e) => below.content(e.bounds.size.height + inset() + scaled(32))}>
+          {/* A conversation: its earlier messages collapsed above the open one. */}
+          <ConversationTitle />
+          <ConversationCards side="before" />
           <If when={reader.summary()}>
             {(s) => (
               <Header
@@ -440,6 +444,13 @@ function Message() {
                 onContinueDraft={() => reader.compose("draft")}
               />
             )}
+          </If>
+          <If when={!reader.summary() && reader.error() !== ""}>
+            <View testID="reader-member-error" class={cx("flex-row items-center gap-3 rounded-lg border px-3 py-2", LINE.divider)}>
+              <Icon name="error" size={16} label="" class="text-danger" />
+              <Text class={cx(TEXT.body, "flex-1")}>{reader.error() + ". The message may have moved, or the connection dropped."}</Text>
+              <Button label="Try again" onPress={() => reader.retry()} />
+            </View>
           </If>
           <If when={notices().length > 0}>
             <NoticeStack items={notices()} testID="reader-notices" />
@@ -468,13 +479,14 @@ function Message() {
               onDismiss={(key) => reader.onDismissSuggestion?.(key)}
             />
           </If>
-          <If when={reader.painted()} else={<Patient><ReaderSkeleton testID="reader-body-skeleton" /></Patient>}>
+          <If when={reader.painted()} else={<If when={reader.error() === ""}><Patient><ReaderSkeleton testID="reader-body-skeleton" /></Patient></If>}>
             {/* Cards above the body: the body starts 16pt below (the column's gap and this). */}
             <View class={sizedBox("pt-2", "pt", 8)}>
               <Body width={bodyWidth()} onLink={onLink} />
             </View>
           </If>
           <Attachments onOpen={openAttachment} />
+          <ConversationCards side="after" />
           <If when={reader.threadDrafts().length > 0}>
             <ThreadDraftsCard drafts={reader.threadDrafts()} onContinue={(id) => reader.continueThreadDraft(id)} />
           </If>
@@ -525,6 +537,9 @@ export function Reader(props: ReaderProps = {}) {
   const state = computed<"blank" | "loading" | "error" | "message">(() => {
     if (reader.id() === "") return "blank";
     if (reader.summary()) return "message";
+    // Along a conversation a message that fails stays among its cards, so the
+    // others are still a press away.
+    if (reader.conversation().length > 0) return "message";
     if (reader.error() !== "") return "error";
     return "loading";
   });

@@ -127,14 +127,41 @@ fn conversation_members_match_js_in_inbox_and_trash() {
         ("junk", "junk"),
         ("", ""),
     ] {
+        // The member cards are ours (the JS oracle has none): compared apart.
+        let mut ours = thread_blocks(&reps, &threads, &members, &roles(), viewed);
+        for block in ours.as_object_mut().unwrap().values_mut() {
+            block.as_object_mut().unwrap().remove("members");
+        }
         assert_eq!(
-            thread_blocks(&reps, &threads, &members, &roles(), viewed),
+            ours,
             oracle(
                 &json!({"op":"threads","reps":reps,"threads":threads,"members":members,"roles":roles(),"query":{"role":query,"text":if query.is_empty() { "hello" } else { "" }}})
             ),
             "query {query}"
         );
     }
+}
+
+#[test]
+fn a_conversation_carries_its_members_cards_oldest_first() {
+    let reps = json!([{"id":"two","threadId":"t"}]);
+    let threads = json!({"t":["one","two"]});
+    let members = json!({
+        "one":{"id":"one","mailboxIds":{"in":true},"keywords":{"$seen":true},
+            "from":[{"name":"Ada\u{7}","email":"ada@example.com"}],"subject":"Plan","preview":"First\nline","receivedAt":"2026-01-02T03:04:05Z"},
+        "two":{"id":"two","mailboxIds":{"sent":true},"keywords":{"$flagged":true},
+            "from":[{"name":"Me","email":"me@example.com"}],"subject":"Re: Plan","preview":"Reply","receivedAt":"2026-01-03T00:00:00Z"}});
+    let blocks = thread_blocks(&reps, &threads, &members, &roles(), "in");
+    let cards = blocks["two"]["members"].as_array().unwrap();
+    assert_eq!(cards.len(), 2);
+    assert_eq!(cards[0]["id"], "one");
+    assert_eq!(cards[0]["from"], json!({"name":"Ada","email":"ada@example.com"}));
+    assert_eq!(cards[0]["snippet"], "First line");
+    assert_eq!(cards[0]["dateMs"], 1_767_323_045_000_i64);
+    assert_eq!(cards[0]["unread"], false);
+    assert_eq!(cards[1]["isSent"], true);
+    assert_eq!(cards[1]["starred"], true);
+    assert_eq!(cards[1]["unread"], true);
 }
 
 #[test]

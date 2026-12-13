@@ -19,6 +19,41 @@ export interface ThreadBlock {
   unread: boolean;
   flagged: boolean;
   memberIds: string[];
+  /** Each member as a collapsed message draws it, when the provider sends them. */
+  members?: ThreadMember[];
+}
+
+/** One message of a conversation, without its body: what the stacked reader
+ * shows for a collapsed message. */
+export interface ThreadMember {
+  id: string;
+  from: { name?: string; email?: string } | null;
+  subject: string;
+  snippet: string;
+  dateMs: number;
+  unread: boolean;
+  starred: boolean;
+  isSent: boolean;
+  isDraft: boolean;
+}
+
+function memberOf(value: unknown): ThreadMember | null {
+  if (!value || typeof value !== "object") return null;
+  const m = value as Record<string, any>;
+  const id = String(m.id ?? "").trim();
+  if (id === "") return null;
+  const from = m.from && typeof m.from === "object" ? { name: String(m.from.name ?? ""), email: String(m.from.email ?? "") } : null;
+  return {
+    id,
+    from,
+    subject: String(m.subject ?? ""),
+    snippet: String(m.snippet ?? ""),
+    dateMs: Number(m.dateMs ?? 0) || 0,
+    unread: m.unread === true,
+    starred: m.starred === true,
+    isSent: m.isSent === true,
+    isDraft: m.isDraft === true,
+  };
 }
 
 /** One row, as `message.summaries` answers it, hydrated with a Date. */
@@ -77,13 +112,18 @@ export function blockOf(value: unknown): ThreadBlock | null {
     const id = String(item ?? "").trim();
     if (id !== "") ids.push(id);
   }
-  return {
+  const block: ThreadBlock = {
     id: String(source.id ?? "").trim(),
     count: ids.length,
     unread: source.unread === true,
     flagged: source.flagged === true,
     memberIds: ids,
   };
+  if (Array.isArray(source.members)) {
+    const members = source.members.map(memberOf).filter((m): m is ThreadMember => m !== null && ids.includes(m.id));
+    if (members.length > 0) block.members = members;
+  }
+  return block;
 }
 
 /** The number a row's badge shows: the conversation's length, or 0. */

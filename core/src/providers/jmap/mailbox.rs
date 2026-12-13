@@ -16,7 +16,18 @@ pub(super) const BOX_PROPERTIES: &[&str] = &[
     "unreadEmails",
     "unreadThreads",
 ];
-pub(super) const MEMBER_PROPERTIES: &[&str] = &["id", "threadId", "mailboxIds", "keywords"];
+/// A conversation's members as the stacked reader draws a collapsed message:
+/// who, what, when and its flags, never a body.
+pub(super) const MEMBER_PROPERTIES: &[&str] = &[
+    "id",
+    "threadId",
+    "mailboxIds",
+    "keywords",
+    "from",
+    "subject",
+    "preview",
+    "receivedAt",
+];
 const ACTION_ROW_BYTES: usize = 4 * 1024 * 1024;
 
 pub(crate) fn validate_action_id(id: &str) -> Result<(), &'static str> {

@@ -73,7 +73,10 @@ export function pageWatermark(sources: readonly UnifiedSource[]): number {
 
 export function composeThread(accountId: string, thread: ThreadBlock | null | undefined): ThreadBlock | null | undefined {
   if (!thread || typeof thread !== "object" || !Array.isArray(thread.memberIds)) return thread;
-  return { ...thread, memberIds: thread.memberIds.map((id) => unifiedId(accountId, id)) };
+  const members = Array.isArray(thread.members)
+    ? { members: thread.members.map((m) => ({ ...m, id: unifiedId(accountId, m.id) })) }
+    : {};
+  return { ...thread, memberIds: thread.memberIds.map((id) => unifiedId(accountId, id)), ...members };
 }
 
 function tiebreak(left: Summary, right: Summary): number {
