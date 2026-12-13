@@ -125,8 +125,8 @@ export function SearchBar(props: SearchBarProps = {}) {
     );
   }
 
-  // Folio: no box at rest. A soft fill with the magnifier inside; the accent
-  // border only while it has the focus.
+  // A soft fill with the magnifier inside; the accent border only while it
+  // has the focus.
   return (
     <View
       testID="header-search-field"
@@ -137,11 +137,11 @@ export function SearchBar(props: SearchBarProps = {}) {
         sizedBox("pl-[15px]", "pl", 15),
         RADIUS,
         // One control height across the header (the toolbar buttons are medium),
-        // and no box at rest (Folio's header holds no boxed control): the
-        // icon and words say what it is; the fill comes under the pointer
-        // and stays while it has the focus or a query.
+        // on a soft fill at rest, as Gmail's search bar: a field to type in,
+        // not loose words beside the breadcrumb. A step stronger under the
+        // pointer and while it has the focus or a query.
         `h-[${Math.round(scaled(HEIGHT_PT.medium))}px]`,
-        app.searchFocused() || app.query() !== "" ? "bg-surface-raised/60" : "bg-transparent hover:bg-surface-raised/50",
+        app.searchFocused() || app.query() !== "" ? "bg-surface-raised" : "bg-surface-raised/60 hover:bg-surface-raised",
       )}
       onLayout={(e) => width.set(e.bounds.size.width)}
       onFocusIn={() => app.setSearchFocused(true)}
