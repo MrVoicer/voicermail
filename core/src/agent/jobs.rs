@@ -939,6 +939,36 @@ fn refresh_page(store: &Store, page: Vec<Value>) -> Result<Vec<Value>> {
         .collect()
 }
 
+/// The jobs the app hands back, with its whole numbers integers again. NSH
+/// hands a JS number to Rust as an integer only below 9e15, a float above;
+/// `createdOrder` (nanoseconds, about 1.8e18) is always above, so validation
+/// would refuse every job the app lists. Anything not a whole, non-negative
+/// number in range is left as it is, for validation to refuse.
+fn whole_numbers(jobs: &[Value]) -> Vec<Value> {
+    jobs.iter()
+        .map(|job| {
+            let mut job = job.clone();
+            if let Some(fields) = job.as_object_mut() {
+                for key in [
+                    "created",
+                    "createdOrder",
+                    "updated",
+                    "pid",
+                    "displayVersion",
+                ] {
+                    let whole = fields.get(key).and_then(Value::as_f64).filter(|n| {
+                        n.is_finite() && *n >= 0.0 && n.fract() == 0.0 && *n < u64::MAX as f64
+                    });
+                    if let (Some(n), Some(false)) = (whole, fields.get(key).map(Value::is_u64)) {
+                        fields.insert(key.to_owned(), json!(n as u64));
+                    }
+                }
+            }
+            job
+        })
+        .collect()
+}
+
 fn bounded_projection_jobs(jobs: &[Value]) -> Result<()> {
     if jobs.len() > 40 {
         return Err("agent_invalid_jobs");
@@ -1007,16 +1037,26 @@ fn bounded_projection_jobs(jobs: &[Value]) -> Result<()> {
 
 /// Presentation projections from validated jobs; acknowledgement remains UI-owned.
 pub fn projection(params: &Value) -> Result<Value> {
-    let jobs = params["jobs"]
-        .as_array()
-        .filter(|v| v.len() <= 40)
-        .ok_or("agent_invalid_jobs")?;
+    let jobs = &whole_numbers(
+        params["jobs"]
+            .as_array()
+            .filter(|v| v.len() <= 40)
+            .ok_or("agent_invalid_jobs")?,
+    );
     bounded_projection_jobs(jobs)?;
     let before = params
         .get("before")
         .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
+        .map(|v| {
+            if v.len() > 40 {
+                Err("agent_invalid_jobs")
+            } else {
+                Ok(whole_numbers(v))
+            }
+        })
+        .transpose()?
+        .unwrap_or_default();
+    let before = before.as_slice();
     let seen = params
         .get("seenIds")
         .and_then(Value::as_array)
@@ -1350,6 +1390,59 @@ mod tests {
             p["scopesByAccount"]["a"]["draft:draft1"]["jobs"][0]["id"],
             "d"
         );
+    }
+    #[test]
+    fn projection_accepts_whole_numbers_the_app_bridge_turns_into_floats() {
+        // NSH hands a JS number to Rust as a float from 9e15 up, so a job's
+        // `createdOrder` (nanoseconds) always comes back from the app as one.
+        // Refusing it left the AI dock on "Preparing": the job had finished,
+        // but the dock never heard so.
+        let job = |id: &str, state: &str, order: f64| json!({"id":id,"accountId":"a","kind":"draft","draftKey":"k","messageIds":[],"state":state,"resultReady":state=="done","created":1797183789,"updated":1797183798,"displayVersion":2,"createdOrder":order});
+        let p = projection(&json!({"jobs":[job("old","done",1797183789108703581.0),job("new","done",1797183799108703581.0)],
+            "before":[job("old","done",1797183789108703581.0),job("new","running",1797183799108703581.0)],"accountId":"a","seenIds":[]}))
+        .unwrap();
+        let scope = &p["scopesByAccount"]["a"]["draft:k"];
+        assert_eq!(scope["jobs"][0]["id"], "new");
+        assert!(scope["jobs"][0]["createdOrder"].is_u64());
+        assert_eq!(p["finishedIds"].as_array().unwrap().len(), 2);
+        let finished: Vec<_> = p["newlyFinished"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|j| j["id"].clone())
+            .collect();
+        assert_eq!(finished, vec![json!("new")]);
+        // Every whole-number field, at the edges of what still fits a u64.
+        for key in ["created", "createdOrder", "updated", "displayVersion"] {
+            for good in [json!(-0.0), json!(18446744073709549568.0)] {
+                let mut fine = job("x", "done", 1.0);
+                fine[key] = good;
+                assert!(
+                    projection(&json!({"jobs":[fine],"accountId":"a"})).is_ok(),
+                    "{key}"
+                );
+            }
+            for bad in [
+                json!(-1.0),
+                json!(-1),
+                json!(1.5),
+                json!(18446744073709551616.0),
+                json!(f64::MAX),
+            ] {
+                let mut wrong = job("x", "done", 1.0);
+                wrong[key] = bad.clone();
+                assert!(
+                    projection(&json!({"jobs":[wrong.clone()],"accountId":"a"})).is_err(),
+                    "{key} {bad}"
+                );
+                assert!(
+                    projection(&json!({"jobs":[],"before":[wrong],"accountId":"a"})).is_err(),
+                    "before {key} {bad}"
+                );
+            }
+        }
+        let many: Vec<_> = (0..41).map(|_| job("x", "done", 1.0)).collect();
+        assert!(projection(&json!({"jobs":[],"before":many,"accountId":"a"})).is_err());
     }
     #[test]
     fn native_draft_context_matches_original_ui_oracle() {
