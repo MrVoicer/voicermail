@@ -57,6 +57,23 @@ pub struct MessageSummary {
     pub unread: bool,
     #[serde(default)]
     pub starred: bool,
+    /// How many attachments the message has; 0 when it has none or the
+    /// provider did not say.
+    #[serde(default)]
+    pub attachment_count: u64,
+    /// Up to three of them; may be empty while `attachment_count` is not.
+    #[serde(default)]
+    pub attachments: Vec<AttachmentName>,
+}
+
+/// An attachment as a list row names it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentName {
+    #[serde(default)]
+    pub filename: String,
+    #[serde(default)]
+    pub mime_type: String,
 }
 
 /// One page of a mailbox.

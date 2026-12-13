@@ -183,3 +183,35 @@ fn bounds_nodes_and_structural_expansion_but_allows_realistic_bodies() {
     );
     assert_eq!(validate_budget(&email(), true), Ok(()));
 }
+
+#[test]
+fn a_header_only_row_carries_the_attachments_jmap_lists() {
+    let mut e = email();
+    e["hasAttachment"] = json!(true);
+    e["attachments"] = json!([
+        {"partId":"1","type":"application/pdf","name":"a.pdf","disposition":"attachment"},
+        {"partId":"2","type":"image/png","name":"logo.png","cid":"logo@x","disposition":"inline"},
+        {"partId":"3","type":"image/jpeg","name":"photo.jpg","disposition":"inline"},
+        {"partId":"4","type":"text/csv","name":"b.csv"},
+        {"partId":"5","type":"application/zip"}
+    ]);
+    let mut message = to_message(&e, &roles(), false);
+    attachment_hint(&e, &mut message);
+    let summary = crate::message::content::summarize(&message, 0).unwrap();
+    assert_eq!(summary["attachmentCount"], 4);
+    assert_eq!(
+        summary["attachments"],
+        json!([{"filename":"a.pdf","mimeType":"application/pdf"},{"filename":"photo.jpg","mimeType":"image/jpeg"},{"filename":"b.csv","mimeType":"text/csv"}])
+    );
+    // `hasAttachment` alone says at least one.
+    let mut bare = email();
+    bare["hasAttachment"] = json!(true);
+    let mut message = to_message(&bare, &roles(), false);
+    attachment_hint(&bare, &mut message);
+    assert_eq!(message["attachmentCount"], 1);
+    let mut none = to_message(&email(), &roles(), false);
+    attachment_hint(&email(), &mut none);
+    assert!(none.get("attachmentCount").is_none());
+    assert!(row_properties().contains(&"attachments"));
+    assert!(!LIST_PROPERTIES.contains(&"attachments"));
+}

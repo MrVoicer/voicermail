@@ -303,6 +303,59 @@ fn date(message: &Value) -> Option<DateTime<Local>> {
         .ok()
         .map(|d| d.with_timezone(&Local))
 }
+/// A summary's short relative time (`time`) recomputed for `now` from its ISO
+/// `date`, for a prepared message shown again later.
+pub(crate) fn retime(summary: &mut Value, now: i64) {
+    let Some(date) = summary["date"]
+        .as_str()
+        .and_then(|d| DateTime::parse_from_rfc3339(d).ok())
+        .map(|d| d.with_timezone(&Local))
+    else {
+        return;
+    };
+    if summary.is_object() {
+        summary["time"] = json!(relative(Some(&date), now));
+    }
+}
+/// The largest picture attachment a cached resource keeps the bytes of, so a
+/// thumbnail never needs the network; and all of them together.
+const CACHED_PICTURE: usize = 4 * 1024 * 1024;
+const CACHED_PICTURES: usize = 8 * 1024 * 1024;
+/// A resource as the disk cache keeps it: attachment parts as locators only
+/// (`attachmentId`, size), their bytes dropped; the provider fetches a file
+/// when it is opened, saved or forwarded. Kept: every part that is not an
+/// attachment (the text, the pictures the HTML shows), and picture attachments
+/// small enough for a thumbnail, within a total.
+pub(crate) fn compact_for_cache(resource: &Value) -> Value {
+    fn walk(part: &mut Value, depth: usize, left: &mut usize, kept: &mut usize) {
+        if depth > 12 || *left == 0 {
+            return;
+        }
+        *left -= 1;
+        if let Some(children) = part["parts"].as_array_mut() {
+            for child in children {
+                walk(child, depth + 1, left, kept);
+            }
+        }
+        if text(&part["body"]["attachmentId"]).is_empty() {
+            return;
+        }
+        let size = text(&part["body"]["data"]).len() * 3 / 4;
+        let picture = text(&part["mimeType"])
+            .to_ascii_lowercase()
+            .starts_with("image/");
+        if picture && size <= CACHED_PICTURE && *kept + size <= CACHED_PICTURES {
+            *kept += size;
+            return;
+        }
+        if let Some(body) = part["body"].as_object_mut() {
+            body.remove("data");
+        }
+    }
+    let mut out = resource.clone();
+    walk(&mut out["payload"], 0, &mut 4096, &mut 0);
+    out
+}
 fn relative(date: Option<&DateTime<Local>>, now: i64) -> String {
     let Some(date) = date else {
         return String::new();
@@ -353,6 +406,216 @@ fn thread(message: &Value) -> Value {
         .collect();
     json!({"id":if text(&source["id"]).is_empty(){text(&message["threadId"]).trim()}else{text(&source["id"]).trim()},"count":ids.len(),"unread":source["unread"]==true,"flagged":source["flagged"]==true,"memberIds":ids})
 }
+/// The most attachments a list row names; `attachmentCount` says how many
+/// there are in all.
+const ROW_ATTACHMENTS: usize = 3;
+/// The longest preview a list row carries, in characters.
+const PREVIEW_CHARS: usize = 200;
+/// Whether a payload carries the message's MIME structure (a full read) and not
+/// only its headers (a list row's header-only read, which has no parts and an
+/// empty body).
+fn structured(payload: &Value) -> bool {
+    payload["parts"].as_array().is_some_and(|p| !p.is_empty())
+        || !text(&payload["body"]["attachmentId"]).is_empty()
+        || !text(&payload["body"]["data"]).is_empty()
+}
+/// One attachment as a list row names it. Sender-controlled: bounded and
+/// stripped of control characters, never interpreted.
+fn row_attachment(filename: &str, mime: &str) -> Value {
+    let filename: String = decoded_header(filename)
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(255)
+        .collect();
+    let mime: String = mime
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .take(127)
+        .collect();
+    json!({"filename":filename.trim(),"mimeType":if mime.is_empty(){"application/octet-stream"}else{&mime}})
+}
+/// The attachments a list row shows: `(count, up to three names)`. A full read
+/// counts its parts exactly as the reader lists them (`prepare`); a header-only
+/// row uses what its provider learnt without the body (`attachmentCount` and
+/// `attachments` on the resource: IMAP BODYSTRUCTURE, JMAP `attachments`,
+/// Graph `hasAttachments`), and is 0 when the provider said nothing.
+fn row_attachments(message: &Value) -> (u64, Vec<Value>) {
+    let payload = &message["payload"];
+    if structured(payload) {
+        let mut parts = Vec::new();
+        leaves(payload, 0, &mut 4096, &mut parts);
+        let named = Named {
+            message,
+            ids: std::cell::OnceCell::new(),
+        };
+        let mut count = 0;
+        let mut names = Vec::new();
+        for part in parts {
+            if text(&part["body"]["attachmentId"]).is_empty() || !attachment(part, &named) {
+                continue;
+            }
+            count += 1;
+            if names.len() < ROW_ATTACHMENTS {
+                let filename = text(&part["filename"]);
+                names.push(row_attachment(
+                    if filename.is_empty() {
+                        "attachment"
+                    } else {
+                        filename
+                    },
+                    text(&part["mimeType"]),
+                ));
+            }
+        }
+        return (count, names);
+    }
+    let names: Vec<Value> = message["attachments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|a| a.is_object())
+        .take(ROW_ATTACHMENTS)
+        .map(|a| row_attachment(text(&a["filename"]), text(&a["mimeType"])))
+        .collect();
+    let count = message["attachmentCount"]
+        .as_u64()
+        .unwrap_or(0)
+        .min(u64::from(u32::MAX))
+        .max(names.len() as u64);
+    (count, names)
+}
+/// Keeps what an earlier summary of the same message knew about its
+/// attachments when `next` knows less: a header-only refresh (Gmail metadata,
+/// a Graph row) cannot see parts a full read counted. Delivered mail never
+/// changes, so the larger count stands; a draft can lose an attachment, so a
+/// draft's newer answer always stands.
+pub(crate) fn keep_known_attachments(next: &mut Value, previous: &Value) {
+    if !next.is_object() || next["isDraft"] == true || previous["isDraft"] == true {
+        return;
+    }
+    let count = next["attachmentCount"].as_u64().unwrap_or(0);
+    let before = previous["attachmentCount"].as_u64().unwrap_or(0);
+    let names = |v: &Value| v["attachments"].as_array().map_or(0, Vec::len);
+    if before > count || (before == count && before > 0 && names(next) < names(previous)) {
+        next["attachmentCount"] = json!(before);
+        next["attachments"] = previous["attachments"].clone();
+    }
+}
+/// The text a list row previews: the message's first plain-text part, else its
+/// first HTML part read as text, collapsed and cut to `PREVIEW_CHARS`. Parts
+/// that are attachments are never previewed. Answered escaped, like a provider
+/// snippet, because `summarize` reads the snippet as HTML.
+pub(crate) fn preview(payload: &Value) -> String {
+    let mut parts = Vec::new();
+    leaves(payload, 0, &mut 4096, &mut parts);
+    let body = |kind: &str| {
+        parts
+            .iter()
+            .filter(|part| {
+                text(&part["filename"]).is_empty()
+                    && disposition(part) != "attachment"
+                    && text(&part["mimeType"])
+                        .to_ascii_lowercase()
+                        .starts_with(kind)
+            })
+            .find_map(|part| decode_part(part).ok().filter(|t| !t.trim().is_empty()))
+    };
+    if let Some(plain) = body("text/plain") {
+        return preview_text(&plain);
+    }
+    body("text/html").map_or_else(String::new, |html| preview_text(&html_preview(&html)))
+}
+/// `preview` for the raw MIME of a message that may be cut short: a list row's
+/// first few kilobytes. A part that cannot be decoded is skipped, never an
+/// error: the row only loses its preview.
+pub(crate) fn raw_preview(raw: &[u8]) -> String {
+    fn find(
+        mail: &mailparse::ParsedMail<'_>,
+        depth: usize,
+        plain: &mut Option<String>,
+        html: &mut Option<String>,
+    ) {
+        if depth > 12 || plain.is_some() {
+            return;
+        }
+        if !mail.subparts.is_empty() {
+            for child in &mail.subparts {
+                find(child, depth + 1, plain, html);
+            }
+            return;
+        }
+        let disposition = mail.get_content_disposition();
+        if disposition.disposition == mailparse::DispositionType::Attachment
+            || disposition.params.contains_key("filename")
+            || mail.ctype.params.contains_key("name")
+        {
+            return;
+        }
+        let mime = mail.ctype.mimetype.to_ascii_lowercase();
+        let slot = if mime == "text/plain" && plain.is_none() {
+            plain
+        } else if mime == "text/html" && html.is_none() {
+            html
+        } else {
+            return;
+        };
+        if let Ok(bytes) = mail.get_body_raw() {
+            let body = decode(&mail.ctype.charset, &bytes);
+            if !body.trim().is_empty() {
+                *slot = Some(body);
+            }
+        }
+    }
+    let Ok(mail) = mailparse::parse_mail(raw) else {
+        return String::new();
+    };
+    let (mut plain, mut html) = (None, None);
+    find(&mail, 0, &mut plain, &mut html);
+    match (plain, html) {
+        (Some(plain), _) => preview_text(&plain),
+        (None, Some(html)) => preview_text(&html_preview(&html)),
+        _ => String::new(),
+    }
+}
+/// HTML reduced to the words a reader sees first, for a preview: no head,
+/// style, script, comment or picture, and nothing of a block a cut-short body
+/// left open.
+fn html_preview(html: &str) -> String {
+    static RULES: OnceLock<(Regex, Regex, Regex)> = OnceLock::new();
+    let (closed, open, image) = RULES.get_or_init(|| {
+        (
+            Regex::new(r"(?is)<head[\s>].*?</head\s*>|<title[\s>].*?</title\s*>|<style[\s>].*?</style\s*>|<script[\s>].*?</script\s*>|<!--.*?-->").unwrap(),
+            Regex::new(r"(?is)<(?:head|title|style|script)[\s>]|<!--").unwrap(),
+            Regex::new(r#"(?i)<img\b(?:[^>"']|"[^"]*"|'[^']*')*>"#).unwrap(),
+        )
+    });
+    let mut out = closed.replace_all(html, " ").into_owned();
+    if let Some(found) = open.find(&out) {
+        out.truncate(found.start());
+    }
+    // A tag the cut left half written.
+    if let Some(at) = out.rfind('<')
+        && !out[at..].contains('>')
+    {
+        out.truncate(at);
+    }
+    html_to_text(&image.replace_all(&out, " "))
+}
+/// Preview text as a provider snippet carries it: collapsed, cut, and escaped
+/// so `summarize`'s HTML reading gives the same words back (`&#` split so the
+/// decoder never makes a character the text did not hold).
+fn preview_text(value: &str) -> String {
+    collapse(value)
+        .chars()
+        .take(PREVIEW_CHARS)
+        .collect::<String>()
+        .replace("&#", "& #")
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
 /// A list-row summary, with dates serialized like JSON.stringify(Date).
 pub fn summarize(message: &Value, now: i64) -> Result<Value> {
     if !message.is_object() {
@@ -363,9 +626,11 @@ pub fn summarize(message: &Value, now: i64) -> Result<Value> {
     let thread = thread(message);
     let labels = message["labelIds"].as_array().cloned().unwrap_or_default();
     let has = |s: &str| labels.iter().any(|v| v == s);
-    Ok(
-        json!({"id":text(&message["id"]),"threadId":text(&message["threadId"]),"from":address(&header(message,"From")),"replyTo":address(&header(message,"Reply-To")),"messageId":header(message,"Message-ID"),"to":addresses(&header(message,"To")),"cc":addresses(&header(message,"Cc")),"bcc":addresses(&header(message,"Bcc")),"inReplyTo":header(message,"In-Reply-To"),"subjectDirection":super::direction::resolve_subject(if subject.is_empty(){"(no subject)"}else{&subject}, super::direction::AUTO),"subject":if subject.is_empty(){"(no subject)"}else{&subject},"snippet":collapse(&html_to_text(text(&message["snippet"]))),"date":date.as_ref().map(|d|d.with_timezone(&Utc).to_rfc3339_opts(chrono::SecondsFormat::Millis,true)),"time":relative(date.as_ref(),now),"fullTime":date.as_ref().map(|d|format!("{} {}, {} {:02}:{:02}",d.format("%b"),d.day(),d.year(),d.hour(),d.minute())).unwrap_or_default(),"thread":thread,"unread":has("UNREAD")||thread["unread"]==true,"starred":has("STARRED")||thread["flagged"]==true,"important":has("IMPORTANT"),"inInbox":has("INBOX"),"inTrash":has("TRASH"),"inSpam":has("SPAM"),"isSent":has("SENT"),"isDraft":has("DRAFT"),"labelIds":labels,"sizeEstimate":number(&message["sizeEstimate"]).floor().max(0.0) as u64}),
-    )
+    let (attachment_count, attachments) = row_attachments(message);
+    let mut summary = json!({"id":text(&message["id"]),"threadId":text(&message["threadId"]),"from":address(&header(message,"From")),"replyTo":address(&header(message,"Reply-To")),"messageId":header(message,"Message-ID"),"to":addresses(&header(message,"To")),"cc":addresses(&header(message,"Cc")),"bcc":addresses(&header(message,"Bcc")),"inReplyTo":header(message,"In-Reply-To"),"subjectDirection":super::direction::resolve_subject(if subject.is_empty(){"(no subject)"}else{&subject}, super::direction::AUTO),"subject":if subject.is_empty(){"(no subject)"}else{&subject},"snippet":collapse(&html_to_text(text(&message["snippet"]))),"date":date.as_ref().map(|d|d.with_timezone(&Utc).to_rfc3339_opts(chrono::SecondsFormat::Millis,true)),"time":relative(date.as_ref(),now),"fullTime":date.as_ref().map(|d|format!("{} {}, {} {:02}:{:02}",d.format("%b"),d.day(),d.year(),d.hour(),d.minute())).unwrap_or_default(),"thread":thread,"unread":has("UNREAD")||thread["unread"]==true,"starred":has("STARRED")||thread["flagged"]==true,"important":has("IMPORTANT"),"inInbox":has("INBOX"),"inTrash":has("TRASH"),"inSpam":has("SPAM"),"isSent":has("SENT"),"isDraft":has("DRAFT"),"labelIds":labels,"sizeEstimate":number(&message["sizeEstimate"]).floor().max(0.0) as u64});
+    summary["attachmentCount"] = json!(attachment_count);
+    summary["attachments"] = json!(attachments);
+    Ok(summary)
 }
 fn disposition(part: &Value) -> String {
     part_header(part, "Content-Disposition")
@@ -419,6 +684,13 @@ fn named_content_ids(parts: &[&Value]) -> std::collections::HashSet<String> {
         named.extend(cid_references(&bytes64(data)));
     }
     named
+}
+/// Every Content-ID the message's HTML parts name with a `cid:` reference, in
+/// the form `content_id` gives: the pictures a reader shows inline.
+pub(crate) fn referenced_content_ids(message: &Value) -> std::collections::HashSet<String> {
+    let mut parts = Vec::new();
+    leaves(&message["payload"], 0, &mut 4096, &mut parts);
+    named_content_ids(&parts)
 }
 /// The pictures a message carries for its own HTML to show: every embedded
 /// image part with a Content-ID that the message's HTML names with a `cid:`
@@ -507,6 +779,16 @@ pub(crate) fn attachment_bytes(message: &Value, attachment_id: &str) -> Option<V
     }
     let data = find(&message["payload"], attachment_id, 0, &mut 4096)?;
     (data.len() <= MAX_PART_BYTES * 4 / 3 + 4).then(|| bytes64(data))
+}
+/// The base64url bytes a payload carries for one attachment locator, bounded
+/// in depth and parts.
+pub(crate) fn attachment_locator_data<'a>(payload: &'a Value, id: &str) -> Option<&'a str> {
+    let mut parts = Vec::new();
+    leaves(payload, 0, &mut 4096, &mut parts);
+    parts
+        .into_iter()
+        .find(|part| part["body"]["attachmentId"] == id)
+        .and_then(|part| part["body"]["data"].as_str())
 }
 /// A Content-ID header or a `cid:` reference reduced to the form both share.
 /// RFC 2392 percent-encodes the URL form; the header has angle brackets.

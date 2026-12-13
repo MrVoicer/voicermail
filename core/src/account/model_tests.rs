@@ -214,3 +214,28 @@ fn unified_large_list_account_collision_watermark_and_capabilities() {
     assert_eq!(snapshot["loaded"], true);
     assert_eq!(snapshot["totalUnread"], 7);
 }
+
+#[test]
+fn merges_keep_attachments_a_full_read_counted() {
+    let full = json!({"id":"a","date":"2026-09-12T10:01:00.000Z","subject":"s","snippet":"text","attachmentCount":4,"attachments":[{"filename":"a.pdf","mimeType":"application/pdf"},{"filename":"b.pdf","mimeType":"application/pdf"},{"filename":"c.pdf","mimeType":"application/pdf"}]});
+    let header = json!({"id":"a","date":"2026-09-12T10:01:00.000Z","subject":"s","snippet":"","attachmentCount":0,"attachments":[]});
+    let graph = json!({"id":"a","date":"2026-09-12T10:01:00.000Z","subject":"s","snippet":"text","attachmentCount":1,"attachments":[]});
+    for later in [&header, &graph] {
+        let detail = apply(&json!({"operation":"detailSummary","args":[full,later]})).unwrap();
+        assert_eq!(detail["attachmentCount"], 4);
+        assert_eq!(detail["attachments"], full["attachments"]);
+        assert_eq!(detail["snippet"], "text");
+        let merged =
+            apply(&json!({"operation":"mergeSearchResults","args":[[full],[later]]})).unwrap();
+        assert_eq!(merged[0]["attachmentCount"], 4);
+        assert_eq!(merged[0]["attachments"].as_array().unwrap().len(), 3);
+    }
+    // A full read that learns more wins over a header-only hint.
+    let detail = apply(&json!({"operation":"detailSummary","args":[graph,full]})).unwrap();
+    assert_eq!(detail["attachmentCount"], 4);
+    // A draft's newer answer stands.
+    let mut draft = header.clone();
+    draft["isDraft"] = json!(true);
+    let detail = apply(&json!({"operation":"detailSummary","args":[full,draft]})).unwrap();
+    assert_eq!(detail["attachmentCount"], 0);
+}

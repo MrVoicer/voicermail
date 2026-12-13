@@ -41,6 +41,15 @@ fn outgoing_matches_javascript_oracle() {
         );
     }
 }
+/// A prepared message without the summary fields this fork adds (list-row
+/// attachment chips), which the upstream JavaScript oracle does not know.
+fn upstream(mut prepared: Value) -> Value {
+    if let Some(summary) = prepared["summary"].as_object_mut() {
+        summary.remove("attachmentCount");
+        summary.remove("attachments");
+    }
+    prepared
+}
 #[test]
 fn prepared_resources_match_javascript_oracle() {
     for raw in [
@@ -54,7 +63,7 @@ fn prepared_resources_match_javascript_oracle() {
         message["snippet"] = json!("hello &amp; world");
         let now = 1789207260000;
         assert_eq!(
-            content::prepare(&message, now).unwrap(),
+            upstream(content::prepare(&message, now).unwrap()),
             oracle("prepare", &json!({"message":message,"now":now}))
         );
     }
@@ -115,7 +124,7 @@ fn prepare_decodes_encoded_words_and_legacy_bodies_like_javascript() {
     ] {
         let message = json!({"payload":{"mimeType":"text/plain","headers":[{"name":"Subject","value":subject},{"name":"From","value":"\"Jane, Example\" <jane@example.org>"},{"name":"Content-Type","value":format!("text/plain; charset={charset}")}],"body":{"data":body}},"thread":{"memberIds":[" a ",null,"",12],"unread":true},"labelIds":["INBOX"]});
         assert_eq!(
-            content::prepare(&message, 0).unwrap(),
+            upstream(content::prepare(&message, 0).unwrap()),
             oracle("prepare", &json!({"message":message,"now":0}))
         );
     }

@@ -440,6 +440,9 @@ impl Session {
         if let Ok(mut renders) = self.renders.lock() {
             renders.invalidate(account, None);
         }
+        if let Ok(mut reader) = self.reader.lock() {
+            reader.forget(account);
+        }
         let _ = tokio::task::spawn_blocking(move || {
             for method in ["cache.resourceClear", "cache.bodyClear"] {
                 let _ = crate::cache::call(method, &params);

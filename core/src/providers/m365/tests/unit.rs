@@ -525,3 +525,21 @@ fn four_requests_at_a_time_per_mailbox_and_not_for_the_whole_process() {
     assert!(slots("m365:slots-b@example.org").try_acquire().is_ok());
     drop(held);
 }
+
+#[test]
+fn a_row_with_attachments_counts_at_least_one() {
+    assert_eq!(
+        summary(json!({"hasAttachments": true}))["attachmentCount"],
+        1
+    );
+    assert_eq!(
+        summary(json!({"hasAttachments": true}))["attachments"],
+        json!([])
+    );
+    assert_eq!(
+        summary(json!({"hasAttachments": false}))["attachmentCount"],
+        0
+    );
+    assert_eq!(summary(json!({}))["attachmentCount"], 0);
+    assert!(model::ROW_SELECT.split(',').any(|f| f == "hasAttachments"));
+}

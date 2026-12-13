@@ -1911,6 +1911,11 @@ async fn root_list_and_read_use_active_account_and_safe_provider_results() {
                     "* 1 FETCH (UID 7)\r\nO1 OK snapshot\r\n".into()
                 } else if line == "O1 UID FETCH 7 (UID INTERNALDATE)\r\n" {
                     "* 1 FETCH (UID 7 INTERNALDATE \"11-Sep-2026 12:00:00 +0000\")\r\nO1 OK snapshot\r\n".into()
+                } else if read
+                    && line == "O1 UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE)\r\n"
+                {
+                    // The reader's probe: a small message is then read whole.
+                    "* 7 FETCH (UID 7 FLAGS () RFC822.SIZE 600 BODYSTRUCTURE ((\"TEXT\" \"PLAIN\" NIL NIL NIL \"7BIT\" 10 1 NIL NIL NIL NIL)(\"TEXT\" \"HTML\" NIL NIL NIL \"7BIT\" 10 1 NIL NIL NIL NIL) \"ALTERNATIVE\" (\"BOUNDARY\" \"parts\") NIL NIL NIL))\r\nO1 OK fetched\r\n".into()
                 } else if line.starts_with("O1 UID FETCH 7 (UID FLAGS ") {
                     assert!(line.contains("BODY.PEEK["));
                     assert_eq!(line.contains("BODY.PEEK[]"), read);
@@ -1934,7 +1939,7 @@ async fn root_list_and_read_use_active_account_and_safe_provider_results() {
                     panic!("unexpected read command: {line:?}");
                 };
                 writer.write_all(response.as_bytes()).await.unwrap();
-                if line.starts_with("O1 UID FETCH 7 (UID FLAGS ") {
+                if line.starts_with("O1 UID FETCH 7 (UID FLAGS ") && line.contains("BODY.PEEK[") {
                     break;
                 }
             }

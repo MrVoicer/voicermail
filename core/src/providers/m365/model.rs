@@ -192,7 +192,7 @@ impl Query {
 }
 
 /// What a listing and a header read ask Graph for: the properties `row` shows, and no body.
-pub(super) const ROW_SELECT: &str = "id,parentFolderId,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,isRead,flag,isDraft,bodyPreview";
+pub(super) const ROW_SELECT: &str = "id,parentFolderId,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,isRead,flag,isDraft,bodyPreview,hasAttachments";
 
 const HEADER_MAX: usize = 998;
 const NAME_MAX: usize = 256;
@@ -366,7 +366,7 @@ fn headers(message: &Value) -> Vec<Value> {
 /// parts. A message whose id cannot be carried is an error and the caller leaves it out.
 pub(super) fn row(message: &Value, roles: &Roles) -> Result<Value, &'static str> {
     let id = ids::encode(message["id"].as_str().ok_or("m365_invalid_response")?)?;
-    Ok(resource(
+    let mut row = resource(
         message,
         roles,
         id,
@@ -374,7 +374,13 @@ pub(super) fn row(message: &Value, roles: &Roles) -> Result<Value, &'static str>
             "partId":"","mimeType":"text/plain","filename":"","headers":headers(message),
             "body":{"size":0},"parts":[],
         }),
-    ))
+    );
+    // Graph says only whether there are attachments, not how many or which:
+    // at least one, unnamed, until a full read counts them.
+    if message["hasAttachments"].as_bool() == Some(true) {
+        row["attachmentCount"] = json!(1);
+    }
+    Ok(row)
 }
 
 /// The resource of a message with the payload the shared parser made of its MIME. The server's

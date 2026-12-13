@@ -247,7 +247,9 @@ fn merge(exact: &Value, local: &[Value]) -> Vec<Value> {
             continue;
         };
         if let Some(index) = positions.get(id) {
-            out[*index] = row.clone()
+            let mut next = row.clone();
+            crate::message::content::keep_known_attachments(&mut next, &out[*index]);
+            out[*index] = next
         } else {
             positions.insert(id.to_owned(), out.len());
             out.push(row.clone());

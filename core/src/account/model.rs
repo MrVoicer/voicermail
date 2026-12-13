@@ -400,6 +400,7 @@ fn detail(previous: &Value, summary: &Value) -> Value {
     if out["thread"]["count"] == 0 && previous["thread"]["count"].as_u64().unwrap_or(0) > 0 {
         out["thread"] = previous["thread"].clone();
     }
+    crate::message::content::keep_known_attachments(&mut out, previous);
     out
 }
 fn copy_field(out: &mut Value, source: &Value, key: &str) {
@@ -418,7 +419,9 @@ fn merge(cached: &Value, live: &Value) -> Value {
             continue;
         }
         if let Some(at) = known.get(&id) {
-            out[*at] = row.clone();
+            let mut next = row.clone();
+            crate::message::content::keep_known_attachments(&mut next, &out[*at]);
+            out[*at] = next;
         } else {
             known.insert(id, out.len());
             out.push(row.clone());

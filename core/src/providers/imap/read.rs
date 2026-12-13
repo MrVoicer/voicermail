@@ -2,6 +2,7 @@
 use super::*;
 use base64::engine::general_purpose::{STANDARD_NO_PAD, URL_SAFE_NO_PAD};
 use std::collections::{BTreeMap, BTreeSet};
+mod parts;
 mod search;
 #[derive(Clone, Debug, PartialEq)]
 enum Node {
@@ -724,26 +725,157 @@ fn flags_labels(flags: &[String], folder: &str, boxes: &Mailboxes) -> Vec<String
     }
     labels
 }
-fn snippet(payload: &Value) -> String {
-    if payload["mimeType"] == "text/plain" {
-        return payload["body"]["data"]
-            .as_str()
-            .and_then(|s| URL_SAFE_NO_PAD.decode(s).ok())
-            .map(|s| {
-                String::from_utf8_lossy(&s)
-                    .split_whitespace()
-                    .collect::<Vec<_>>()
-                    .join(" ")
-                    .chars()
-                    .take(200)
-                    .collect()
-            })
-            .unwrap_or_default();
+/// How much of a message's text a list row reads for its preview. Enough for
+/// a plain part after a MIME preamble, or the first words of most HTML.
+const PREVIEW_BYTES: usize = 4096;
+/// The list row's header fields, unchanged: the row's payload is built from
+/// these alone, so a preview never changes what a row's headers say.
+const ROW_FIELDS: &str = "FROM TO CC SUBJECT DATE MESSAGE-ID REPLY-TO LIST-UNSUBSCRIBE";
+/// What a header-only row reads besides its headers: the MIME structure (for
+/// attachments) and the head of the text with the two headers that say how to
+/// read it (for the preview). Never parsed as the message itself.
+fn row_items() -> String {
+    format!(
+        "BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS ({ROW_FIELDS})] BODY.PEEK[HEADER.FIELDS (CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.{PREVIEW_BYTES}>"
+    )
+}
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack.windows(needle.len()).any(|w| w == needle)
+}
+/// The preview of a header-only row: its Content-Type and transfer-encoding
+/// headers joined to the first `PREVIEW_BYTES` of its text. A cut body ends at
+/// its last whole line, so a base64 or quoted-printable line is never split; a
+/// part still cut short gives an empty preview, never an error.
+fn partial_preview(head: &[u8], text: &[u8]) -> String {
+    if text.is_empty() || text.eq_ignore_ascii_case(b"NIL") {
+        return String::new();
     }
-    payload["parts"]
-        .as_array()
-        .and_then(|parts| parts.iter().map(snippet).find(|text| !text.is_empty()))
-        .unwrap_or_default()
+    let text = if text.len() >= PREVIEW_BYTES {
+        text.iter()
+            .rposition(|b| *b == b'\n')
+            .map_or(text, |at| &text[..=at])
+    } else {
+        text
+    };
+    let head = if head.eq_ignore_ascii_case(b"NIL") {
+        b"".as_slice()
+    } else {
+        head.trim_ascii_end()
+    };
+    let mut raw = head.to_vec();
+    raw.extend_from_slice(if head.is_empty() {
+        b"\r\n"
+    } else {
+        b"\r\n\r\n"
+    });
+    raw.extend_from_slice(text);
+    crate::message::content::raw_preview(&raw)
+}
+/// An IMAP `nstring` as text; NIL and anything missing are empty.
+fn nstring(node: Option<&Node>) -> String {
+    match node {
+        Some(Node::Text(t)) if !t.eq_ignore_ascii_case(b"NIL") => {
+            String::from_utf8_lossy(t).into_owned()
+        }
+        _ => String::new(),
+    }
+}
+/// A BODYSTRUCTURE parameter list written back as header parameters, so
+/// mailparse reads them as it reads a header (RFC 2231 continuations and
+/// charsets included). Names that are not tokens are dropped.
+fn header_params(node: Option<&Node>) -> String {
+    let mut out = String::new();
+    for pair in node.map_or(&[][..], Node::list).as_chunks::<2>().0 {
+        let key = nstring(Some(&pair[0]));
+        if key.is_empty()
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'*' | b'-' | b'_' | b'.'))
+        {
+            continue;
+        }
+        let value: String = nstring(Some(&pair[1]))
+            .chars()
+            .filter(|c| !c.is_control())
+            .collect::<String>()
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"");
+        out.push_str(&format!("; {key}=\"{value}\""));
+    }
+    out
+}
+/// The attachments a header-only row names, read from BODYSTRUCTURE (RFC 3501
+/// §7.4.2): leaf parts with an `attachment` disposition, or a file name on a
+/// part that is not text. A picture with a Content-ID that is not an
+/// `attachment` is the HTML's own (shown inline) and is not counted. The walk
+/// is bounded in depth and parts.
+fn structure_attachments(structure: &Node) -> (u64, Vec<Value>) {
+    fn walk(
+        node: &Node,
+        depth: usize,
+        budget: &mut usize,
+        count: &mut u64,
+        names: &mut Vec<Value>,
+    ) {
+        let list = node.list();
+        if list.is_empty() || depth > 12 || *budget == 0 {
+            return;
+        }
+        *budget -= 1;
+        if matches!(list[0], Node::List(_)) {
+            for child in list.iter().take_while(|n| matches!(n, Node::List(_))) {
+                walk(child, depth + 1, budget, count, names);
+            }
+            return;
+        }
+        let kind = nstring(list.first()).to_ascii_lowercase();
+        let subtype = nstring(list.get(1)).to_ascii_lowercase();
+        let mime = format!("{kind}/{subtype}");
+        let ctype = mailparse::parse_content_type(&format!("{mime}{}", header_params(list.get(2))));
+        let content_id = nstring(list.get(3));
+        // Extension data follows the basic fields: text adds a line count,
+        // message/rfc822 an envelope, a body and a line count; then MD5, then
+        // the disposition.
+        let md5 = match (kind.as_str(), subtype.as_str()) {
+            ("text", _) => 8,
+            ("message", "rfc822" | "global") => 10,
+            _ => 7,
+        };
+        let (kind_of_disposition, disposition) = match list.get(md5 + 1) {
+            Some(Node::List(d)) if !d.is_empty() => {
+                let name = nstring(d.first()).to_ascii_lowercase();
+                let parsed = mailparse::parse_content_disposition(&format!(
+                    "{name}{}",
+                    header_params(d.get(1))
+                ));
+                (name, Some(parsed))
+            }
+            _ => (String::new(), None),
+        };
+        let filename = disposition
+            .as_ref()
+            .and_then(|d| d.params.get("filename"))
+            .or_else(|| ctype.params.get("name"))
+            .map(|name| name.trim().to_owned())
+            .unwrap_or_default();
+        let attachment = if kind_of_disposition == "attachment" {
+            true
+        } else if kind == "image" && !content_id.is_empty() {
+            false
+        } else {
+            kind != "text" && !filename.is_empty()
+        };
+        if !attachment {
+            return;
+        }
+        *count += 1;
+        if names.len() < 3 {
+            names.push(json!({"filename":if filename.is_empty(){"attachment"}else{&filename},"mimeType":mime}));
+        }
+    }
+    let (mut count, mut names) = (0, Vec::new());
+    walk(structure, 0, &mut 4096, &mut count, &mut names);
+    (count, names)
 }
 fn parse_messages(
     data: &[u8],
@@ -763,6 +895,9 @@ fn parse_messages(
         let mut date = 0i64;
         let mut size = 0u64;
         let mut raw = None;
+        let mut mime_head = None;
+        let mut text = None;
+        let mut structure = None;
         let mut i = 0;
         while i + 1 < fields.len() {
             let key = &fields[i];
@@ -784,8 +919,24 @@ fn parse_messages(
                     .ok()
                     .and_then(|s| s.parse().ok())
                     .unwrap_or(0)
+            } else if key.is("BODYSTRUCTURE") {
+                structure = Some(value)
             } else if key.text().to_ascii_uppercase().starts_with(b"BODY[") {
-                raw = Some(value.text())
+                // A header-only row fetches three sections: the row's headers
+                // (its payload), the MIME headers and the head of the text
+                // (its preview only).
+                let section = key.text().to_ascii_uppercase();
+                if section.starts_with(b"BODY[TEXT]") {
+                    text = Some(value.text())
+                } else if contains(&section, b"HEADER.FIELDS")
+                    && contains(&section, b"CONTENT-TYPE")
+                    && !contains(&section, b"SUBJECT")
+                    && !contains(&section, b"FROM")
+                {
+                    mime_head = Some(value.text())
+                } else {
+                    raw = Some(value.text())
+                }
             }
             i += 2;
         }
@@ -795,7 +946,22 @@ fn parse_messages(
         // read may carry a message with attachments larger than `MAX_MESSAGE`.
         let payload = crate::message::parse_up_to(raw, LIMIT)?;
         let id = format_id(validity, uid, folder);
-        result.push(json!({"id":id,"threadId":id,"labelIds":flags_labels(&flags,folder,boxes),"internalDate":date,"sizeEstimate":size,"snippet":if full{snippet(&payload)}else{String::new()},"payload":payload}));
+        let snippet = if full {
+            crate::message::content::preview(&payload)
+        } else {
+            text.map_or_else(String::new, |text| {
+                partial_preview(mime_head.unwrap_or_default(), text)
+            })
+        };
+        let mut message = json!({"id":id,"threadId":id,"labelIds":flags_labels(&flags,folder,boxes),"internalDate":date,"sizeEstimate":size,"snippet":snippet,"payload":payload});
+        // Only a header-only row carries the hint; a full read is counted from
+        // its parts by the summary itself.
+        if !full && let Some(structure) = structure {
+            let (count, names) = structure_attachments(structure);
+            message["attachmentCount"] = json!(count);
+            message["attachments"] = json!(names);
+        }
+        result.push(message);
     }
     Ok(result)
 }
@@ -847,29 +1013,50 @@ async fn messages(p: &Value) -> Result<Value> {
             .push(id.uid);
     }
     let full = p["full"] == true;
+    // The reader's one message, read part by part when it is large.
+    let by_parts = full && p["parts"] == true && ids.len() == 1;
     let futures = groups
         .into_iter()
         .map(|((folder, validity), uids)| async move {
             let (mut w, key) = acquire(p).await?;
             let boxes = mailboxes(&mut w, p).await?;
             select_current(&mut w, &folder, validity).await?;
+            if by_parts && let [uid] = uids[..] {
+                match parts::read(&mut w, uid, &folder, validity, &boxes).await {
+                    Ok(Some(message)) => {
+                        release(w, key).await;
+                        return Ok(vec![message]);
+                    }
+                    // Small, unusual, or a section the server refused: whole.
+                    Ok(None)
+                    | Err("imap_command_failed" | "imap_part_missing" | "invalid_message") => {}
+                    Err(error) => return Err(error),
+                }
+            }
             let set = uids
                 .iter()
                 .map(u32::to_string)
                 .collect::<Vec<_>>()
                 .join(",");
-            let section = if full {
-                ""
-            } else {
-                "HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID REPLY-TO LIST-UNSUBSCRIBE)"
+            let fetch = |items: &str| {
+                format!("UID FETCH {set} (UID FLAGS INTERNALDATE RFC822.SIZE {items})")
             };
-            let data = command(
-                &mut w,
-                &format!(
-                    "UID FETCH {set} (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[{section}])"
-                ),
-            )
-            .await?;
+            let data = if full {
+                command(&mut w, &fetch("BODY.PEEK[]")).await?
+            } else {
+                match command(&mut w, &fetch(&row_items())).await {
+                    // A server that refuses BODYSTRUCTURE or a partial
+                    // fetch still lists its mail, without previews.
+                    Err("imap_command_failed") => {
+                        command(
+                            &mut w,
+                            &fetch(&format!("BODY.PEEK[HEADER.FIELDS ({ROW_FIELDS})]")),
+                        )
+                        .await?
+                    }
+                    data => data?,
+                }
+            };
             release(w, key).await;
             tokio::task::spawn_blocking(move || {
                 parse_messages(&data, &folder, validity, full, &boxes)
@@ -963,6 +1150,13 @@ pub(super) fn validate(method: &str, p: &Value) -> Result<()> {
             message_id(string(p, "messageId")?)?;
             string(p, "attachmentId")?;
         }
+        "imap.attachments" => {
+            message_id(string(p, "messageId")?)?;
+            let ids = p["attachmentIds"].as_array().ok_or("invalid_params")?;
+            if ids.is_empty() || ids.len() > 64 || ids.iter().any(|id| id.as_str().is_none()) {
+                return Err("invalid_params");
+            }
+        }
         _ => {}
     }
     Ok(())
@@ -973,7 +1167,17 @@ pub(super) async fn call(method: &str, p: &Value) -> Result<Value> {
     {
         return search::call(p).await;
     }
+    if method == "imap.attachments" {
+        return attachments(p).await;
+    }
     if method == "imap.attachment" {
+        let wanted = string(p, "attachmentId")?;
+        if let Some(data) = attachments_by_section(p, string(p, "messageId")?, &[wanted])
+            .await?
+            .remove(wanted)
+        {
+            return Ok(json!({ "data": data }));
+        }
         let mut request = p.clone();
         request["ids"] = json!([string(p, "messageId")?]);
         request["full"] = json!(true);
@@ -1032,6 +1236,79 @@ pub(super) async fn call(method: &str, p: &Value) -> Result<Value> {
     }
     release(w, key).await;
     Ok(result)
+}
+/// Attachments of one message fetched by their sections alone, never the whole
+/// message. A locator with no section, a refused fetch, or a section that is
+/// not the file the locator named is left out for the caller to read whole.
+async fn attachments_by_section(
+    p: &Value,
+    message: &str,
+    ids: &[&str],
+) -> Result<BTreeMap<String, String>> {
+    let id = message_id(message)?;
+    if !ids.iter().any(|a| parts::attachment_section(a).is_some()) {
+        return Ok(BTreeMap::new());
+    }
+    let (mut w, key) = acquire(p).await?;
+    mailboxes(&mut w, p).await?;
+    select_current(&mut w, id.folder, id.validity).await?;
+    match parts::attachments(&mut w, id.uid, ids).await {
+        Ok(found) => {
+            release(w, key).await;
+            Ok(found.into_iter().collect())
+        }
+        Err("imap_command_failed" | "imap_invalid_response") => {
+            release(w, key).await;
+            Ok(BTreeMap::new())
+        }
+        Err(error) => Err(error),
+    }
+}
+/// `imap.attachments`: several attachments of one message (Download all) in
+/// one FETCH; any the sections cannot serve come from one whole read.
+async fn attachments(p: &Value) -> Result<Value> {
+    let message = string(p, "messageId")?;
+    let ids = p["attachmentIds"]
+        .as_array()
+        .filter(|ids| !ids.is_empty() && ids.len() <= 64)
+        .ok_or("invalid_params")?
+        .iter()
+        .map(|id| {
+            id.as_str()
+                .filter(|id| !id.is_empty() && id.len() <= 256)
+                .ok_or("invalid_params")
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let mut found = attachments_by_section(p, message, &ids).await?;
+    if ids.iter().any(|id| !found.contains_key(*id)) {
+        let mut request = p.clone();
+        request["ids"] = json!([message]);
+        request["full"] = json!(true);
+        request["progressive"] = json!(false);
+        let data = messages(&request).await?;
+        let resource = data["messages"]
+            .as_array()
+            .and_then(|v| v.first())
+            .ok_or("imap_message_missing")?;
+        for id in &ids {
+            if !found.contains_key(*id)
+                && let Some(bytes) =
+                    crate::message::content::attachment_locator_data(&resource["payload"], id)
+            {
+                found.insert((*id).to_owned(), bytes.to_owned());
+            }
+        }
+    }
+    let list = ids
+        .iter()
+        .map(|id| {
+            found
+                .get(*id)
+                .map(|data| json!({"attachmentId":id,"data":data}))
+                .ok_or("imap_attachment_missing")
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(json!({ "attachments": list }))
 }
 #[cfg(test)]
 mod tests;

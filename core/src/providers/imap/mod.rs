@@ -598,6 +598,7 @@ pub async fn call(method: &str, p: &Value) -> Result<Value> {
             | "imap.messages"
             | "imap.count"
             | "imap.attachment"
+            | "imap.attachments"
             | "imap.check"
     ) {
         return cancel::run(p, call_inner(method, p, &mut phase)).await;
@@ -711,6 +712,7 @@ async fn execute(method: &str, p: &Value, phase: &mut SendPhase) -> Result<Value
             | "imap.messages"
             | "imap.count"
             | "imap.attachment"
+            | "imap.attachments"
     ) {
         return read::call(method, p).await;
     }

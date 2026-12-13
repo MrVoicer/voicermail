@@ -373,3 +373,46 @@ fn legacy_imap_pages_expire_with_their_cursor_while_metadata_and_other_providers
     }
     assert!(store::account_store("one@example.org", &store)["queries"]["inbox|25"].is_object());
 }
+
+#[tokio::test]
+async fn attachment_fields_round_trip_through_the_disk_cache() {
+    let temp = super::super::tests::Temp::new();
+    let cache = QueryCache::at(temp.0.clone());
+    let account = "imap:one@example.org";
+    let restored = cache
+        .call("cache.queryRestore", &json!({"accountId":account}))
+        .await
+        .unwrap();
+    let files = json!([{"filename":"report.pdf","mimeType":"application/pdf"},{"filename":"a.png","mimeType":"image/png"}]);
+    let summary = json!({"id":"1.2:INBOX","subject":"Report","snippet":"See attached.","date":"2026-09-12T10:00:00.000Z","attachmentCount":5,"attachments":files});
+    let params = json!({"accountId":account,"generation":restored["generation"],"query":"folder:INBOX","limit":25,"page":{"summaries":[summary],"estimate":1,"nextPageToken":""}});
+    cache.call("cache.queryPut", &params).await.unwrap();
+    cache.call("cache.queryFlush", &params).await.unwrap();
+    let second = QueryCache::at(temp.0.clone());
+    let loaded = second
+        .call("cache.queryRestore", &json!({"accountId":account}))
+        .await
+        .unwrap();
+    let mut read = params.clone();
+    read["generation"] = loaded["generation"].clone();
+    let got = second.call("cache.queryGet", &read).await.unwrap();
+    let row = &got["summaries"][0];
+    assert_eq!(row["attachmentCount"], 5);
+    assert_eq!(row["attachments"], files);
+    assert_eq!(row["snippet"], "See attached.");
+    second.shutdown().await.unwrap();
+    cache.shutdown().await.unwrap();
+}
+
+#[test]
+fn a_header_only_row_does_not_forget_attachments_a_full_read_counted() {
+    let known = json!({"id":"m","date":"2026-09-12T10:00:00.000Z","attachmentCount":2,"attachments":[{"filename":"a.pdf","mimeType":"application/pdf"}]});
+    let header = json!({"id":"m","date":"2026-09-12T10:00:00.000Z","subject":"newer","attachmentCount":0,"attachments":[]});
+    let merged = merge(&json!([known]), &[header]);
+    assert_eq!(merged[0]["subject"], "newer");
+    assert_eq!(merged[0]["attachmentCount"], 2);
+    assert_eq!(merged[0]["attachments"], known["attachments"]);
+    // A draft's newer answer stands: it can lose an attachment.
+    let draft = json!({"id":"m","isDraft":true,"attachmentCount":0,"attachments":[]});
+    assert_eq!(merge(&json!([known]), &[draft])[0]["attachmentCount"], 0);
+}

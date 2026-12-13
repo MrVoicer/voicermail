@@ -16,7 +16,7 @@ use serde_json::Value;
 pub use accounts::{Account, Accounts};
 pub use mailboxes::Mailbox;
 pub use messages::{
-    ActResult, Address, Draft, ListQuery, MessageBody, MessagePage, MessageSummary,
+    ActResult, Address, AttachmentName, Draft, ListQuery, MessageBody, MessagePage, MessageSummary,
 };
 
 /// A backend error: the stable code the RPC replies carry

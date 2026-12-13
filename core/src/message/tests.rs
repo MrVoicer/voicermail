@@ -393,3 +393,53 @@ fn picture_signature_keeps_the_typed_signature_beside_it() {
         "{html}"
     );
 }
+
+#[test]
+fn summaries_count_attachments_from_parts_or_the_providers_hint() {
+    use serde_json::json;
+    let summarize = |m: serde_json::Value| super::content::summarize(&m, 0).unwrap();
+    // A Gmail full read: parts with an attachment locator, as the reader lists them.
+    let full = json!({"id":"g","payload":{"mimeType":"multipart/mixed","headers":[],"parts":[
+        {"mimeType":"text/plain","filename":"","body":{"size":5,"data":"aGVsbG8"}},
+        {"mimeType":"application/pdf","filename":"one.pdf","body":{"size":9,"attachmentId":"A1"}},
+        {"mimeType":"image/png","filename":"two.png","headers":[{"name":"Content-Disposition","value":"attachment"}],"body":{"size":9,"attachmentId":"A2"}},
+        {"mimeType":"text/csv","filename":"three.csv","body":{"size":9,"attachmentId":"A3"}},
+        {"mimeType":"application/zip","filename":"","headers":[{"name":"Content-Disposition","value":"attachment"}],"body":{"size":9,"attachmentId":"A4"}}
+    ]},"attachmentCount":99});
+    let summary = summarize(full);
+    assert_eq!(summary["attachmentCount"], 4, "parts win over a hint");
+    assert_eq!(
+        summary["attachments"],
+        json!([{"filename":"one.pdf","mimeType":"application/pdf"},{"filename":"two.png","mimeType":"image/png"},{"filename":"three.csv","mimeType":"text/csv"}])
+    );
+    // A Gmail metadata row has headers only and no hint: nothing known.
+    let metadata = json!({"id":"g","payload":{"mimeType":"multipart/mixed","headers":[{"name":"Subject","value":"s"}]}});
+    let summary = summarize(metadata);
+    assert_eq!(summary["attachmentCount"], 0);
+    assert_eq!(summary["attachments"], json!([]));
+    // A header-only row's hint is bounded and sanitized.
+    let hinted = json!({"id":"i","payload":{"headers":[],"body":{"size":0},"parts":[]},"attachmentCount":1,
+        "attachments":[{"filename":"a\u{0}b.pdf","mimeType":" Application/PDF "},{"filename":"b"},{"filename":"c"},{"filename":"d"},"junk"]});
+    let summary = summarize(hinted);
+    assert_eq!(summary["attachmentCount"], 3);
+    assert_eq!(
+        summary["attachments"][0],
+        json!({"filename":"ab.pdf","mimeType":"application/pdf"})
+    );
+    assert_eq!(
+        summary["attachments"][1]["mimeType"],
+        "application/octet-stream"
+    );
+    // An inline picture the HTML shows is not an attachment.
+    let html = URL_SAFE_NO_PAD.encode("<p>Hi <img src=\"cid:logo\"></p>");
+    let related = json!({"id":"r","payload":{"mimeType":"multipart/related","headers":[],"parts":[
+        {"mimeType":"text/html","filename":"","body":{"size":5,"data":html}},
+        {"mimeType":"image/png","filename":"logo.png","headers":[{"name":"Content-ID","value":"<logo>"},{"name":"Content-Disposition","value":"inline"}],"body":{"size":9,"attachmentId":"L"}}
+    ]}});
+    let summary = summarize(related);
+    assert_eq!(summary["attachmentCount"], 0);
+    assert_eq!(
+        summary["snippet"], "",
+        "a provider snippet is not invented by summarize"
+    );
+}

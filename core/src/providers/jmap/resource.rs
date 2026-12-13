@@ -36,6 +36,48 @@ pub(super) const BODY_PROPERTIES: &[&str] = &[
     "cid",
     "headers",
 ];
+/// What a header-only row asks besides `LIST_PROPERTIES`: whether the message
+/// has attachments and which (RFC 8621 §4.1.4), for the row's attachment chips.
+/// Kept out of `LIST_PROPERTIES`, which mirrors the original JS request.
+const ROW_ATTACHMENT_PROPERTIES: &[&str] = &["hasAttachment", "attachments"];
+pub(super) fn row_properties() -> Vec<&'static str> {
+    let mut properties = LIST_PROPERTIES.to_vec();
+    properties.extend(ROW_ATTACHMENT_PROPERTIES);
+    properties
+}
+/// The attachment hint of a header-only row (`attachmentCount`, up to three
+/// `attachments`), from the `attachments` and `hasAttachment` the row asked
+/// for. RFC 8621 lists a picture the HTML shows as an attachment too; one with
+/// a Content-ID that is not an `attachment` is the HTML's own and not counted.
+pub(super) fn attachment_hint(email: &Value, message: &mut Value) {
+    let parts: Vec<&Value> = array(&email["attachments"])
+        .iter()
+        .filter(|part| {
+            let kind = trim(&part["type"]).to_ascii_lowercase();
+            let disposition = trim(&part["disposition"]).to_ascii_lowercase();
+            !(kind.starts_with("image/")
+                && !trim(&part["cid"]).is_empty()
+                && disposition != "attachment")
+        })
+        .collect();
+    let mut count = parts.len() as u64;
+    if count == 0 && email["hasAttachment"] == true && array(&email["attachments"]).is_empty() {
+        count = 1;
+    }
+    if count == 0 {
+        return;
+    }
+    let names: Vec<Value> = parts
+        .iter()
+        .take(3)
+        .map(|part| {
+            let name = trim(&part["name"]);
+            json!({"filename":if name.is_empty(){"attachment".into()}else{name},"mimeType":trim(&part["type"])})
+        })
+        .collect();
+    message["attachmentCount"] = json!(count);
+    message["attachments"] = json!(names);
+}
 pub(super) fn email_get(account: &str, ids: &[String], full: bool) -> Value {
     let mut properties = LIST_PROPERTIES.to_vec();
     if full {

@@ -609,6 +609,8 @@ impl Session {
             let mut args = super::resource::email_get(&snapshot.account, chunk, full);
             if members {
                 args["properties"] = json!(MEMBER_PROPERTIES);
+            } else if !full {
+                args["properties"] = json!(super::resource::row_properties());
             }
             let result = self
                 .api(context, snapshot, json!([["Email/get", args, "0"]]), false)

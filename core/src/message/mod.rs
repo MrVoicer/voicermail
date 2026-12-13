@@ -28,6 +28,28 @@ pub fn parse_up_to(raw: &[u8], limit: usize) -> Result<Value, &'static str> {
     entity(&parsed, "", &mut budget)
 }
 
+/// One MIME entity of a message read on its own (its `.MIME` header section
+/// followed by its body), as `parse` shows it at `id` in the whole message:
+/// transfer encoding decoded, `attachmentId` `part:{id}`. For providers that
+/// fetch parts one at a time.
+pub(crate) fn parse_part(raw: &[u8], id: &str, limit: usize) -> Result<Value, &'static str> {
+    if raw.len() > limit {
+        return Err("message_too_large");
+    }
+    let parsed = mailparse::parse_mail(raw).map_err(|_| "invalid_message")?;
+    let mut budget = 4096;
+    entity(&parsed, id, &mut budget)
+}
+
+/// A header section as `parse` lists a part's headers.
+pub(crate) fn parse_headers(raw: &[u8]) -> Result<Vec<Value>, &'static str> {
+    let (headers, _) = mailparse::parse_headers(raw).map_err(|_| "invalid_message")?;
+    Ok(headers
+        .iter()
+        .map(|header| json!({"name":header.get_key(), "value":unfold_header(header.get_value_raw())}))
+        .collect())
+}
+
 pub fn request(params: &Value) -> Result<Value, &'static str> {
     let object = params.as_object().ok_or("invalid_params")?;
     if object.len() != 1 {

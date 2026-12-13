@@ -16,7 +16,7 @@ impl Session {
         for by_position in [false, true] {
             let calls = json!([
                 ["Email/query",query::query(&snapshot.account,filter.clone(),limit,token,by_position),"0"],
-                ["Email/get",{"accountId":snapshot.account,"#ids":{"resultOf":"0","name":"Email/query","path":"/ids"},"properties":super::resource::LIST_PROPERTIES},"1"],
+                ["Email/get",{"accountId":snapshot.account,"#ids":{"resultOf":"0","name":"Email/query","path":"/ids"},"properties":super::resource::row_properties()},"1"],
                 ["Thread/get",{"accountId":snapshot.account,"#ids":{"resultOf":"1","name":"Email/get","path":"/list/*/threadId"}},"2"],
                 ["Email/get",{"accountId":snapshot.account,"#ids":{"resultOf":"2","name":"Thread/get","path":"/list/*/emailIds"},"properties":MEMBER_PROPERTIES},"3"]]);
             let calls = if snapshot.limit("maxCallsInRequest", 16) < 4 {
@@ -176,6 +176,7 @@ impl Session {
             if let Some(email) = emails.iter().find(|email| email["id"] == id) {
                 super::resource::validate_budget(email, false)?;
                 let mut message = super::resource::to_message(email, &snapshot.roles, false);
+                super::resource::attachment_hint(email, &mut message);
                 if with_blocks && let Some(block) = blocks.get(&id) {
                     message["thread"] = block.clone();
                 }
@@ -212,6 +213,9 @@ impl Session {
         super::resource::validate_budget(email, params["full"] != false)?;
         let mut message =
             super::resource::to_message(email, &snapshot.roles, params["full"] != false);
+        if params["full"] == false {
+            super::resource::attachment_hint(email, &mut message);
+        }
         if let Some(block) = context.blocks.lock().map_err(|_| "session_failed")?.get(id) {
             message["thread"] = block.clone();
         }

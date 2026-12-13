@@ -155,6 +155,7 @@ pub const ALL: &[&str] = &[
     "imap.count",
     "imap.cancel",
     "imap.attachment",
+    "imap.attachments",
     "imap.modify",
     "imap.trash",
     "imap.untrash",

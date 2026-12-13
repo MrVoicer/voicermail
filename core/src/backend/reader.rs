@@ -28,7 +28,11 @@ struct Entry {
     key: String,
     prepared: Arc<Prepared>,
     bytes: usize,
+    at: Instant,
 }
+/// How long a prepared message is shown again on reopen without reading it
+/// from the provider: its body never changes, but its flags may.
+const REUSE_FOR: Duration = Duration::from_secs(15 * 60);
 struct Prepared {
     source: String,
     base: Value,
@@ -136,8 +140,33 @@ impl ReaderStore {
             key: key.clone(),
             prepared,
             bytes,
+            at: Instant::now(),
         });
         Ok(key)
+    }
+    /// The newest prepared entry of a message read in the last `REUSE_FOR`,
+    /// with its key: a reopen renders it again instead of reading the message.
+    fn reusable(&mut self, account: &str, id: &str) -> Option<(Arc<Prepared>, String)> {
+        let at = self
+            .entries
+            .iter()
+            .rposition(|v| v.account == account && v.id == id && v.at.elapsed() < REUSE_FOR)?;
+        let entry = self.entries.remove(at)?;
+        let found = (entry.prepared.clone(), entry.key.clone());
+        self.entries.push_back(entry);
+        Some(found)
+    }
+    /// Drops every prepared entry of an account, as its disk caches are.
+    pub(super) fn forget(&mut self, account: &str) {
+        let account = account.to_lowercase();
+        let bytes: usize = self
+            .entries
+            .iter()
+            .filter(|v| v.account == account)
+            .map(|v| v.bytes)
+            .sum();
+        self.entries.retain(|v| v.account != account);
+        self.bytes -= bytes;
     }
     fn get(&mut self, account: &str, id: &str, key: &str) -> Result<Arc<Prepared>, &'static str> {
         let at = self
@@ -220,7 +249,10 @@ impl Session {
             "imap" | "outlook" => {
                 let response = crate::providers::imap::call(
                     "imap.messages",
-                    &json!({"accountId":account,"ids":[id],"full":true,"progressive":false,"readOnly":true}),
+                    // A large message is read part by part: its text and the
+                    // pictures its HTML shows, attachments as locators that
+                    // `imap.attachment` fetches on their own.
+                    &json!({"accountId":account,"ids":[id],"full":true,"parts":true,"progressive":false,"readOnly":true}),
                 )
                 .await?;
                 response["messages"]
@@ -347,6 +379,39 @@ impl Session {
         let operation = async {
             registered(&account).await?;
             job.current()?;
+            // A message prepared moments ago is shown again without reading it
+            // from the provider: no body bytes cross the network on reopen.
+            let reuse = if cache_only {
+                None
+            } else {
+                self.reader
+                    .lock()
+                    .map_err(|_| "session_failed")?
+                    .reusable(&account, &id)
+            };
+            if let Some((prepared, key)) = reuse {
+                let renders = self.renders.clone();
+                let job = job.clone();
+                let (account, id, options) = (account.clone(), id.clone(), options.clone());
+                return tokio::task::spawn_blocking(move || {
+                    let mut result = render_prepared(
+                        prepared.as_ref(),
+                        &account,
+                        &id,
+                        &key,
+                        options,
+                        &renders,
+                        Some(&job.live),
+                    )?;
+                    message::content::retime(&mut result["nativeSummary"], now);
+                    message::content::retime(&mut result["nativeContent"]["summary"], now);
+                    cached_invite(&mut result, &account, &id);
+                    job.current()?;
+                    Ok(result)
+                })
+                .await
+                .map_err(|_| "worker_failed")?;
+            }
             let resource = if cache_only {
                 cache::resource::read(&account, &id).await?
             } else {
@@ -358,20 +423,25 @@ impl Session {
             };
             if !cache_only {
                 // Persistence failure does not discard a valid live read. Guarded
-                // writes cannot land after an explicit reader cancellation.
-                let _ =
-                    cache::resource::put_guarded(&account, &id, &resource, job.live.clone()).await;
+                // writes cannot land after an explicit reader cancellation. An
+                // IMAP message is kept with its attachments as locators only:
+                // `imap.attachment` fetches a file's own section when asked.
+                let kept = if account.starts_with("imap:") || account.starts_with("outlook:") {
+                    message::content::compact_for_cache(&resource)
+                } else {
+                    resource.clone()
+                };
+                let _ = cache::resource::put_guarded(&account, &id, &kept, job.live.clone()).await;
             }
             let renders = self.renders.clone();
             let store = self.reader.clone();
             let resource = Arc::new(resource);
             // The size gate the prepared message has to pass anyway, first:
             // a resource that will be refused costs no picture decoding.
-            if serde_json::to_vec(resource.as_ref())
+            let size = serde_json::to_vec(resource.as_ref())
                 .map_err(|_| "invalid_message")?
-                .len()
-                > MAX_BYTES
-            {
+                .len();
+            if size > MAX_BYTES {
                 return Err("reader_resource_too_large");
             }
             let inline = Arc::new(inline_image_data(resource.clone()).await);
@@ -379,7 +449,14 @@ impl Session {
             let job = job.clone();
             tokio::task::spawn_blocking(move || {
                 job.current()?;
-                let prepared = Arc::new(prepare_for_store(resource.clone(), &id, now, inline)?);
+                let prepared = Arc::new(prepare_for_store_sized(
+                    resource.clone(),
+                    &id,
+                    now,
+                    MAX_BYTES,
+                    inline,
+                    size,
+                )?);
                 let mut store_guard = store.lock().map_err(|_| "session_failed")?;
                 let live_guard = job.live.lock().map_err(|_| "session_failed")?;
                 if !*live_guard {
@@ -398,12 +475,7 @@ impl Session {
                     Some(&job.live),
                 )?;
                 let mut result = result;
-                if let Ok(body) =
-                    cache::call("cache.bodyRead", &json!({"accountId":account,"id":id}))
-                    && body["invite"].is_object()
-                {
-                    result["cachedInvite"] = body["invite"].clone();
-                }
+                cached_invite(&mut result, &account, &id);
                 job.current()?;
                 Ok(result)
             })
@@ -531,6 +603,14 @@ fn prepare_for_store(
 ) -> Result<Prepared, &'static str> {
     prepare_for_store_bounded(resource, id, now, MAX_BYTES, inline)
 }
+/// The invitation an earlier read of the message cached, for the reader.
+fn cached_invite(result: &mut Value, account: &str, id: &str) {
+    if let Ok(body) = cache::call("cache.bodyRead", &json!({"accountId":account,"id":id}))
+        && body["invite"].is_object()
+    {
+        result["cachedInvite"] = body["invite"].clone();
+    }
+}
 fn prepare_for_store_bounded(
     resource: Arc<Value>,
     id: &str,
@@ -538,14 +618,25 @@ fn prepare_for_store_bounded(
     limit: usize,
     inline: Arc<Value>,
 ) -> Result<Prepared, &'static str> {
+    let size = serde_json::to_vec(resource.as_ref())
+        .map_err(|_| "invalid_message")?
+        .len();
+    prepare_for_store_sized(resource, id, now, limit, inline, size)
+}
+/// `prepare_for_store_bounded` for a resource whose serialized size the
+/// caller already measured.
+fn prepare_for_store_sized(
+    resource: Arc<Value>,
+    id: &str,
+    now: i64,
+    limit: usize,
+    inline: Arc<Value>,
+    size: usize,
+) -> Result<Prepared, &'static str> {
     // Preserve the existing accepted resource limit. A pathological charset
     // expansion can make prepared text larger than its original resource; keep
     // that rare entry in its old bounded form instead of rejecting valid mail.
-    if serde_json::to_vec(resource.as_ref())
-        .map_err(|_| "invalid_message")?
-        .len()
-        > limit
-    {
+    if size > limit {
         return Err("reader_resource_too_large");
     }
     let prepared = prepare(resource.as_ref(), id, now, inline.clone())?;
@@ -866,6 +957,79 @@ mod tests {
         let mut store = ReaderStore::default();
         let key = store.put("a", "m", prepared.clone()).unwrap();
         assert!(Arc::ptr_eq(&prepared, &store.get("a", "m", &key).unwrap()));
+    }
+    #[test]
+    fn a_reopen_reuses_the_prepared_message_until_its_account_is_cleared() {
+        let prepared =
+            Arc::new(prepare_for_store(Arc::new(fixture()), "m", 0, Default::default()).unwrap());
+        let mut store = ReaderStore::default();
+        let first = store
+            .put("imap:a@example.org", "1.7:INBOX", prepared.clone())
+            .unwrap();
+        let second = store
+            .put("imap:a@example.org", "1.7:INBOX", prepared.clone())
+            .unwrap();
+        // The newest entry answers, under its own key, without a read.
+        let (found, key) = store.reusable("imap:a@example.org", "1.7:INBOX").unwrap();
+        assert!(Arc::ptr_eq(&found, &prepared));
+        assert_eq!(key, second);
+        assert_ne!(key, first);
+        assert!(store.reusable("imap:a@example.org", "1.8:INBOX").is_none());
+        assert!(store.reusable("imap:b@example.org", "1.7:INBOX").is_none());
+        store
+            .put("imap:b@example.org", "1.7:INBOX", prepared.clone())
+            .unwrap();
+        store.forget("IMAP:A@example.org");
+        assert!(store.reusable("imap:a@example.org", "1.7:INBOX").is_none());
+        assert!(
+            store
+                .get("imap:a@example.org", "1.7:INBOX", &second)
+                .is_err()
+        );
+        assert!(store.reusable("imap:b@example.org", "1.7:INBOX").is_some());
+        assert_eq!(store.bytes, prepared.bytes().unwrap());
+        // An old entry is read again from the provider.
+        store.entries[0].at = Instant::now() - REUSE_FOR;
+        assert!(store.reusable("imap:b@example.org", "1.7:INBOX").is_none());
+    }
+    #[test]
+    fn the_disk_cache_keeps_attachments_as_locators_only() {
+        let picture = "A".repeat(1000);
+        let resource = json!({"id":"m","payload":{"mimeType":"multipart/mixed","headers":[],"parts":[
+            {"mimeType":"text/plain","body":{"data":"aGk"}},
+            {"mimeType":"application/pdf","filename":"a.pdf","body":{"size":9,"data":"RklMRQ","attachmentId":"part:2"}},
+            {"mimeType":"image/png","filename":"small.png","body":{"size":750,"data":picture,"attachmentId":"part:3"}},
+            {"mimeType":"image/jpeg","filename":"big.jpg","body":{"size":6000000,"data":"A".repeat(8_000_000),"attachmentId":"part:4"}},
+            {"mimeType":"image/png","headers":[{"name":"Content-ID","value":"<logo>"}],"body":{"data":"iVBO"}}
+        ]}});
+        let kept = message::content::compact_for_cache(&resource);
+        let parts = &kept["payload"]["parts"];
+        assert_eq!(parts[0]["body"]["data"], "aGk", "text stays");
+        assert!(
+            parts[1]["body"].get("data").is_none(),
+            "a file is a locator"
+        );
+        assert_eq!(parts[1]["body"]["attachmentId"], "part:2");
+        assert_eq!(parts[1]["body"]["size"], 9);
+        assert_eq!(
+            parts[2]["body"]["data"],
+            json!(picture),
+            "a thumbnail-sized picture stays"
+        );
+        assert!(
+            parts[3]["body"].get("data").is_none(),
+            "a large picture is a locator"
+        );
+        assert_eq!(
+            parts[4]["body"]["data"], "iVBO",
+            "the HTML's own picture stays"
+        );
+        assert!(serde_json::to_vec(&kept).unwrap().len() < 4096);
+        // What the reader shows from the cache is unchanged.
+        assert_eq!(
+            message::content::prepare(&kept, 0).unwrap()["attachments"],
+            message::content::prepare(&resource, 0).unwrap()["attachments"]
+        );
     }
     #[test]
     fn prepared_expansion_keeps_old_resource_bound_and_render_parity() {

@@ -495,13 +495,16 @@ impl Session {
             let method = method.to_owned();
             let params = params.clone();
             let renders = self.renders.clone();
+            let reader = self.reader.clone();
             return tokio::task::spawn_blocking(move || {
                 let value = crate::cache::call(&method, &params)?;
                 if matches!(method.as_str(), "cache.bodyClear" | "cache.resourceClear") {
+                    let account = params["accountId"].as_str().unwrap_or("");
                     renders
                         .lock()
                         .map_err(|_| "session_failed")?
-                        .invalidate(params["accountId"].as_str().unwrap_or(""), None);
+                        .invalidate(account, None);
+                    reader.lock().map_err(|_| "session_failed")?.forget(account);
                 }
                 Ok(value)
             })

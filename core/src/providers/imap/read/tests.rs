@@ -285,7 +285,7 @@ async fn native_metadata_fetch_and_mime_parse_stay_in_backend() {
         let mut w: Wire = BufReader::new(Box::new(stream));
         greeting(&mut w).await;
         select(&mut w).await;
-        assert_eq!(line(&mut w).await.unwrap(),b"O1 UID FETCH 7,8 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID REPLY-TO LIST-UNSUBSCRIBE)])\r\n");
+        assert_eq!(line(&mut w).await.unwrap(),b"O1 UID FETCH 7,8 (UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID REPLY-TO LIST-UNSUBSCRIBE)] BODY.PEEK[HEADER.FIELDS (CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.4096>)\r\n");
         for uid in [8, 7] {
             let raw = format!("From: Test <test@example.org>\r\nSubject: Message {uid}\r\n\r\n");
             write(&mut w,format!("* {uid} FETCH (UID {uid} FLAGS (\\Flagged) RFC822.SIZE 88 BODY[HEADER.FIELDS (FROM SUBJECT)] {{{}}}\r\n{raw})\r\n",raw.len()).as_bytes()).await.unwrap();
@@ -572,4 +572,661 @@ async fn folder_page_and_continuation_expire_before_reusing_an_old_snapshot() {
         );
         peer.await.unwrap();
     }
+}
+/// One header-only FETCH row as a server answers `row_items()`.
+fn header_row(uid: u32, structure: &str, mime: &str, text: &[u8]) -> Vec<u8> {
+    let head = format!("From: Ada <ada@example.org>\r\nSubject: Row {uid}\r\n\r\n");
+    let mime = format!("{mime}\r\n\r\n");
+    [
+        format!("* {uid} FETCH (UID {uid} FLAGS (\\Seen) RFC822.SIZE 9000 BODYSTRUCTURE {structure} BODY[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID REPLY-TO LIST-UNSUBSCRIBE)] {{{}}}\r\n{head} BODY[HEADER.FIELDS (CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] {{{}}}\r\n{mime} BODY[TEXT]<0> {{{}}}\r\n", head.len(), mime.len(), text.len()).as_bytes(),
+        text,
+        b")\r\n",
+    ]
+    .concat()
+}
+const PLAIN: &str =
+    "(\"TEXT\" \"PLAIN\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 12 1 NIL NIL NIL NIL)";
+fn header_rows(data: &[u8]) -> Vec<Value> {
+    let boxes = parse_folders(b"* LIST (\\Inbox) \"/\" INBOX\r\n").unwrap();
+    parse_messages(data, "INBOX", 1, false, &boxes).unwrap()
+}
+fn summary_of(message: &Value) -> Value {
+    crate::message::content::summarize(message, 0).unwrap()
+}
+#[test]
+fn a_header_only_row_previews_its_plain_text() {
+    let rows = header_rows(&header_row(
+        1,
+        PLAIN,
+        "Content-Type: text/plain; charset=utf-8",
+        "Hello  there,\r\nsee you <soon> & bring 3 < 4.\r\n".as_bytes(),
+    ));
+    assert_eq!(rows.len(), 1);
+    // The payload is the row's headers only, exactly as before.
+    let payload = &rows[0]["payload"];
+    assert_eq!(payload["headers"].as_array().unwrap().len(), 2);
+    assert_eq!(payload["parts"], json!([]));
+    assert_eq!(payload["body"]["size"], 0);
+    let summary = summary_of(&rows[0]);
+    assert_eq!(
+        summary["snippet"],
+        "Hello there, see you <soon> & bring 3 < 4."
+    );
+    assert_eq!(summary["subject"], "Row 1");
+    assert_eq!(summary["attachmentCount"], 0);
+    assert_eq!(summary["attachments"], json!([]));
+}
+#[test]
+fn a_header_only_row_previews_html_when_there_is_no_plain_part() {
+    let html = "<!DOCTYPE html><html><head><title>Newsletter</title><style>p{color:red}</style></head><body><img src=\"cid:logo\" alt=\"Logo\"><p>Hi&nbsp;<b>Ada</b>,</p><div>Your order shipped.</div><!-- tracking --></body></html>";
+    let rows = header_rows(&header_row(
+        2,
+        "(\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 200 4 NIL NIL NIL NIL)",
+        "Content-Type: text/html; charset=utf-8",
+        html.as_bytes(),
+    ));
+    assert_eq!(
+        summary_of(&rows[0])["snippet"],
+        "Hi Ada, Your order shipped."
+    );
+    // A cut inside the head's style block leaves nothing of the CSS.
+    let cut = "<html><head><style>body{margin:0} .x{color:blue}";
+    let rows = header_rows(&header_row(
+        3,
+        PLAIN,
+        "Content-Type: text/html",
+        cut.as_bytes(),
+    ));
+    assert_eq!(summary_of(&rows[0])["snippet"], "");
+}
+#[test]
+fn a_header_only_row_previews_the_plain_alternative() {
+    let text = "This is a multi-part message in MIME format.\r\n--alt\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>HTML version</p>\r\n--alt\r\nContent-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nCaf=E9 version\r\n--alt--\r\n";
+    let rows = header_rows(&header_row(
+        4,
+        "((\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 20 1 NIL NIL NIL NIL)(\"TEXT\" \"PLAIN\" (\"CHARSET\" \"iso-8859-1\") NIL NIL \"QUOTED-PRINTABLE\" 15 1 NIL NIL NIL NIL) \"ALTERNATIVE\" (\"BOUNDARY\" \"alt\") NIL NIL NIL)",
+        "Content-Type: multipart/alternative;\r\n boundary=\"alt\"",
+        text.as_bytes(),
+    ));
+    assert_eq!(summary_of(&rows[0])["snippet"], "Café version");
+}
+#[test]
+fn a_header_only_row_previews_quoted_printable() {
+    let rows = header_rows(&header_row(
+        5,
+        PLAIN,
+        "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable",
+        b"Caf=C3=A9 au lait, a very long line that is soft=\r\n broken here.\r\n",
+    ));
+    assert_eq!(
+        summary_of(&rows[0])["snippet"],
+        "Café au lait, a very long line that is soft broken here."
+    );
+}
+#[test]
+fn a_base64_part_cut_mid_line_still_previews_and_a_broken_one_previews_nothing() {
+    use base64::engine::general_purpose::STANDARD;
+    let words = "Quarterly figures are attached. ".repeat(200);
+    let encoded = STANDARD.encode(words.as_bytes());
+    let lines: Vec<&str> = encoded
+        .as_bytes()
+        .chunks(76)
+        .map(|c| std::str::from_utf8(c).unwrap())
+        .collect();
+    let body = format!(
+        "--mix\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n--mix\r\nContent-Type: application/pdf; name=a.pdf\r\n\r\nJVBER\r\n--mix--\r\n",
+        lines.join("\r\n")
+    );
+    // The server's partial: the first PREVIEW_BYTES, cut inside a base64 line
+    // and before the part's closing boundary.
+    let partial = &body.as_bytes()[..PREVIEW_BYTES];
+    assert_ne!(partial.last(), Some(&b'\n'));
+    let rows = header_rows(&header_row(
+        6,
+        PLAIN,
+        "Content-Type: multipart/mixed; boundary=mix",
+        partial,
+    ));
+    let snippet = summary_of(&rows[0])["snippet"].as_str().unwrap().to_owned();
+    assert!(
+        snippet.starts_with("Quarterly figures are attached. Quarterly"),
+        "{snippet}"
+    );
+    assert!(snippet.chars().count() <= 200);
+    // A part whose base64 cannot be decoded (a length no quantum fits) loses
+    // its preview, never the row.
+    let broken = "QUJD".repeat(100) + "QUJ";
+    let data = [
+        header_row(
+            7,
+            PLAIN,
+            "Content-Type: text/plain\r\nContent-Transfer-Encoding: base64",
+            broken.as_bytes(),
+        ),
+        header_row(8, PLAIN, "Content-Type: text/plain", b"still here"),
+    ]
+    .concat();
+    let rows = header_rows(&data);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(summary_of(&rows[0])["snippet"], "");
+    assert_eq!(summary_of(&rows[0])["subject"], "Row 7");
+    assert_eq!(summary_of(&rows[1])["snippet"], "still here");
+    // NIL text and a missing MIME header section are no preview, not an error.
+    let nil = b"* 9 FETCH (UID 9 BODY[HEADER.FIELDS (FROM SUBJECT)] {14}\r\nSubject: x\r\n\r\n BODY[TEXT]<0> NIL)\r\n";
+    assert_eq!(header_rows(nil)[0]["snippet"], "");
+}
+#[test]
+fn a_full_read_previews_html_when_there_is_no_plain_part() {
+    let raw = "Subject: html\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<html><head><style>x{}</style></head><body><p>Only &lt;HTML&gt; here</p></body></html>";
+    let data = [
+        format!("* 1 FETCH (UID 3 BODY[] {{{}}}\r\n", raw.len()).as_bytes(),
+        raw.as_bytes(),
+        b")\r\n",
+    ]
+    .concat();
+    let boxes = parse_folders(b"* LIST (\\Inbox) \"/\" INBOX\r\n").unwrap();
+    let parsed = parse_messages(&data, "INBOX", 1, true, &boxes).unwrap();
+    assert_eq!(summary_of(&parsed[0])["snippet"], "Only <HTML> here");
+}
+fn structure(text: &str) -> (u64, Vec<Value>) {
+    let rows = nodes(format!("* 1 FETCH (UID 1 BODYSTRUCTURE {text})\r\n").as_bytes()).unwrap();
+    structure_attachments(&rows[0][3].list()[3])
+}
+#[test]
+fn bodystructure_without_attachments_counts_none() {
+    assert_eq!(structure(PLAIN), (0, vec![]));
+    let alternative = "((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 12 1 NIL NIL NIL NIL)(\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 12 1 NIL NIL NIL NIL) \"ALTERNATIVE\" (\"BOUNDARY\" \"b\") NIL NIL NIL)";
+    assert_eq!(structure(alternative), (0, vec![]));
+    // A text part with a name but no attachment disposition is body, not a file.
+    let named_text = "(\"TEXT\" \"CALENDAR\" (\"METHOD\" \"REQUEST\" \"NAME\" \"invite.ics\") NIL NIL \"7BIT\" 12 1 NIL NIL NIL NIL)";
+    assert_eq!(structure(named_text).0, 0);
+}
+#[test]
+fn bodystructure_counts_one_pdf() {
+    let mixed = format!(
+        "({PLAIN}(\"APPLICATION\" \"PDF\" (\"NAME\" \"report.pdf\") NIL NIL \"BASE64\" 1000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"report.pdf\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"b\") NIL NIL NIL)"
+    );
+    assert_eq!(
+        structure(&mixed),
+        (
+            1,
+            vec![json!({"filename":"report.pdf","mimeType":"application/pdf"})]
+        )
+    );
+}
+#[test]
+fn bodystructure_counts_every_attachment_and_names_three() {
+    let parts = [
+        "(\"APPLICATION\" \"PDF\" NIL NIL NIL \"BASE64\" 10 NIL (\"ATTACHMENT\" (\"FILENAME*\" \"utf-8''Caf%C3%A9.pdf\")) NIL NIL)",
+        "(\"IMAGE\" \"JPEG\" (\"NAME\" \"=?utf-8?B?5Zu+54mH?=.jpg\") NIL NIL \"BASE64\" 10 NIL NIL NIL NIL)",
+        "(\"TEXT\" \"CSV\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 10 1 NIL (\"attachment\" (\"filename\" \"data.csv\")) NIL NIL)",
+        "(\"APPLICATION\" \"ZIP\" (\"NAME\" \"all.zip\") NIL NIL \"BASE64\" 10 NIL NIL NIL NIL)",
+        "(\"MESSAGE\" \"RFC822\" NIL NIL NIL \"7BIT\" 10 (NIL \"Fwd\" NIL NIL NIL NIL NIL NIL NIL NIL) (\"TEXT\" \"PLAIN\" NIL NIL NIL \"7BIT\" 2 1 NIL NIL NIL NIL) 1 NIL (\"ATTACHMENT\" NIL) NIL NIL)",
+    ]
+    .concat();
+    let (count, names) = structure(&format!(
+        "({PLAIN}{parts} \"MIXED\" (\"BOUNDARY\" \"b\") NIL NIL NIL)"
+    ));
+    assert_eq!(count, 5);
+    assert_eq!(
+        names,
+        vec![
+            json!({"filename":"Café.pdf","mimeType":"application/pdf"}),
+            json!({"filename":"=?utf-8?B?5Zu+54mH?=.jpg","mimeType":"image/jpeg"}),
+            json!({"filename":"data.csv","mimeType":"text/csv"}),
+        ]
+    );
+    // The summary decodes the encoded word and reports the full count.
+    let message = json!({"id":"x","payload":{"headers":[],"body":{"size":0},"parts":[]},"attachmentCount":count,"attachments":names});
+    let summary = summary_of(&message);
+    assert_eq!(summary["attachmentCount"], 5);
+    assert_eq!(summary["attachments"][1]["filename"], "图片.jpg");
+    assert_eq!(summary["attachments"].as_array().unwrap().len(), 3);
+}
+#[test]
+fn bodystructure_leaves_out_inline_pictures_with_a_content_id() {
+    let related = format!(
+        "(({PLAIN}(\"IMAGE\" \"PNG\" (\"NAME\" \"logo.png\") \"<logo@example.org>\" NIL \"BASE64\" 100 NIL (\"INLINE\" (\"FILENAME\" \"logo.png\")) NIL NIL)(\"IMAGE\" \"GIF\" NIL \"<pixel>\" NIL \"BASE64\" 10 NIL NIL NIL NIL) \"RELATED\" (\"BOUNDARY\" \"r\") NIL NIL NIL)(\"IMAGE\" \"JPEG\" (\"NAME\" \"photo.jpg\") NIL NIL \"BASE64\" 100 NIL (\"INLINE\" (\"FILENAME\" \"photo.jpg\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
+    );
+    assert_eq!(
+        structure(&related),
+        (
+            1,
+            vec![json!({"filename":"photo.jpg","mimeType":"image/jpeg"})]
+        )
+    );
+}
+#[test]
+fn a_header_only_row_carries_its_attachments_and_a_full_read_counts_its_parts() {
+    let mixed = format!(
+        "({PLAIN}(\"APPLICATION\" \"PDF\" (\"NAME\" \"report.pdf\") NIL NIL \"BASE64\" 1000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"report.pdf\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"b\") NIL NIL NIL)"
+    );
+    let rows = header_rows(&header_row(1, &mixed, "Content-Type: multipart/mixed; boundary=b", b"--b\r\nContent-Type: text/plain\r\n\r\nSee attached.\r\n--b\r\nContent-Type: application/pdf; name=report.pdf\r\nContent-Disposition: attachment; filename=report.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0x\r\n"));
+    let summary = summary_of(&rows[0]);
+    assert_eq!(summary["snippet"], "See attached.");
+    assert_eq!(summary["attachmentCount"], 1);
+    assert_eq!(
+        summary["attachments"],
+        json!([{"filename":"report.pdf","mimeType":"application/pdf"}])
+    );
+    // The partial text never becomes a part of the row's payload.
+    assert_eq!(rows[0]["payload"]["parts"], json!([]));
+    let raw = "Subject: full\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSee attached.\r\n--b\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=report.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0x\r\n--b\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=b.png\r\nContent-Transfer-Encoding: base64\r\n\r\niVBO\r\n--b--\r\n";
+    let data = [
+        format!("* 1 FETCH (UID 3 BODY[] {{{}}}\r\n", raw.len()).as_bytes(),
+        raw.as_bytes(),
+        b")\r\n",
+    ]
+    .concat();
+    let boxes = parse_folders(b"* LIST (\\Inbox) \"/\" INBOX\r\n").unwrap();
+    let full = parse_messages(&data, "INBOX", 1, true, &boxes).unwrap();
+    assert!(full[0].get("attachmentCount").is_none());
+    let summary = summary_of(&full[0]);
+    assert_eq!(summary["snippet"], "See attached.");
+    assert_eq!(summary["attachmentCount"], 2);
+    assert_eq!(
+        summary["attachments"],
+        json!([{"filename":"report.pdf","mimeType":"application/pdf"},{"filename":"b.png","mimeType":"image/png"}])
+    );
+}
+#[tokio::test]
+async fn a_server_that_refuses_the_preview_fetch_still_lists_headers() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let peer = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut w: Wire = BufReader::new(Box::new(stream));
+        greeting(&mut w).await;
+        select(&mut w).await;
+        assert!(
+            line(&mut w)
+                .await
+                .unwrap()
+                .starts_with(b"O1 UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE ")
+        );
+        write(&mut w, b"O1 BAD unsupported\r\n").await.unwrap();
+        assert_eq!(line(&mut w).await.unwrap(),b"O1 UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID REPLY-TO LIST-UNSUBSCRIBE)])\r\n");
+        let raw = "Subject: Plain\r\n\r\n";
+        write(&mut w, format!("* 7 FETCH (UID 7 FLAGS () BODY[HEADER.FIELDS (SUBJECT)] {{{}}}\r\n{raw})\r\nO1 OK fetched\r\n", raw.len()).as_bytes()).await.unwrap();
+    });
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    assert_eq!(
+        result["messages"][0]["payload"]["headers"][0]["value"],
+        "Plain"
+    );
+    assert_eq!(result["messages"][0]["snippet"], "");
+    peer.await.unwrap();
+}
+
+// ---- reading large messages part by part
+
+fn literal(bytes: &[u8]) -> Vec<u8> {
+    [format!("{{{}}}\r\n", bytes.len()).as_bytes(), bytes].concat()
+}
+/// A FETCH reply naming each section with its bytes.
+fn sections_reply(uid: u32, sections: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out = format!("* 1 FETCH (UID {uid}").into_bytes();
+    for (name, bytes) in sections {
+        out.extend_from_slice(format!(" BODY[{name}] ").as_bytes());
+        out.extend(literal(bytes));
+    }
+    out.extend_from_slice(b")\r\nO1 OK fetched\r\n");
+    out
+}
+/// A server that greets, then answers each expected command line in order and
+/// fails the test on any other.
+async fn scripted(steps: Vec<(String, Vec<u8>)>) -> (u16, tokio::task::JoinHandle<()>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let peer = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut w: Wire = BufReader::new(Box::new(stream));
+        greeting(&mut w).await;
+        for (expected, reply) in steps {
+            let got = line(&mut w).await.unwrap();
+            assert_eq!(String::from_utf8_lossy(&got), format!("O1 {expected}\r\n"));
+            write(&mut w, &reply).await.unwrap();
+        }
+    });
+    (port, peer)
+}
+fn select_step() -> (String, Vec<u8>) {
+    (
+        "SELECT \"INBOX\"".into(),
+        b"* OK [UIDVALIDITY 1] valid\r\nO1 OK selected\r\n".to_vec(),
+    )
+}
+fn first_round(size: u64, structure: &str) -> (String, Vec<u8>) {
+    (
+        "UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE)".into(),
+        format!("* 1 FETCH (UID 7 FLAGS (\\Seen) INTERNALDATE \"11-Sep-2026 12:00:00 +0000\" RFC822.SIZE {size} BODYSTRUCTURE {structure})\r\nO1 OK fetched\r\n").into_bytes(),
+    )
+}
+/// multipart/mixed: a text/html alternative, then ten 2 MB JPEGs (2..=11).
+fn photos() -> String {
+    let jpegs: String = (2..=11)
+        .map(|n| format!("(\"IMAGE\" \"JPEG\" (\"NAME\" \"{n}.jpg\") NIL NIL \"BASE64\" 2000000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"{n}.jpg\")) NIL NIL)"))
+        .collect();
+    format!(
+        "(((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"utf-8\") NIL NIL \"QUOTED-PRINTABLE\" 28 1 NIL NIL NIL NIL)(\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"BASE64\" 28 1 NIL NIL NIL NIL) \"ALTERNATIVE\" (\"BOUNDARY\" \"a\") NIL NIL NIL){jpegs} \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
+    )
+}
+const PHOTOS_HEADER: &[u8] = b"From: Ada <ada@example.org>\r\nSubject: Photos\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n";
+fn jpeg_head(n: u32) -> Vec<u8> {
+    format!("Content-Type: image/jpeg; name=\"{n}.jpg\"\r\nContent-Disposition: attachment; filename=\"{n}.jpg\"\r\nContent-Transfer-Encoding: base64\r\n\r\n").into_bytes()
+}
+#[tokio::test]
+async fn a_large_message_reads_its_text_and_lists_attachments_without_their_bytes() {
+    let html = base64::engine::general_purpose::STANDARD.encode("<p>Café photos</p>");
+    let heads: Vec<(String, Vec<u8>)> = (2..=11)
+        .map(|n| (format!("{n}.MIME"), jpeg_head(n)))
+        .collect();
+    let mut second: Vec<(&str, &[u8])> = vec![
+        ("HEADER", PHOTOS_HEADER),
+        ("1.MIME", b"Content-Type: multipart/alternative; boundary=a\r\n\r\n"),
+        ("1.1.MIME", b"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"),
+        ("1.2.MIME", b"Content-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"),
+    ];
+    second.extend(heads.iter().map(|(k, v)| (k.as_str(), v.as_slice())));
+    second.push(("1.1", b"Caf=C3=A9 photos attached.\r\n"));
+    second.push(("1.2", html.as_bytes()));
+    let mime: String = (2..=11).map(|n| format!(" BODY.PEEK[{n}.MIME]")).collect();
+    let structure_round = (
+        "UID FETCH 7 (UID BODYSTRUCTURE)".to_owned(),
+        format!(
+            "* 1 FETCH (UID 7 BODYSTRUCTURE {})\r\nO1 OK fetched\r\n",
+            photos()
+        )
+        .into_bytes(),
+    );
+    let steps = vec![
+        select_step(),
+        first_round(20_000_000, &photos()),
+        // Every MIME header and the two text parts; not one byte of a JPEG.
+        (
+            format!(
+                "UID FETCH 7 (UID BODY.PEEK[HEADER] BODY.PEEK[1.MIME] BODY.PEEK[1.1.MIME] BODY.PEEK[1.2.MIME]{mime} BODY.PEEK[1.1] BODY.PEEK[1.2])"
+            ),
+            sections_reply(7, &second),
+        ),
+        // One attachment: its section only, from the pooled connection.
+        select_step(),
+        structure_round.clone(),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[3.MIME] BODY.PEEK[3])".into(),
+            sections_reply(7, &[("3.MIME", &jpeg_head(3)), ("3", b"/9j/AAAA\r\n")]),
+        ),
+        // Download all: each attachment fetched once, in batches under the
+        // response bound (twelve 2 MB parts to a 24 MB batch).
+        select_step(),
+        structure_round,
+        (
+            "UID FETCH 7 (UID BODY.PEEK[2.MIME] BODY.PEEK[2] BODY.PEEK[4.MIME] BODY.PEEK[4])"
+                .into(),
+            sections_reply(
+                7,
+                &[
+                    ("2.MIME", &jpeg_head(2)),
+                    ("2", b"AAEC"),
+                    ("4.MIME", &jpeg_head(4)),
+                    ("4", b"AwQF"),
+                ],
+            ),
+        ),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    p["progressive"] = json!(false);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    let resource = &result["messages"][0];
+    assert_eq!(resource["id"], "1.7:INBOX");
+    assert_eq!(resource["sizeEstimate"], 20_000_000);
+    assert_eq!(resource["snippet"], "Café photos attached.");
+    let prepared = crate::message::content::prepare(resource, 0).unwrap();
+    assert_eq!(prepared["body"]["text"], "Café photos attached.\n");
+    assert_eq!(prepared["html"], "<p>Café photos</p>");
+    assert_eq!(prepared["summary"]["subject"], "Photos");
+    assert_eq!(prepared["summary"]["attachmentCount"], 10);
+    let files = prepared["attachments"].as_array().unwrap();
+    assert_eq!(files.len(), 10);
+    for (file, n) in files.iter().zip(2..) {
+        assert_eq!(file["attachmentId"], format!("part:{n}"));
+        assert_eq!(file["filename"], format!("{n}.jpg"));
+        assert_eq!(file["mimeType"], "image/jpeg");
+        assert_eq!(file["size"], 1_500_000);
+    }
+    assert!(
+        resource["payload"]["parts"][1]["body"]
+            .get("data")
+            .is_none()
+    );
+    let mut one = params(port);
+    one["messageId"] = json!("1.7:INBOX");
+    one["attachmentId"] = json!("part:3");
+    let data = super::super::call("imap.attachment", &one).await.unwrap();
+    assert_eq!(data, json!({"data":"_9j_AAAA"}));
+    let mut all = params(port);
+    all["messageId"] = json!("1.7:INBOX");
+    all["attachmentIds"] = json!(["part:2", "part:4", "part:2"]);
+    let data = super::super::call("imap.attachments", &all).await.unwrap();
+    assert_eq!(
+        data,
+        json!({"attachments":[{"attachmentId":"part:2","data":"AAEC"},{"attachmentId":"part:4","data":"AwQF"},{"attachmentId":"part:2","data":"AAEC"}]})
+    );
+    peer.await.unwrap();
+}
+#[test]
+fn attachment_batches_stay_under_the_response_bound() {
+    let mb = 1024 * 1024;
+    let sizes: std::collections::HashMap<String, u64> = [
+        ("2", 10 * mb),
+        ("3", 10 * mb),
+        ("4", 10 * mb),
+        ("5", 30 * mb),
+        ("6", mb),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v))
+    .collect();
+    assert_eq!(
+        parts::batches(&["2", "3", "4", "5", "6", "7"], &sizes),
+        vec![vec!["2", "3"], vec!["4"], vec!["5"], vec!["6"], vec!["7"]],
+        "a part over a batch, or of unknown size, goes alone"
+    );
+}
+#[tokio::test]
+async fn a_text_section_the_server_leaves_out_reads_the_message_whole() {
+    let structure = format!(
+        "({PLAIN}(\"APPLICATION\" \"PDF\" (\"NAME\" \"a.pdf\") NIL NIL \"BASE64\" 3000000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"a.pdf\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
+    );
+    let raw = b"Subject: whole\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nthe text\r\n--m--\r\n";
+    let mut whole = b"* 1 FETCH (UID 7 FLAGS () RFC822.SIZE 3000000 BODY[] ".to_vec();
+    whole.extend(literal(raw));
+    whole.extend_from_slice(b")\r\nO1 OK fetched\r\n");
+    let steps = vec![
+        select_step(),
+        first_round(3_000_000, &structure),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[HEADER] BODY.PEEK[1.MIME] BODY.PEEK[2.MIME] BODY.PEEK[1])".into(),
+            sections_reply(7, &[
+                ("HEADER", b"Subject: whole\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n"),
+                ("1.MIME", b"Content-Type: text/plain\r\n\r\n"),
+                ("2.MIME", b"Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=a.pdf\r\n\r\n"),
+            ]),
+        ),
+        ("UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[])".into(), whole),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    assert_eq!(result["messages"][0]["snippet"], "the text");
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn a_large_message_fetches_only_the_pictures_its_html_names() {
+    let structure = "(((\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 60 1 NIL NIL NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<logo@x>\" NIL \"BASE64\" 100 NIL (\"INLINE\" NIL) NIL NIL)(\"IMAGE\" \"JPEG\" (\"NAME\" \"photo.jpg\") \"<photo@x>\" NIL \"BASE64\" 2000000 NIL (\"INLINE\" (\"FILENAME\" \"photo.jpg\")) NIL NIL) \"RELATED\" (\"BOUNDARY\" \"r\") NIL NIL NIL)(\"APPLICATION\" \"PDF\" (\"NAME\" \"big.pdf\") NIL NIL \"BASE64\" 3000000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"big.pdf\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)";
+    let logo_head = b"Content-Type: image/png\r\nContent-ID: <logo@x>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n";
+    let photo_head = b"Content-Type: image/jpeg; name=photo.jpg\r\nContent-ID: <photo@x>\r\nContent-Disposition: inline; filename=photo.jpg\r\nContent-Transfer-Encoding: base64\r\n\r\n";
+    let steps = vec![
+        select_step(),
+        first_round(5_000_000, structure),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[HEADER] BODY.PEEK[1.MIME] BODY.PEEK[1.1.MIME] BODY.PEEK[1.2.MIME] BODY.PEEK[1.3.MIME] BODY.PEEK[2.MIME] BODY.PEEK[1.1])".into(),
+            sections_reply(7, &[
+                ("HEADER", b"Subject: Logo\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n"),
+                ("1.MIME", b"Content-Type: multipart/related; boundary=r\r\n\r\n"),
+                ("1.1.MIME", b"Content-Type: text/html; charset=utf-8\r\n\r\n"),
+                ("1.2.MIME", logo_head),
+                ("1.3.MIME", photo_head),
+                ("2.MIME", b"Content-Type: application/pdf; name=big.pdf\r\nContent-Disposition: attachment; filename=big.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n"),
+                ("1.1", b"<p>Hello <img src=\"cid:logo@x\"></p>"),
+            ]),
+        ),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[1.2])".into(),
+            sections_reply(7, &[("1.2", b"iVBORw==")]),
+        ),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    let resource = &result["messages"][0];
+    let inline = crate::message::content::inline_images(resource);
+    assert_eq!(
+        inline,
+        vec![("logo@x".to_owned(), vec![0x89, b'P', b'N', b'G'])]
+    );
+    let prepared = crate::message::content::prepare(resource, 0).unwrap();
+    let names: Vec<_> = prepared["attachments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| (a["filename"].clone(), a["attachmentId"].clone()))
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            (json!("photo.jpg"), json!("part:1.3")),
+            (json!("big.pdf"), json!("part:2"))
+        ]
+    );
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn a_small_message_is_still_read_whole() {
+    let raw = b"Subject: small\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nhi\r\n--m--\r\n";
+    let mut whole = b"* 1 FETCH (UID 7 FLAGS () RFC822.SIZE 90 BODY[] ".to_vec();
+    whole.extend(literal(raw));
+    whole.extend_from_slice(b")\r\nO1 OK fetched\r\n");
+    let steps = vec![
+        select_step(),
+        first_round(
+            90,
+            &format!("({PLAIN} \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"),
+        ),
+        (
+            "UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[])".into(),
+            whole,
+        ),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    assert_eq!(result["messages"][0]["snippet"], "hi");
+    peer.await.unwrap();
+}
+fn structure_of(text: &str) -> Option<parts::Part> {
+    let rows = nodes(format!("* 1 FETCH (UID 1 BODYSTRUCTURE {text})\r\n").as_bytes()).unwrap();
+    parts::structure(&rows[0][3].list()[3])
+}
+#[test]
+fn a_forward_is_one_attachment_whose_inner_files_are_never_fetched() {
+    let forward = format!(
+        "({PLAIN}(\"MESSAGE\" \"RFC822\" (\"NAME\" \"Fwd.eml\") NIL NIL \"7BIT\" 16000000 (NIL \"Trip\" NIL NIL NIL NIL NIL NIL NIL NIL) ((\"IMAGE\" \"JPEG\" (\"NAME\" \"a.jpg\") NIL NIL \"BASE64\" 8000000 NIL (\"ATTACHMENT\" NIL) NIL NIL)(\"IMAGE\" \"JPEG\" (\"NAME\" \"b.jpg\") NIL NIL \"BASE64\" 8000000 NIL (\"ATTACHMENT\" NIL) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"f\") NIL NIL NIL) 200000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"Fwd.eml\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
+    );
+    let root = structure_of(&forward).unwrap();
+    assert_eq!(
+        parts::sections_of(&root),
+        vec![
+            ("".into(), "multipart/mixed".into()),
+            ("1".into(), "text/plain".into()),
+            ("2".into(), "message/rfc822".into()),
+        ]
+    );
+    assert!(!root.needs_whole());
+    let sections: std::collections::HashMap<String, Vec<u8>> = [
+        ("HEADER", &b"Subject: Fwd: Trip\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n"[..]),
+        ("1.MIME", b"Content-Type: text/plain; charset=utf-8\r\n\r\n"),
+        ("1", b"See the forwarded mail."),
+        ("2.MIME", b"Content-Type: message/rfc822; name=Fwd.eml\r\nContent-Disposition: attachment; filename=Fwd.eml\r\n\r\n"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_vec()))
+    .collect();
+    let payload = parts::payload(&root, &sections).unwrap();
+    let prepared =
+        crate::message::content::prepare(&json!({"id":"x","payload":payload}), 0).unwrap();
+    assert_eq!(prepared["body"]["text"], "See the forwarded mail.");
+    assert_eq!(
+        prepared["attachments"],
+        json!([{"filename":"Fwd.eml","mimeType":"message/rfc822","size":16000000,"attachmentId":"part:2"}])
+    );
+    // The same message read whole names the forward with the same locator,
+    // so ids handed out before resolve to the same section.
+    let raw = "Subject: Fwd: Trip\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSee the forwarded mail.\r\n--m\r\nContent-Type: message/rfc822; name=Fwd.eml\r\nContent-Disposition: attachment; filename=Fwd.eml\r\n\r\nSubject: Trip\r\nContent-Type: multipart/mixed; boundary=f\r\n\r\n--f\r\nContent-Type: image/jpeg; name=a.jpg\r\nContent-Disposition: attachment\r\n\r\nAAAA\r\n--f--\r\n\r\n--m--\r\n";
+    let whole = crate::message::parse(raw.as_bytes()).unwrap();
+    let whole = crate::message::content::prepare(&json!({"id":"x","payload":whole}), 0).unwrap();
+    assert_eq!(whole["attachments"][0]["attachmentId"], "part:2");
+    assert_eq!(parts::attachment_section("part:2"), Some("2"));
+}
+#[test]
+fn whole_message_ids_map_onto_imap_sections() {
+    // The photos fixture read whole: every locator is the part's IMAP section.
+    let raw = "Subject: Photos\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: multipart/alternative; boundary=a\r\n\r\n--a\r\nContent-Type: text/plain\r\n\r\nhi\r\n--a\r\nContent-Type: text/html\r\n\r\n<p>hi</p>\r\n--a--\r\n--m\r\nContent-Type: image/jpeg; name=2.jpg\r\nContent-Disposition: attachment; filename=2.jpg\r\n\r\nAAAA\r\n--m\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=x.pdf\r\n\r\nAAAA\r\n--m--\r\n";
+    let whole = crate::message::parse(raw.as_bytes()).unwrap();
+    assert_eq!(whole["parts"][0]["parts"][1]["partId"], "1.2");
+    assert_eq!(whole["parts"][1]["body"]["attachmentId"], "part:2");
+    assert_eq!(whole["parts"][2]["body"]["attachmentId"], "part:3");
+    assert_eq!(parts::attachment_section("part:1.2"), Some("1.2"));
+    for bad in [
+        "part:",
+        "part:0",
+        "part:1..2",
+        "part:a",
+        "2",
+        "part:1.2.",
+        "part:01",
+    ] {
+        assert_eq!(parts::attachment_section(bad), None, "{bad}");
+    }
+}
+#[test]
+fn single_part_invitations_and_signed_mail_are_read_whole() {
+    assert!(
+        structure_of(PLAIN).is_none(),
+        "a single part has nothing to leave out"
+    );
+    let invite = format!(
+        "({PLAIN}(\"TEXT\" \"CALENDAR\" (\"METHOD\" \"REQUEST\") NIL NIL \"7BIT\" 10 1 NIL NIL NIL NIL) \"ALTERNATIVE\" (\"BOUNDARY\" \"a\") NIL NIL NIL)"
+    );
+    assert!(structure_of(&invite).unwrap().needs_whole());
+    let signed = format!(
+        "({PLAIN}(\"APPLICATION\" \"PKCS7-SIGNATURE\" NIL NIL NIL \"BASE64\" 10 NIL NIL NIL NIL) \"SIGNED\" (\"BOUNDARY\" \"s\") NIL NIL NIL)"
+    );
+    assert!(structure_of(&signed).unwrap().needs_whole());
+    assert!(structure_of("(\"TEXT\")").is_none());
 }
