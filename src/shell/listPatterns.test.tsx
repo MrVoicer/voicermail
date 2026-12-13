@@ -147,3 +147,28 @@ test("the layout button also sets the message list: Compact from the header", as
   await app.press("id:list-density-comfortable");
   await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? 0) >= tall - 1);
 });
+
+test("after clicking a mailbox the arrows walk its messages, not the sidebar", async () => {
+  const app = await openApp();
+  await app.press("id:mailbox-inbox");
+  await app.press("id:message-row-0");
+  await app.press("id:mailbox-inbox");
+  await app.keyboard.press("Down");
+  const moved = () => [0, 1, 2].some((i) => app.accessibility("id:message-row-" + i)?.selected === true);
+  await app.waitUntil(() => moved() || app.accessibility("id:mailbox-unread")?.selected === true);
+  expect(moved()).toBe(true);
+  expect(app.accessibility("id:mailbox-unread")?.selected).not.toBe(true);
+  expect(app.accessibility("id:mailbox-inbox")?.selected).toBe(true);
+});
+
+test("with no reading pane the list is one line a message, whatever the density", async () => {
+  const app = await openApp();
+  const tall = app.layout("id:message-row-1")!.height;
+  await app.press("id:reading-pane");
+  await app.press("id:reading-pane-off");
+  await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? tall) < tall * 0.6);
+  await app.press("id:reading-pane");
+  expect(app.shows("id:list-density-compact")).toBe(false);
+  await app.press("id:reading-pane-right");
+  await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? 0) >= tall - 1);
+});

@@ -23,7 +23,9 @@ import { listStore } from "./store";
 
 /** Compact rows: the setting, never on a touch screen (a finger needs the
  * three-line target). */
-export const compactRows = (): boolean => prefs.listDensity() === "compact" && !touchUI();
+/** One line per message: chosen (Compact), or with no reading pane, where
+ * the list has the window's width and a message opens in its place. */
+export const compactRows = (): boolean => !touchUI() && (prefs.listDensity() === "compact" || prefs.readingPane() === "off");
 
 /** What the core knows of a message's attachments: a count, and up to
  * three names. */

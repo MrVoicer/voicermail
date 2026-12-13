@@ -188,7 +188,9 @@ function ReadingPaneMenu() {
       </Each>
       {/* The list's rows beside where it reads: one line a message pairs
           with a pane below or none (the list then has the whole width). */}
-      <If when={!touchUI()}>
+      {/* With no pane the list is one line a message (as a full-width list
+          reads); the choice is for a list beside or above the reader. */}
+      <If when={!touchUI() && prefs.readingPane() !== "off"}>
         <MenuSeparator />
         <MenuLabel label="Message list" />
         <Each of={[...LIST_DENSITIES]} key={(d) => d}>
