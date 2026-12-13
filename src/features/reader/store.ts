@@ -275,9 +275,13 @@ function open(id: string) {
       accountId: at.accountId, id: at.sourceId, requestId, cacheOnly: cached, now: Date.now(), options,
     }).then((resource) => {
       if (!current()) return;
-      if (resource && resource.nativeContent) apply(resource, cached, options.allowRemoteImages, mine);
+      const hit = !!(resource && resource.nativeContent);
+      if (hit) apply(resource, cached, options.allowRemoteImages, mine);
       else if (!cached) failed(mine);
-      if (cached) read(false);
+      // An IMAP message is fixed by its UID (and the folder's UIDVALIDITY):
+      // a cached copy is the message, so a reopen asks the server nothing.
+      // Its flags come with the list, not the body.
+      if (cached && !(hit && IMMUTABLE_BODIES.has(at.provider))) read(false);
       else loading.set(false);
     }, () => {
       if (!current()) return;
@@ -288,6 +292,9 @@ function open(id: string) {
   read(true);
   markOpenRead();
 }
+
+/** Providers whose message bodies never change once stored. */
+const IMMUTABLE_BODIES = new Set(["imap", "outlook"]);
 
 function failed(mine: number) {
   if (mine !== serial) return;
