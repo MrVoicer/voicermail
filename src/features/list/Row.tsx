@@ -125,7 +125,7 @@ export function MessageRow(props: MessageRowProps) {
           class={cx("flex-row items-end gap-3", sizedBox("px-[21px]", "px", 21), sizedBox("pb-[7px]", "pb", 7))}
           style={{ height: scaled(HEADING_PT) }}
         >
-          <Text role="header" class={cx(TYPE.xs, "uppercase tracking-[0.08em] font-semibold text-muted-foreground")}>{heading()}</Text>
+          <Text role="header" class={cx(TYPE.xs, "uppercase tracking-[0.08em] font-semibold text-primary")}>{heading()}</Text>
           <View class={cx("flex-1 border-b", LINE.divider)} style={{ marginBottom: scaled(6) }} />
         </View>
         <MessageRowBody {...props} />
@@ -164,7 +164,7 @@ function MessageRowBody(props: MessageRowProps) {
     <View testID={"message-row-" + props.index() + "-attachments"} class="flex-row items-center gap-1.5 flex-1 min-w-0"
       accessibilityLabel={files().count === 1 ? "1 attachment" : files().count + " attachments"}>
       <If when={files().files.length > 0} else={<Chip icon="attachment" text={files().count === 1 ? "1 attachment" : files().count + " attachments"} />}>
-        {files().files.slice(0, 2).map((f) => <Chip icon={fileIcon(f.mimeType)} text={M.middleEllipsis(f.filename, 18)} maxWidth={scaled(180)} />)}
+        {files().files.slice(0, 2).map((f) => <Chip icon={fileIcon(f.mimeType)} text={M.middleEllipsis(f.filename, 22)} maxWidth={scaled(180)} />)}
         <If when={files().count > Math.min(2, files().files.length)}>
           <Chip fixed text={"+" + (files().count - Math.min(2, files().files.length))} />
         </If>

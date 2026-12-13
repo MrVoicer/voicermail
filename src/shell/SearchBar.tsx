@@ -133,11 +133,12 @@ export function SearchBar(props: SearchBarProps = {}) {
       class={cx(
         // The magnifier on the list rows' text spine (16pt into the box, which
         // starts on their selection fill); its words the usual 9pt after it.
-        "flex-row items-center pr-1 border border-transparent focus-within:border-primary",
+        "flex-row items-center pr-1 border border-border focus-within:border-primary",
         sizedBox("pl-[15px]", "pl", 15),
         RADIUS,
         // One control height across the header (the toolbar buttons are medium),
-        // on a soft fill at rest, as Gmail's search bar: a field to type in,
+        // on a soft fill and a border at rest (the border is what shows it on
+        // themes whose raised fill is close to the bar), as Gmail's search bar: a field to type in,
         // not loose words beside the breadcrumb. A step stronger under the
         // pointer and while it has the focus or a query.
         `h-[${Math.round(scaled(HEIGHT_PT.medium))}px]`,
