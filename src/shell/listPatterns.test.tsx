@@ -135,3 +135,15 @@ test("Mark as read: Manually leaves an opened message unread; When opened marks 
   await app.press("id:settings-mark-read >> text:When opened");
   await app.keyboard.press("escape");
 });
+
+test("the layout button also sets the message list: Compact from the header", async () => {
+  const app = await openApp();
+  const tall = app.layout("id:message-row-1")!.height;
+  await app.press("id:reading-pane");
+  await app.waitFor("id:list-density-compact");
+  await app.press("id:list-density-compact");
+  await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? tall) < tall * 0.6);
+  await app.press("id:reading-pane");
+  await app.press("id:list-density-comfortable");
+  await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? 0) >= tall - 1);
+});

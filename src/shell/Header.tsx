@@ -5,8 +5,8 @@
 import { cleanup, signal, Text, View, type JSX } from "nsh";
 import { app } from "../app/store";
 import { hasCommand, keyReport, runCommand } from "../keys/commands";
-import { Button, cx, LINE, MenuButton, MenuItem, MenuLabel, scaled, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
-import { prefs, READING_PANES, type ReadingPane } from "../app/prefs";
+import { Button, cx, LINE, MenuButton, MenuItem, MenuLabel, MenuSeparator, touchUI, scaled, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
+import { LIST_DENSITIES, prefs, READING_PANES, type ListDensity, type ReadingPane } from "../app/prefs";
 import { AppMenu } from "./AppMenu";
 import type { Mode } from "./layout";
 import { releaseSearchFocus, SearchBar } from "./SearchBar";
@@ -167,12 +167,13 @@ export function Header(props: HeaderProps) {
 }
 
 export const PANE_LABEL: Record<ReadingPane, string> = { right: "Reader on the right", below: "Reader below", off: "No reader pane" };
+const DENSITY_LABEL: Record<ListDensity, string> = { comfortable: "Comfortable", compact: "Compact: one line each" };
 const PANE_ICON = { right: "paneRight", below: "paneBelow", off: "paneOff" } as const;
 
 /** Where the message reads (the Reading pane setting), from the header. */
 function ReadingPaneMenu() {
   return (
-    <MenuButton testID="reading-pane" label={"Reading pane: " + PANE_LABEL[prefs.readingPane()]} icon={PANE_ICON[prefs.readingPane()]} iconOnly align="end">
+    <MenuButton testID="reading-pane" label={"Layout: " + PANE_LABEL[prefs.readingPane()] + ", " + DENSITY_LABEL[prefs.listDensity()].split(":")[0].toLowerCase() + " list"} icon={PANE_ICON[prefs.readingPane()]} iconOnly align="end">
       <MenuLabel label="Reading pane" />
       <Each of={[...READING_PANES]} key={(p) => p}>
         {(pane) => (
@@ -185,6 +186,23 @@ function ReadingPaneMenu() {
           />
         )}
       </Each>
+      {/* The list's rows beside where it reads: one line a message pairs
+          with a pane below or none (the list then has the whole width). */}
+      <If when={!touchUI()}>
+        <MenuSeparator />
+        <MenuLabel label="Message list" />
+        <Each of={[...LIST_DENSITIES]} key={(d) => d}>
+          {(density) => (
+            <MenuItem
+              testID={"list-density-" + density()}
+              label={DENSITY_LABEL[density()]}
+              checked={prefs.listDensity() === density()}
+              closeOnSelect
+              onSelect={() => prefs.setListDensity(density())}
+            />
+          )}
+        </Each>
+      </If>
     </MenuButton>
   );
 }
