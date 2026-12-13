@@ -59,6 +59,16 @@ export function iconKeyFor(name: IconKey, filled?: boolean): IconKey {
   return filled ? FILLED[name] ?? name : name;
 }
 
+/**
+ * Small icons' line, in Lucide's 24 units (its own is 2). At 14-16pt a 2-unit
+ * line comes out at 1.2-1.7 device pixels on 1x-1.25x displays and blurs
+ * into a grey smear beside Inter's stems; 2.25 lands it near two pixels,
+ * as crisp and as heavy as the text it sits beside. Larger icons keep 2.
+ */
+const SMALL_STROKE = 2.25;
+
 export function Icon(props: IconProps) {
-  return <NshIcon icon={icons[iconKeyFor(props.name, props.filled)]} size={scaled(props.size ?? 16)} label={props.label} class={props.class} />;
+  const size = () => props.size ?? 16;
+  return <NshIcon icon={icons[iconKeyFor(props.name, props.filled)]} size={scaled(size())}
+    strokeWidth={size() <= 18 ? SMALL_STROKE : undefined} label={props.label} class={props.class} />;
 }

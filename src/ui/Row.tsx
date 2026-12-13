@@ -474,11 +474,14 @@ export function ListRow(props: ListRowProps) {
   const quick = () => props.quickActions ?? [];
   const laneActions = () => quick().length > 0 && !props.laneHidden;
   const a11y = () => quickActionsA11y(quick());
-  // Folio: a selected row stays as it is; the actions show on hover, the
-  // keyboard focus, or when the list asks (a touch long-press).
+  // A selected row keeps its time; the actions show under the pointer, or
+  // when the list asks (a touch long-press).
   const shown = () => !!props.actionsShown;
   const metaHidden = () =>
-    shown() ? "opacity-0" : "group-hover:opacity-0 group-focus-visible:opacity-0 group-focus-within:opacity-0";
+    // Only the pointer swaps the time for the actions: the open row has the
+    // focus, and kept its actions up over its own time (e / d / s do the same
+    // work from the keyboard).
+    shown() ? "opacity-0" : "group-hover:opacity-0";
   return (
     <View
       testID={props.testID}
@@ -573,7 +576,7 @@ export function ListRow(props: ListRowProps) {
                     ? "opacity-100"
                     : cx(
                         "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto",
-                        "group-focus-visible:opacity-100 focus-within:opacity-100 focus-within:pointer-events-auto",
+                        "focus-within:opacity-100 focus-within:pointer-events-auto",
                       ),
                   "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none",
                 )}
@@ -652,7 +655,7 @@ export function ListRow(props: ListRowProps) {
                       ? "opacity-100"
                       : cx(
                           "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto",
-                          "group-focus-visible:opacity-100 focus-within:opacity-100 focus-within:pointer-events-auto",
+                          "focus-within:opacity-100 focus-within:pointer-events-auto",
                         ),
                     "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none",
                   )}
