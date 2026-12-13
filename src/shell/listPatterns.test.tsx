@@ -73,7 +73,7 @@ test("compact rows: one line per message, from Settings", async () => {
 
 test("a conversation's message says where it sits: 3 of 3, the newest", async () => {
   const app = await openApp();
-  await app.press("text:Grace Hopper");
+  await app.press("text:Compiler review on Thursday");
   await app.waitFor("id:reader-thread-position");
   // Oldest first: the row's message is the conversation's newest.
   expect(app.shows("text:3 of 3")).toBe(true);

@@ -2,7 +2,7 @@ import { expect, open, test } from "nsh/test";
 
 test("a conversation shows its other messages as cards, and a card opens its message in place", async () => {
   const app = await open("./fixtures/WholeApp.tsx", { width: 1280, height: 800 });
-  await app.waitFor("text:Grace Hopper");
+  await app.waitFor("text:Compiler review on Thursday");
   await app.press("text:Compiler review on Thursday");
   await app.waitFor("id:conversation-before");
   expect(app.shows("text:3 messages in this conversation")).toBe(true);
