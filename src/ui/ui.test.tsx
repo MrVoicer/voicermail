@@ -181,8 +181,8 @@ test("structural dividers are subtle on ink, paper and Omarchy", async () => {
   const app = await open(GALLERY, SIZE);
   await app.waitFor("id:swatch-divider");
   const fill = (id: string) => String(app.viewStyle(`id:${id}`)?.backgroundColor).toLowerCase();
-  await app.waitUntil(() => fill("swatch-divider").startsWith("#171a24"));
-  expect(fill("swatch-border").startsWith("#232838")).toBe(true);
+  await app.waitUntil(() => fill("swatch-divider").startsWith("#1e2230"));
+  expect(fill("swatch-border").startsWith("#2c3245")).toBe(true);
   await app.press("id:theme-light");
   await app.waitUntil(() => fill("swatch-divider").startsWith("#e8eaed"));
   expect(fill("swatch-border").startsWith("#c4c7c5")).toBe(true);
@@ -196,7 +196,7 @@ test("the first frame already has every role (no gap at startup)", async () => {
   // No waiting: what the first frame drew. A role missing then draws nothing.
   const app = await open(GALLERY, SIZE);
   const fill = (id: string) => String(app.viewStyle(`id:${id}`)?.backgroundColor).toLowerCase();
-  expect(fill("swatch-divider").startsWith("#171a24")).toBe(true);
+  expect(fill("swatch-divider").startsWith("#1e2230")).toBe(true);
 });
 
 test("in the Omarchy mode, content behind themeReady() first shows with every role", async () => {
@@ -207,7 +207,7 @@ test("in the Omarchy mode, content behind themeReady() first shows with every ro
   expect(fill("swatch-raised")).toBeTruthy();
   expect(fill("swatch-divider")).toBeTruthy();
   expect(fill("swatch-divider") === fill("swatch-border")).toBe(false);
-  expect(String(fill("swatch-border")).toLowerCase().startsWith("#232838")).toBe(false);
+  expect(String(fill("swatch-border")).toLowerCase().startsWith("#2c3245")).toBe(false);
 });
 
 test("theme.json is the app's own palettes", () => {

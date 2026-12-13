@@ -34,10 +34,10 @@ export const INK: Palette = {
   foreground: "#D6DAE4",
   muted: "#0A0C11",
   "muted-foreground": "#9BA3B5",
-  "surface-raised": "#151925",
-  border: "#232838",
+  "surface-raised": "#1B2030",
+  border: "#2C3245",
   /** Structural lines between the window's regions: a hair above the background, below `border`. */
-  divider: "#171A24",
+  divider: "#1E2230",
   "rule-strong": "#2E3448",
   "text-faint": "#8A92A5",
   primary: "#6C9EFF",

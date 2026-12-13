@@ -441,9 +441,9 @@ function LaneAction(props: { action: RowQuickAction; testID?: string }) {
 }
 
 /** A read message's sender and subject: a shade under unread's bright, so unread stands out. */
-const READ_TEXT = "text-foreground/75";
-/** A read row's sender, a step over its subject: who, then what. */
-const READ_SENDER = "text-foreground/90";
+/** A read row in three steps: the sender, then the subject a shade under it, then the preview in the faint tone. */
+const READ_TEXT = "text-foreground/85";
+const READ_SENDER = "text-foreground";
 
 /** A message row under the pointer: faint and neutral, never selection-like. */
 const ROW_HOVER = "hover:bg-foreground/5";
@@ -681,7 +681,7 @@ export function ListRow(props: ListRowProps) {
           </View>
           <If when={props.detail}>
             <View class="flex-row items-center gap-2">
-              <Text class={cx(TEXT.caption, "flex-1 min-w-0 line-clamp-1", props.selected ? SELECTED_CAPTION : "")}>{props.detail}</Text>
+              <Text class={cx(TYPE.sm, "flex-1 min-w-0 line-clamp-1", props.selected ? SELECTED_CAPTION : "text-text-faint")}>{props.detail}</Text>
               {props.detailTrail}
             </View>
           </If>
