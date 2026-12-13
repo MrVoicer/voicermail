@@ -179,8 +179,10 @@ export function MessageList() {
       <If when={listStore.inboxCategory() !== null && checkedCount() === 0}>
         <CategoryTabs />
       </If>
-      {/* All / Unread, for the open mailbox or label (u). */}
-      <If when={listStore.unreadFilterable() && checkedCount() === 0}>
+      {/* All / Unread, for the open mailbox or label (u). Under the inbox's
+          tabs it shows only while Unread is on, so the list starts higher
+          (as Gmail's does) and an active filter is never hidden. */}
+      <If when={listStore.unreadFilterable() && checkedCount() === 0 && (listStore.inboxCategory() === null || listStore.unreadOnly())}>
         <View testID="list-filter-bar" class={cx("flex-row items-center", sizedBox("px-3", "px", 12), sizedBox("pt-2", "pt", 8))}>
           <SegmentedControl
             testID="list-filter"

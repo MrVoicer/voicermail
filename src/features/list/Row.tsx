@@ -52,7 +52,7 @@ export const rowHeightOf = (row: Summary, index = -1, list: readonly Summary[] =
 // ------------------------------------------------------------------ date headings
 
 /** A date heading's band over the first row of its group (Today, Yesterday…). */
-export const HEADING_PT = 36;
+export const HEADING_PT = 32;
 /** "Now" for the headings: moved on by the list every few minutes, so Today
  * becomes Yesterday after midnight without a reload. */
 export const listNow = signal(Date.now());
@@ -83,7 +83,7 @@ function Chip(props: { icon?: "file" | "image" | "attachment"; text: string; tes
   return (
     // Outlined on the row's own fill, the icon in the accent: a file to notice,
     // not a dark hole in the row (a sunken fill read as black).
-    <View testID={props.testID} class={cx("flex-row items-center gap-1 shrink min-w-0 border", sizedBox("h-5", "h", 20), sizedBox("px-1.5", "px", 6), RADIUS, "border-rule-strong bg-surface-raised/50")}
+    <View testID={props.testID} class={cx("flex-row items-center gap-1 shrink min-w-0 border", sizedBox("h-5", "h", 20), sizedBox("px-1.5", "px", 6), RADIUS, "border-border bg-surface-raised/40")}
       style={props.maxWidth ? { maxWidth: props.maxWidth } : undefined}>
       <If when={props.icon}>
         <Icon name={props.icon!} size={12} class="text-primary" />
@@ -125,7 +125,7 @@ export function MessageRow(props: MessageRowProps) {
           class={cx("flex-row items-end gap-3", sizedBox("px-[21px]", "px", 21), sizedBox("pb-[7px]", "pb", 7))}
           style={{ height: scaled(HEADING_PT) }}
         >
-          <Text role="header" class={cx(TYPE.xs, "uppercase tracking-[0.08em] font-semibold text-primary")}>{heading()}</Text>
+          <Text role="header" class={cx(TYPE.xs, "uppercase tracking-[0.08em] font-semibold text-muted-foreground")}>{heading()}</Text>
           <View class={cx("flex-1 border-b", LINE.divider)} style={{ marginBottom: scaled(6) }} />
         </View>
         <MessageRowBody {...props} />

@@ -28,14 +28,18 @@ test("a row with attachments shows two by name and counts the rest; one label pi
 
 test("the filter narrows the open mailbox to unread; u toggles it and a new mailbox starts at All", async () => {
   const app = await openApp();
-  await app.waitFor("id:list-filter");
-  await app.press("id:list-filter-unread");
-  await app.waitUntil(() => app.accessibility("id:list-filter-unread")?.selected === true);
+  // Under the inbox's tabs All / Unread shows only while Unread is on.
+  await app.waitFor("id:list-category-tabs");
+  expect(app.shows("id:list-filter")).toBe(false);
   await app.press("id:message-row-0");
   await app.keyboard.press("escape");
   await app.keyboard.press("u");
-  await app.waitUntil(() => app.accessibility("id:list-filter-all")?.selected === true);
-  await app.press("id:list-filter-unread");
+  await app.waitUntil(() => app.accessibility("id:list-filter-unread")?.selected === true);
+  await app.keyboard.press("u");
+  await app.waitUntil(() => !app.shows("id:list-filter"));
+  await app.keyboard.press("u");
+  await app.waitFor("id:list-filter");
+  // Starred has no tabs: the filter stays, back at All.
   await app.press("id:mailbox-starred");
   await app.waitUntil(() => app.accessibility("id:list-filter-all")?.selected === true);
 });

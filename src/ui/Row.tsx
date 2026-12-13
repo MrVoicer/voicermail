@@ -442,6 +442,8 @@ function LaneAction(props: { action: RowQuickAction; testID?: string }) {
 
 /** A read message's sender and subject: a shade under unread's bright, so unread stands out. */
 const READ_TEXT = "text-foreground/75";
+/** A read row's sender, a step over its subject: who, then what. */
+const READ_SENDER = "text-foreground/90";
 
 /** A message row under the pointer: faint and neutral, never selection-like. */
 const ROW_HOVER = "hover:bg-foreground/5";
@@ -534,7 +536,7 @@ export function ListRow(props: ListRowProps) {
           </View>
           <View class="flex-row items-center gap-1.5 shrink-0" style={{ width: scaled(176) }}>
             <Text class={cx(TYPE.body, "shrink min-w-0 line-clamp-1", props.unread ? "font-semibold" : "",
-              props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : READ_TEXT)}>
+              props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : READ_SENDER)}>
               {props.overline ?? ""}
             </Text>
             <If when={(props.threadCount ?? 0) > 1}>
@@ -609,7 +611,7 @@ export function ListRow(props: ListRowProps) {
                   // Unread is unmistakable: the dot, the bright colour and a
                   // heavier weight; a read row steps back, a shade dimmer.
                   props.unread ? "font-semibold" : "",
-                  props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : READ_TEXT,
+                  props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : READ_SENDER,
                 )}
               >
                 {props.overline ?? ""}
