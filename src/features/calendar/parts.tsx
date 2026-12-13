@@ -59,6 +59,16 @@ export function cardRangeLabel(event: CalendarEvent): string {
     : part(start) + " " + meridiem(start) + "–" + part(end) + " " + meridiem(end);
 }
 
+/** A timed card's start alone ("2:30 PM", "14:30"): where the range does not fit. */
+export function cardStartLabel(event: CalendarEvent): string {
+  if (!event?.start || isAllDay(event) || Calendar.spansMultipleDays(event)) return cardRangeLabel(event);
+  const start = new Date(Number(event.start.ms));
+  const cycle = localeHourCycle();
+  if (cycle !== "h12" && cycle !== "h11") return String(start.getHours()).padStart(2, "0") + ":" + String(start.getMinutes()).padStart(2, "0");
+  const hour = start.getHours() % 12 || 12;
+  return (start.getMinutes() === 0 ? String(hour) : hour + ":" + String(start.getMinutes()).padStart(2, "0")) + " " + (start.getHours() < 12 ? "AM" : "PM");
+}
+
 /** The calendar an event is on, by name: its color bar says the same, and
  * color alone must not carry it. */
 export function calendarName(event: CalendarEvent | null | undefined): string {

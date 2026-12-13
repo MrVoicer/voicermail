@@ -13,7 +13,7 @@ import type { ScrollRef } from "nsh";
 import * as Calendar from "../../mail/calendar/calendar";
 import { WEEKDAYS } from "../../mail/calendar/format";
 import { CLASS, Icon, LINE, cx, TEXT, sizedBox, TYPE, scaled, interfaceFontChoice } from "../../ui";
-import { cardRangeLabel, eventLabel, eventTitle, eventTone, isAllDay, rangeLabel } from "./parts";
+import { cardRangeLabel, cardStartLabel, eventLabel, eventTitle, eventTone, isAllDay, rangeLabel } from "./parts";
 import { controller, eventKey, view } from "./service";
 import { localeHourCycle } from "./time";
 import type { CalendarEvent } from "./controller";
@@ -649,8 +649,14 @@ function EventCard(props: {
   // (the tooltip and the accessibility label still carry it).
   // Its width estimated from the characters at the caption size (a mono face
   // is wider), plus the bar and the card's margins.
-  const timeText = () => (props.saving ? "Saving · " : "") + cardRangeLabel(event());
-  const timeWidth = () => timeText().length * scaled(11) * (interfaceFontChoice() === "mono" ? 0.62 : 0.55) + STRIPE + 2 * props.cardMargin + 4;
+  const widthOf = (text: string) => text.length * scaled(11) * (interfaceFontChoice() === "mono" ? 0.62 : 0.55) + STRIPE + 2 * props.cardMargin + 4;
+  // The range, or in a narrow lane its start alone.
+  const timeText = () => {
+    const prefix = props.saving ? "Saving · " : "";
+    const range = prefix + cardRangeLabel(event());
+    return width() >= widthOf(range) ? range : prefix + cardStartLabel(event());
+  };
+  const timeWidth = () => widthOf(timeText());
   // Not under a cascaded card, where the line would be half hidden.
   const showsTime = () => !props.item.covered && height() >= scaled(34) && width() >= timeWidth();
   // A title wraps only where its longest word fits whole on a line (a narrow
