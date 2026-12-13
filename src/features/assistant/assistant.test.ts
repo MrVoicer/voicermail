@@ -186,8 +186,15 @@ test("when the system agent refuses or fails, Diagnose copies the report instead
 });
 
 test("without omarchy-agent, Diagnose falls back to the clipboard", async () => {
-  const notice = await diagnose();
-  expect(["Diagnosis copied. Paste it into your AI agent.", "Could not copy the diagnosis. Try again."].includes(notice)).toBe(true);
+  // Faked outlets: the system's would open a real agent window wherever
+  // omarchy-agent is installed (and write the real clipboard).
+  let copied = "";
+  const notice = await diagnose({
+    openAgent: () => Promise.reject(new Error("agent_missing")),
+    copy: (text: string) => { copied = text; return Promise.resolve("copied" as never); },
+  });
+  expect(notice).toBe("Diagnosis copied. Paste it into your AI agent.");
+  expect(copied.length > 0).toBe(true);
 });
 
 test("AI settings save themselves, with no dock mounted", async () => {
