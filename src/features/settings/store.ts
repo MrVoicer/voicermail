@@ -16,7 +16,7 @@ import { calendarSettings } from "../calendar/settings";
 import { composeHost, setComposeHost } from "../../mail/compose/host";
 import { listStore } from "../list/store";
 import { readerPrefs } from "../reader/prefs";
-import { isOmarchyDesktop, setInterfaceFont, setThemeMode, type ThemeMode } from "../../ui";
+import { isOmarchyDesktop, setInterfaceFont, setThemeMode, setTypeface, type ThemeMode } from "../../ui";
 import * as Model from "./model";
 
 const KEY = "omamail.settings";
@@ -75,6 +75,7 @@ function importOwnedKeys(raw: Record<string, unknown>) {
 /** Hands the values other features follow to their owners' own entry points. */
 function push(value: Model.Settings) {
   setInterfaceFont(value.interfaceFont === "Mono" ? "mono" : "sans");
+  setTypeface(value.typeface);
   listStore.configure({
     pageSize: value.maxMessages,
     refreshIntervalSec: value.refreshIntervalSec,
@@ -164,6 +165,7 @@ export const settings = {
   contentDirection: get("contentDirection"),
   appearance: get("appearance"),
   interfaceFont: get("interfaceFont"),
+  typeface: get("typeface"),
   defaultQuery: get("defaultQuery"),
   notifyNewMail: () => settingsSignal().notifyNewMail !== "Off",
   oauthPort: get("oauthPort"),
@@ -214,6 +216,9 @@ export const settings = {
   },
   setInterfaceFont(font: Model.InterfaceFont) {
     patch({ interfaceFont: font });
+  },
+  setTypeface(face: Model.Typeface) {
+    patch({ typeface: face });
   },
   setNotifyNewMail(on: boolean) {
     patch({ notifyNewMail: on ? "On" : "Off" });

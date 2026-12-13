@@ -86,9 +86,13 @@ export interface Settings {
   suggestEvents: boolean;
   /** The interface's typeface: the system's sans, or the theme's mono throughout (Folio's look). */
   interfaceFont: InterfaceFont;
+  /** The sans typeface: the interface's under Sans, and messages' always. */
+  typeface: Typeface;
 }
 
 export const INTERFACE_FONTS = ["Sans", "Mono"] as const;
+export { TYPEFACES, DEFAULT_TYPEFACE, type Typeface } from "../../ui/theme";
+import { TYPEFACES, DEFAULT_TYPEFACE, type Typeface } from "../../ui/theme";
 export type InterfaceFont = (typeof INTERFACE_FONTS)[number];
 
 export const DEFAULTS: Settings = {
@@ -106,6 +110,7 @@ export const DEFAULTS: Settings = {
   unifiedMailboxes: false,
   suggestEvents: false,
   interfaceFont: "Sans",
+  typeface: DEFAULT_TYPEFACE,
 };
 
 function text(value: unknown): string {
@@ -172,6 +177,7 @@ export function normalizeSettings(raw: unknown, platform: Platform = { omarchy: 
     unifiedMailboxes: bool(source.unifiedMailboxes, DEFAULTS.unifiedMailboxes),
     suggestEvents: bool(source.suggestEvents, DEFAULTS.suggestEvents),
     interfaceFont: text(source.interfaceFont).toLowerCase() === "mono" ? "Mono" : "Sans",
+    typeface: (TYPEFACES as readonly string[]).includes(text(source.typeface)) ? (text(source.typeface) as Typeface) : DEFAULT_TYPEFACE,
   };
 }
 

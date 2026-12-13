@@ -16,7 +16,7 @@ import {
   type TextViewRef,
   type TextViewStyles,
 } from "../../ui";
-import { Icon, TEXT, cx, scaled } from "../../ui";
+import { Icon, TEXT, cx, scaled, messageFamilyClass } from "../../ui";
 import * as Html from "../../mail/message/html";
 import { readerPrefs } from "./prefs";
 import { reader } from "./store";
@@ -310,7 +310,7 @@ export function Body(props: BodyProps) {
   const classes = computed(() => {
     const reading = mode() === "reader";
     return {
-      root: cx("font-[family-name:sans-serif] text-foreground gap-3", reading && "gap-4"),
+      root: cx(messageFamilyClass(), "text-foreground gap-3", reading && "gap-4"),
       paragraph: "text-foreground",
       heading: "text-bright font-semibold",
       link: "text-primary underline",

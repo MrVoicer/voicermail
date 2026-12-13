@@ -198,8 +198,8 @@ export const OMARCHY_FALLBACK: Record<string, string[]> = {
 };
 
 /** The theme file of the app's own palettes (what theme.json holds). */
-export function ownTheme(mono: string, font: InterfaceFont = "sans"): { cssVars: { theme: Palette; light: Palette; dark: Palette } } {
-  return { cssVars: { theme: { radius: RADIUS_TOKEN, "font-mono": mono, ...sansToken(font, mono) }, light: { ...PAPER }, dark: { ...INK } } };
+export function ownTheme(mono: string, font: InterfaceFont = "sans", face: Typeface = DEFAULT_TYPEFACE): { cssVars: { theme: Palette; light: Palette; dark: Palette } } {
+  return { cssVars: { theme: { radius: RADIUS_TOKEN, "font-mono": mono, ...sansToken(font, mono, face) }, light: { ...PAPER }, dark: { ...INK } } };
 }
 
 /** `a` blended toward `b` by `t` (0: a, 1: b), for #rgb / #rrggbb (/ #rrggbbaa: alpha dropped) colors; null for anything else. */
@@ -296,9 +296,32 @@ export function setInterfaceFont(font: InterfaceFont): void {
   if (untracked(interfaceFont) !== font) interfaceFont.set(font);
 }
 
-/** `font-sans`'s value for a choice: the mono family, or none (the system's sans). */
-function sansToken(font: InterfaceFont, family: string): Record<string, string> {
-  return font === "mono" ? { "font-sans": family } : {};
+/** The sans typefaces offered (all proportional; Inter the default). A face
+ * the machine lacks falls back to the system's sans. */
+export const TYPEFACES = ["Inter", "Adwaita Sans", "Open Sans", "iA Writer Quattro S"] as const;
+export type Typeface = (typeof TYPEFACES)[number];
+export const DEFAULT_TYPEFACE: Typeface = "Inter";
+const typeface = signal<Typeface>(DEFAULT_TYPEFACE);
+
+/** The Typeface setting (reactive). */
+export function typefaceChoice(): Typeface {
+  return typeface();
+}
+
+/** Sets the Typeface; applies at once where `startTheme` runs. */
+export function setTypeface(face: Typeface): void {
+  if (untracked(typeface) !== face) typeface.set(face);
+}
+
+/** The class that sets a message's text in the chosen typeface, in either
+ * interface font: messages are always in sans (reactive). */
+export function messageFamilyClass(): string {
+  return `font-[family-name:${typeface().replace(/ /g, "_")}]`;
+}
+
+/** `font-sans`'s value for a choice: the mono family, or the chosen typeface. */
+function sansToken(font: InterfaceFont, family: string, face: Typeface): Record<string, string> {
+  return { "font-sans": font === "mono" ? family : face };
 }
 
 /** The family list `font-mono` draws in (reactive). */
@@ -349,19 +372,19 @@ export function startTheme(): void {
   // palette is applied now, before the root's views exist, so the first frame
   // already has every role (an effect runs only after rendering); the effect
   // applies later changes of the setting.
-  const apply = (mode: ThemeMode, family: string, font: InterfaceFont) => {
+  const apply = (mode: ThemeMode, family: string, font: InterfaceFont, face: Typeface) => {
     if (mode === "omarchy") {
       Omarchy.followSystem();
       fillOmarchy();
     } else {
       Omarchy.stopFollowing();
-      setTheme(ownTheme(family, font));
+      setTheme(ownTheme(family, font, face));
       setColorScheme(mode);
     }
   };
   untracked(() => {
     const mode = themeMode();
-    apply(mode, mono(), interfaceFont());
+    apply(mode, mono(), interfaceFont(), typeface());
     if (mode !== "omarchy") ready.set(true);
     else {
       // Never held for long: a palette that reports no change still shows.
@@ -374,11 +397,12 @@ export function startTheme(): void {
     const mode = themeMode();
     const family = mono();
     const font = interfaceFont();
+    const face = typeface();
     if (first) {
       first = false;
       return;
     }
-    untracked(() => apply(mode, family, font));
+    untracked(() => apply(mode, family, font, face));
   });
 
   // An nsh-omarchy palette (the Omarchy mode, or an explicit
@@ -406,8 +430,8 @@ export function startTheme(): void {
 
 /** The tokens hold every role, the app's radius, the mono family and the interface font. */
 function complete(raised: string | undefined, family: unknown, radius: unknown): boolean {
-  const monoUi = read("font-sans") === untracked(mono);
-  return !!raised && family === untracked(mono) && radius === RADIUS_PT && monoUi === (untracked(interfaceFont) === "mono");
+  const sans = sansToken(untracked(interfaceFont), untracked(mono), untracked(typeface))["font-sans"];
+  return !!raised && family === untracked(mono) && radius === RADIUS_PT && read("font-sans") === sans;
 }
 
 function fillOmarchy(): void {
@@ -415,7 +439,7 @@ function fillOmarchy(): void {
   // The tokens are an nsh-omarchy palette: keep its colors, fill the rest.
   const palette = completeOmarchy(readColor);
   const family = untracked(mono);
-  setTheme({ cssVars: { theme: { ...palette, radius: RADIUS_TOKEN, "font-mono": family, ...sansToken(untracked(interfaceFont), family) } } });
+  setTheme({ cssVars: { theme: { ...palette, radius: RADIUS_TOKEN, "font-mono": family, ...sansToken(untracked(interfaceFont), family, untracked(typeface)) } } });
 }
 
 /**

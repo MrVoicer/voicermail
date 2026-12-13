@@ -30,6 +30,7 @@ export * from "./tokens";
 export {
   setThemeMode, themeMode, themeReady, defaultThemeMode, isOmarchyDesktop, setOmarchyDesktop, monoFamily,
   setInterfaceFont, interfaceFontChoice, THEME_MODES, INK, PAPER, type ThemeMode, type InterfaceFont,
+  TYPEFACES, DEFAULT_TYPEFACE, setTypeface, typefaceChoice, messageFamilyClass, type Typeface,
 } from "./theme";
 export { touchUI, phoneDisplays, PHONE_DISPLAY } from "./touch";
 export { GLASS, GlassGroup, glassStyle, surfaceClass, type GlassGroupProps } from "./Glass";

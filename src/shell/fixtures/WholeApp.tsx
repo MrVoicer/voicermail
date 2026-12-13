@@ -187,6 +187,9 @@ mount(() => {
   // Interface font for the polish shots: mono (Folio) and the system's sans.
   keymap.bind("mod+shift+f", () => settings.setInterfaceFont("Mono"), { when: "always" });
   keymap.bind("mod+shift+g", () => settings.setInterfaceFont("Sans"), { when: "always" });
+  // The Typeface setting: iA Writer Quattro S, then back to Inter.
+  keymap.bind("mod+shift+q", () => settings.setTypeface("iA Writer Quattro S"), { when: "always" });
+  keymap.bind("mod+shift+t", () => settings.setTypeface("Inter"), { when: "always" });
   // A synthetic question through ui's confirm(), to see where it asks.
   keymap.bind("mod+shift+k", () => {
     void confirm({ title: "Delete the synthetic draft?", actionLabel: "Delete", tone: "danger" });

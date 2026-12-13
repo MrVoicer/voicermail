@@ -94,6 +94,25 @@ export function InterfaceFontSection() {
   );
 }
 
+/** The sans typeface, each name drawn in its own face. */
+export function TypefaceSection() {
+  return (
+    <SettingRow
+      title="Typeface"
+      description={settings.interfaceFont() === "Mono" ? "The typeface messages are set in." : "The interface's and messages' typeface."}
+      testID="settings-typeface"
+    >
+      <Select
+        testID="settings-typeface-select"
+        accessibilityLabel="Typeface"
+        items={Model.TYPEFACES.map((value) => ({ value, label: value }))}
+        value={settings.typeface()}
+        onChange={(e) => settings.setTypeface(e.value as Model.Typeface)}
+      />
+    </SettingRow>
+  );
+}
+
 // ---------------------------------------------------------------- reading
 
 /**

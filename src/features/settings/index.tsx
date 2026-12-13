@@ -16,6 +16,7 @@ import {
   AiSection,
   AppearanceSection,
   InterfaceFontSection,
+  TypefaceSection,
   GeneralSection,
   GoogleClientSection,
   openGoogleClientSetup,
@@ -143,6 +144,7 @@ export function SettingsPage() {
           <SettingSection testID="settings-section-appearance" title="Appearance" viewRef={ref("appearance")}>
             <AppearanceSection />
             <InterfaceFontSection />
+            <TypefaceSection />
           </SettingSection>
           <SettingSection testID="settings-section-reading" title="Reading" viewRef={ref("reading")}>
             <ReadingSection />

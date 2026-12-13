@@ -11,6 +11,7 @@ import { Input } from "nsh/base";
 import { trackTextField, type CompositionEvent } from "./ime";
 import { CLASS } from "./motion";
 import { cx, LINE, RADIUS, TYPE } from "./tokens";
+import { messageFamilyClass } from "./theme";
 
 export interface TextEditorProps {
   /** What screen readers call it ("Message"). */
@@ -77,7 +78,7 @@ export function TextEditor(props: TextEditorProps) {
         "px-3 py-2 text-foreground placeholder:text-text-secondary",
         // A message is written in the face it is read in (the reader's sans),
         // whatever the interface font.
-        props.size === "compact" ? TYPE.md : props.size === "message" ? cx(TYPE.message, "font-[family-name:sans-serif]") : TYPE.lg,
+        props.size === "compact" ? TYPE.md : props.size === "message" ? cx(TYPE.message, messageFamilyClass()) : TYPE.lg,
         props.plain
           ? cx("bg-transparent", props.invalid ? cx(RADIUS, LINE.danger) : "")
           : cx("bg-surface-raised/25 hover:bg-surface-raised/40", RADIUS, props.invalid ? LINE.danger : "border border-transparent", LINE.inputFocus, CLASS.wash),

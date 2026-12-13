@@ -2,7 +2,8 @@
   "cssVars": {
     "theme": {
       "radius": "6px",
-      "font-mono": "monospace"
+      "font-mono": "monospace",
+      "font-sans": "Inter"
     },
     "light": {
       "background": "#FAFAF7",
