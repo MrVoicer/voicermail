@@ -241,8 +241,54 @@ pub fn store(params: &Value, bytes: &[u8]) -> Result<Value, &'static str> {
         fs::create_dir_all(&p).map_err(|_| "attachment_write_failed")?;
         p
     };
+    // "Download all": one folder under Downloads for the message's files.
+    let (directory, folder) = match folder_param(params)? {
+        Some((name, fresh)) if !opening => {
+            let (dir, used) = subfolder(&directory, &name, fresh)?;
+            (dir, Some(used))
+        }
+        _ => (directory, None),
+    };
     let path = write_unique(&directory, &filename, bytes)?;
-    Ok(json!({"ok":true,"path":path,"open":opening}))
+    Ok(json!({"ok":true,"path":path,"open":opening,"folder":folder}))
+}
+/// The optional `folder` (a name, made safe as a file name is) and
+/// `newFolder` (true: a folder of its own, numbered past one that exists).
+fn folder_param(params: &Value) -> Result<Option<(String, bool)>, &'static str> {
+    match &params["folder"] {
+        Value::Null => Ok(None),
+        Value::String(s) => {
+            let name = safe_filename(s);
+            if name.is_empty() || name == "." || name == ".." {
+                return Err("invalid_params");
+            }
+            Ok(Some((name, params["newFolder"].as_bool().unwrap_or(false))))
+        }
+        _ => Err("invalid_params"),
+    }
+}
+/// `base/name`: a new one (`name (2)`, … when taken) or the one there, never
+/// through a link.
+fn subfolder(base: &Path, name: &str, fresh: bool) -> Result<(PathBuf, String), &'static str> {
+    for n in 1..1000 {
+        let used = if n == 1 { name.to_owned() } else { format!("{name} ({n})") };
+        let path = base.join(&used);
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok((path, used)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if fresh {
+                    continue;
+                }
+                let meta = fs::symlink_metadata(&path).map_err(|_| "attachment_write_failed")?;
+                if meta.is_dir() {
+                    return Ok((path, used));
+                }
+                return Err("attachment_write_failed");
+            }
+            Err(_) => return Err("attachment_write_failed"),
+        }
+    }
+    Err("attachment_write_failed")
 }
 #[cfg(unix)]
 fn write_unique(directory: &Path, filename: &str, bytes: &[u8]) -> Result<PathBuf, &'static str> {
@@ -281,6 +327,27 @@ fn write_unique(directory: &Path, filename: &str, bytes: &[u8]) -> Result<PathBu
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    #[test]
+    fn a_batch_gets_its_own_folder_and_never_follows_a_link() {
+        let root = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("voicermail-folder-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let (first, used) = subfolder(&root, "Planning", true).unwrap();
+        assert_eq!(used, "Planning");
+        let (again, used) = subfolder(&root, "Planning", false).unwrap();
+        assert_eq!((again, used.as_str()), (first, "Planning"));
+        let (_, used) = subfolder(&root, "Planning", true).unwrap();
+        assert_eq!(used, "Planning (2)");
+        std::os::unix::fs::symlink("/tmp", root.join("Linked")).unwrap();
+        assert_eq!(subfolder(&root, "Linked", false), Err("attachment_write_failed"));
+        assert_eq!(folder_param(&json!({"folder":"a/../b"})), Ok(Some(("b".into(), false))));
+        assert_eq!(folder_param(&json!({"folder":7})), Err("invalid_params"));
+        assert_eq!(folder_param(&json!({})), Ok(None));
+        fs::remove_dir_all(&root).unwrap();
+    }
     #[test]
     fn refuses_special_files_and_never_overwrites_symlinks() {
         let root = std::env::temp_dir()

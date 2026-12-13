@@ -12,7 +12,7 @@ import { app, type AccountRef } from "../../app/store";
 import { call, on } from "../../backend/client";
 import { labelIdOfMailbox } from "../../mail/labels";
 import {
-  canUndoWithOriginalIds, capabilitiesOf, clientFor, createClient, errorCode, sentenceFor, isSignedOut, mailboxQuery, providerName, setProviderContext, unreadQuery,
+  canUndoWithOriginalIds, capabilitiesOf, clientFor, createClient, errorCode, sentenceFor, isSignedOut, mailboxQuery, providerName, setProviderContext, unreadOnlyQuery, unreadQuery,
   watchListsMessages, webMessageUrlAllowed, type MailClient, type ProviderContext,
 } from "../../mail/list/providers";
 import * as M from "../../mail/listModel";
@@ -84,7 +84,20 @@ const viewAccounts = computed<AccountRef[]>(() => {
   return account ? [account] : [];
 });
 
-const viewKey = computed(() => JSON.stringify([viewAccounts().map((a) => a.id + ":" + a.provider), app.mailbox(), app.query()]));
+/** The list's All / Unread filter: the open mailbox or label, narrowed to
+ * its unread mail. A new mailbox starts at All again. */
+const unreadOnlyIn = signal<string | null>(null);
+/** Whether the filter means anything here: not in Unread itself, Drafts,
+ * nor over a search (which writes its own terms). */
+const unreadFilterable = computed(() => !["unread", "drafts"].includes(app.mailbox()) && app.query().trim() === "");
+// Kept as the mailbox it was turned on in, so leaving that mailbox is "All"
+// at once (no second reload).
+const unreadOnly = computed(() => unreadOnlyIn() === app.mailbox() && unreadFilterable());
+function setUnreadOnly(on: boolean): void {
+  unreadOnlyIn.set(on ? untracked(() => app.mailbox()) : null);
+}
+
+const viewKey = computed(() => JSON.stringify([viewAccounts().map((a) => a.id + ":" + a.provider), app.mailbox(), app.query(), unreadOnly()]));
 
 function sourceOf(accountId: string): Source {
   return sourcesSignal()[accountId] ?? {
@@ -155,6 +168,11 @@ function rowsOf(ids: readonly string[]): Summary[] {
 // ------------------------------------------------------------------ queries
 
 async function resolveQuery(account: AccountRef): Promise<string> {
+  const query = await resolveViewQuery(account);
+  return untracked(unreadOnly) ? unreadOnlyQuery(account.provider, query) : query;
+}
+
+async function resolveViewQuery(account: AccountRef): Promise<string> {
   const key = app.mailbox();
   const labelId = labelIdOfMailbox(key);
   const search = app.query().trim();
@@ -971,6 +989,12 @@ const menuTargetSignal = signal<string>("");
 
 /** What other features read and trigger. */
 export const listStore = {
+  unreadOnly: () => unreadOnly(),
+  unreadFilterable: () => unreadFilterable(),
+  setUnreadOnly,
+  toggleUnreadOnly: () => {
+    if (untracked(unreadFilterable)) setUnreadOnly(!untracked(unreadOnly));
+  },
   messages: () => messagesSignal(),
   loading: () => loadingSignal(),
   loaded: () => loadedSignal(),

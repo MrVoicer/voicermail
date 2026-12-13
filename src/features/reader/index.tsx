@@ -17,6 +17,7 @@ import { app } from "../../app/store";
 import { registerCommand } from "../../keys/commands";
 import { openMovePicker } from "../mailbox";
 import * as Keys from "../../keys/keymap";
+import { dock } from "../../app/dock";
 import { listStore } from "../list/store";
 import { actionName } from "../../mail/listModel";
 import { mailboxes } from "../../mail/providers/registry";
@@ -128,7 +129,7 @@ function Attachments(props: { onOpen: (attachment: Images.Attachment) => void })
     <If when={files().length > 0}>
       {/* Clear of the body above, as a section of the message's own. */}
       <View class="pt-2">
-        <AttachmentCards attachments={files()} onOpen={props.onOpen} />
+        <AttachmentCards attachments={files()} onOpen={props.onOpen} subject={reader.summary()?.subject ?? ""} />
       </View>
     </If>
   );
@@ -338,6 +339,7 @@ function Footer(props: { compact: boolean; inset: number; width: number }) {
 
 function Message() {
   const width = signal(0);
+  const paneH = signal(0);
   const viewport = signal(0);
   const below = scrollMore();
   let scroll: ScrollRef | null = null;
@@ -368,6 +370,8 @@ function Message() {
   registerCommand("reply", answer("reply"));
   registerCommand("replyAll", answer("replyAll"));
   registerCommand("forward", answer("forward"));
+  registerCommand("nextMember", () => reader.openMember(1));
+  registerCommand("previousMember", () => reader.openMember(-1));
   registerCommand("scrollDown", () => scrollBy(1));
   registerCommand("scrollUp", () => scrollBy(-1));
 
@@ -394,7 +398,10 @@ function Message() {
 
   const bodyWidth = () => Math.max(80, width() - inset() * 2);
   return (
-    <View class="flex-1" onLayout={(e) => width.set(e.bounds.size.width)}>
+    <View class="flex-1" onLayout={(e) => {
+      width.set(e.bounds.size.width);
+      paneH.set(e.bounds.size.height);
+    }}>
       <View class="flex-1 relative">
       <Scroll
         testID="messageBodyScroller"
@@ -465,8 +472,15 @@ function Message() {
       </Scroll>
       <ScrollFoot show={below.more()} fill="background" testID="reader-scroll-foot" />
       </View>
-      {/* The bar's end glyphs on the page's edges: its inset less a ToolButton's 7pt. */}
-      <Footer compact={compact()} width={width()} inset={Math.max(0, inset() - scaled(7))} />
+      {/* An answer being written sits here, under the message it answers,
+          in place of the action bar: the message stays readable above it. */}
+      <If when={app.composing() && dock.docked()} else={
+        <Footer compact={compact()} width={width()} inset={Math.max(0, inset() - scaled(7))} />
+      }>
+        <View testID="reader-docked-compose" class={cx("border-t", LINE.divider)} style={{ height: Math.max(scaled(300), Math.round(paneH() * 0.58)) }}>
+          {dock.surface()}
+        </View>
+      </If>
     </View>
   );
 }

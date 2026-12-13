@@ -123,7 +123,7 @@ export function Header(props: HeaderProps) {
           <View class="flex-1 basis-0" />
         </If>
         <If when={mailTools()}>
-          <View class={cx("flex-row items-center justify-end gap-2", wide() ? "flex-1 basis-0" : "", listStart() > 0 ? "flex-grow" : "")}>
+          <View class={cx("flex-row items-center justify-end gap-2", wide() ? "flex-1 basis-0" : "", listStart() > 0 ? "grow" : "")}>
             <ReleasesSearch>
               <ToolButton
                 icon="refresh"

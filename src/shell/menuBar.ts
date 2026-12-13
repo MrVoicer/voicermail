@@ -219,6 +219,8 @@ export function menuBar(): MenuItem[] {
         command("Scroll Down", "scrollDown"),
         command("Scroll Up", "scrollUp"),
         SEP,
+        command("Only Unread Messages", "unreadOnly"),
+        SEP,
         {
           label: "Mailbox",
           disabled: slots.length === 0,

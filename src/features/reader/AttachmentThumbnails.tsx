@@ -8,7 +8,7 @@
 // thumbnail. Larger files (> 4 MiB), formats the viewer cannot draw (HEIC) and
 // messages whose download carries only part locators show a file-type tile.
 import { cleanup, effect, Image, signal, Text, untracked, View } from "nsh";
-import { cx, FILL, Icon, LINE, RADIUS, scaled, TEXT, TYPE, ToolButton, Tooltip } from "../../ui";
+import { actionInset, cx, FILL, RADIUS, scaled, TEXT, TYPE, ToolButton, Tooltip } from "../../ui";
 import * as Images from "../../mail/message/images";
 import { formatSize } from "../../mail/message/mime";
 import { reader } from "./store";
@@ -42,14 +42,13 @@ function Preview(props: { file: Images.Attachment; picture: number }) {
   return (
     <View
       testID={props.picture >= 0 ? "attachment-thumbnail-" + props.picture : undefined}
-      class={cx("items-center justify-center overflow-hidden", RADIUS, "bg-muted")}
+      class={cx("items-center justify-center overflow-hidden", RADIUS, "bg-surface")}
       style={{ width: size(), height: size() }}
     >
       <If
         when={picture() !== "" && !failed()}
         else={
-          <View testID={id("type-")} class="items-center justify-center gap-0.5">
-            <Icon name={Images.isImage(props.file) ? "image" : "file"} size={14} class={TEXT.secondary} />
+          <View testID={id("type-")} class="items-center justify-center">
             <Text class={cx(TYPE.xs, "text-text-secondary font-medium tracking-[0.04em]")}>{Images.typeLabel(props.file)}</Text>
           </View>
         }
@@ -77,8 +76,10 @@ function AttachmentCard(props: { file: Images.Attachment; picture: number; onOpe
       accessibilityLabel={"Open " + name()}
       tooltip={<Tooltip label={name()} />}
       onPress={() => props.onOpen(props.file)}
-      class={cx("flex-row items-center gap-2.5 p-1.5 max-w-full", RADIUS, FILL.surface, LINE.border, FILL.hover, FILL.pressed, "cursor-pointer")}
-      style={{ width: scaled(264) }}
+      // A filled panel, as the invitation card is (no box of its own); the
+      // cards share each row and end on the reading column's right edge.
+      class={cx("flex-row items-center gap-2.5 p-1.5 max-w-full", RADIUS, FILL.inset, FILL.hover, FILL.pressed, "cursor-pointer")}
+      style={{ flexGrow: 1, flexBasis: scaled(240) }}
     >
       <Preview file={props.file} picture={props.picture} />
       <View class="flex-1 min-w-0 gap-0.5">
@@ -102,13 +103,30 @@ function AttachmentCard(props: { file: Images.Attachment; picture: number; onOpe
 export function AttachmentCards(props: {
   attachments: readonly Images.Attachment[];
   onOpen: (attachment: Images.Attachment) => void;
+  /** The message's subject: "Download all" names its folder after it. */
+  subject?: string;
 }) {
   const pictures = () => Images.thumbnailAttachments(props.attachments);
   const total = () => props.attachments.reduce((n, f) => n + (Math.floor(Number(f.size ?? 0)) || 0), 0);
   const count = () => props.attachments.length + (props.attachments.length === 1 ? " attachment" : " attachments");
   return (
     <View testID="attachments" class="gap-2">
-      <Text class={cx(TEXT.section)}>{total() > 0 ? count() + " · " + formatSize(total()) : count()}</Text>
+      <View class="flex-row items-center gap-2">
+        <Text class={cx(TEXT.section, "flex-1")}>{total() > 0 ? count() + " · " + formatSize(total()) : count()}</Text>
+        {/* Two or more: all of them into Downloads at once. */}
+        <If when={props.attachments.length > 1}>
+          <View style={{ marginRight: -actionInset() }}>
+            <ToolButton
+              testID="attachments-save-all"
+              label={reader.savingAll() ? "Saving…" : "Download all"}
+              icon="download"
+              size="small"
+              loading={reader.savingAll()}
+              onPress={() => void reader.saveAllAttachments(props.attachments, props.subject ?? "")}
+            />
+          </View>
+        </If>
+      </View>
       <View testID="attachment-thumbnails" class="flex-row flex-wrap gap-2">
         <Each of={[...props.attachments]} key={(f, i) => String(f.attachmentId || i)}>
           {(file) => <AttachmentCard file={file()} picture={pictures().indexOf(file())} onOpen={props.onOpen} />}

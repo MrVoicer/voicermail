@@ -55,13 +55,15 @@ export interface BodyState {
   mode: Mode;
   showPage: boolean;
   composing: boolean;
+  /** The draft is an answer docked in the reader pane: the mail stays. */
+  composeDocked?: boolean;
   calendarVisible: boolean;
   readerOpen: boolean;
 }
 
 export function bodyFor(state: BodyState): Body {
   if (state.showPage) return "page";
-  if (state.composing) return "compose";
+  if (state.composing && !state.composeDocked) return "compose";
   if (state.calendarVisible) return "calendar";
   if (state.mode !== "compact") return "split";
   return state.readerOpen ? "reader" : "list";
@@ -70,7 +72,7 @@ export function bodyFor(state: BodyState): Body {
 /** The sidebar shows beside the list, the split and the calendar, never in
  * compact mode, on a page or over a draft. */
 export function sidebarVisible(state: BodyState): boolean {
-  return state.mode !== "compact" && !state.showPage && !state.composing;
+  return state.mode !== "compact" && !state.showPage && (!state.composing || state.composeDocked === true);
 }
 
 /** The status bar's sidebar switch follows the sidebar. */

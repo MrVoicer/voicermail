@@ -90,62 +90,63 @@ Generated from `src/keys/keymap.ts`. `scripts/check-keys.ts` (`node scripts/chec
 | `open` | `Return`, `Enter`, `o` | mail | Open the selected message |
 | `openReader` | `Right` | list | Open the selected message |
 | `backToList` | `u`, `Left` | reader | Back to the list |
-| `nextMember` | `n` | reader | Next message in the conversation |
-| `previousMember` | `p` | reader | Previous message in the conversation |
-| `archive` | `e` | mail | Archive (in Archive: move to Inbox) |
-| `trash` | `d` | mail | Move to trash (in the trash: restore) |
+| `nextMember` | `n` | reader | Next in the thread |
+| `previousMember` | `p` | reader | Previous in the thread |
+| `archive` | `e` | mail | Archive, or back to Inbox |
+| `trash` | `d` | mail | Trash, or restore |
 | `star` | `s` | mail | Star or unstar |
 | `moveToLabel` | `v` | mail | Move to |
 | `openInBrowser` | `b` | mail | Open in browser |
 | `markRead` | `Shift+I` | mail | Mark read |
 | `markUnread` | `Shift+U` | mail | Mark unread |
-| `toggleCheck` | `x`, `Space` | mail | Select or deselect the message |
-| `checkAll` | `Ctrl+A` | list | Select every message loaded, or none |
+| `toggleCheck` | `x`, `Space` | mail | Select or deselect |
+| `unreadOnly` | `u` | list | Show only unread messages, or all |
+| `checkAll` | `Ctrl+A` | list | Select all, or none |
 | `reply` | `r` | mail | Reply |
 | `replyAll` | `a` | mail | Reply to all |
 | `forward` | `f` | mail | Forward |
 | `compose` | `c` | mail | Compose or edit a draft |
 | `createEvent` | `c` | calendar | Create an event |
-| `calendarNext` | `j`, `Down` | calendar | Select the next event |
-| `calendarPrevious` | `k`, `Up` | calendar | Select the previous event |
+| `calendarNext` | `j`, `Down` | calendar | Next event |
+| `calendarPrevious` | `k`, `Up` | calendar | Previous event |
 | `openCalendarEvent` | `Return`, `o` | calendar | Open the selected event |
 | `calendarPreviousPeriod` | `h`, `Left` | calendar | Previous week or month |
 | `calendarNextPeriod` | `l`, `Right` | calendar | Next week or month |
 | `calendarToday` | `t` | calendar | Go to today |
-| `calendarWeek` | `w` | calendar | Show week view |
 | `calendarDay` | `d` | calendar | Show day view |
-| `calendarAgenda` | `a` | calendar | Show agenda view |
-| `calendarUndo` | `u` | calendar | Undo the last event change |
+| `calendarWeek` | `w` | calendar | Show week view |
 | `calendarMonth` | `m` | calendar | Show month view |
-| `calendarZoomIn` | `Ctrl++`, `Ctrl+=` | calendar | Make hours taller in the day and week views |
-| `calendarZoomOut` | `Ctrl+-` | calendar | Make hours shorter in the day and week views |
-| `calendarZoomReset` | `Ctrl+0` | calendar | Return to the automatic hour height |
+| `calendarAgenda` | `a` | calendar | Show agenda view |
+| `calendarZoomIn` | `Ctrl++`, `Ctrl+=` | calendar | Taller hours |
+| `calendarZoomOut` | `Ctrl+-` | calendar | Shorter hours |
+| `calendarZoomReset` | `Ctrl+0` | calendar | Automatic hour height |
+| `calendarUndo` | `u` | calendar | Undo event change |
 | `send` | `Ctrl+Return`, `Ctrl+Enter` | compose | Send |
 | `saveEvent` | `Return`, `Enter`, `Ctrl+Return`, `Ctrl+Enter` | eventCompose+eventDescription | Save and close the event |
-| `guestNext` | `Down` | eventGuests | Next guest suggestion |
-| `guestPrevious` | `Up` | eventGuests | Previous guest suggestion |
-| `guestChoose` | `Return`, `Enter` | eventGuests | Choose guest suggestion |
+| `guestNext` | `Down` | eventGuests | Next guest |
+| `guestPrevious` | `Up` | eventGuests | Previous guest |
+| `guestChoose` | `Return`, `Enter` | eventGuests | Choose the guest |
 | `undoSend` | `Alt+Z` | all | Undo send |
 | `search` | `/` | mail | Search |
 | `goMailbox` | `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Ctrl+4`, `Ctrl+5`, `Ctrl+6`, `Ctrl+7`, `Ctrl+8`, `Ctrl+9` | mail | Go to that mailbox |
 | `goAccount` | `Alt+1`, `Alt+2`, `Alt+3`, `Alt+4`, `Alt+5`, `Alt+6`, `Alt+7`, `Alt+8`, `Alt+9`, `Alt+0` | mail+calendar | Go to that email account |
 | `switchAccount` | `Alt+A` | mail | Switch account |
-| `askAgent` | `Alt+G` | mail+compose | Ask AI about the message or draft |
+| `askAgent` | `Alt+G` | mail+compose | Ask AI about this |
 | `assistantSend` | `Return`, `Enter`, `Ctrl+Return`, `Ctrl+Enter` | assistant+assistantCommands | Send the AI message |
 | `assistantCommandNext` | `Down` | assistantCommands | Next command |
 | `assistantCommandPrevious` | `Up` | assistantCommands | Previous command |
-| `assistantChooseCommand` | `Return`, `Enter` | assistantCommands | Complete or run the selected AI command |
-| `calendar` | `Alt+C` | mail+calendar | Switch between mail and calendar |
+| `assistantChooseCommand` | `Return`, `Enter` | assistantCommands | Run the AI command |
+| `calendar` | `Alt+C` | mail+calendar | Mail or calendar |
 | `mailView` | `Ctrl+Shift+M` | mail+calendar | Go to mail |
 | `calendarView` | `Ctrl+Shift+C` | mail+calendar | Go to calendar |
 | `toggleSidebar` | `[` | mail+calendar | Show or hide the sidebar |
-| `zoomIn` | `Ctrl++`, `Ctrl+=` | reader | Zoom the message body in |
-| `zoomOut` | `Ctrl+-` | reader | Zoom the message body out |
+| `zoomIn` | `Ctrl++`, `Ctrl+=` | reader | Zoom the message in |
+| `zoomOut` | `Ctrl+-` | reader | Zoom the message out |
 | `zoomReset` | `Ctrl+0` | reader | Reset the zoom |
 | `refresh` | `F5`, `Ctrl+R` | all | Check for mail |
 | `settings` | `Ctrl+,` | all | Open settings |
 | `help` | `?` | mail | Toggle all keybindings |
-| `back` | `Escape` | all | Back, or close the window |
+| `back` | `Escape` | all | Back, or close |
 <!-- END BINDINGS -->
 
 The bare `?` opens the complete key sheet from mail. In a text-entry context it

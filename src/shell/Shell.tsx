@@ -14,6 +14,7 @@ import { AccountSetup, startAccounts } from "../features/accounts";
 import { AssistantDock } from "../features/assistant";
 import { CalendarService, CalendarView } from "../features/calendar";
 import { ComposeSurface, openCompose } from "../features/compose";
+import { compose } from "../features/compose/store";
 import { MessageList } from "../features/list";
 import { MailboxSidebar, MailboxTabs, mailboxStore } from "../features/mailbox";
 import { Reader } from "../features/reader";
@@ -85,10 +86,16 @@ export function Shell(props: ShellProps) {
     mode: mode(),
     showPage: app.showPage(),
     composing: app.composing(),
+    composeDocked: compose.docked(),
     calendarVisible: app.calendarVisible(),
     readerOpen: app.readerOpen(),
   });
   const body = () => bodyFor(state());
+  // An answer docks under its message where the window has a reader pane.
+  effect(() => {
+    const room = !touchUI() && mode() !== "compact" && prefs.readingPane() !== "off" && !app.calendarVisible();
+    untracked(() => compose.setDockRoom(room));
+  });
   const compact = () => mode() === "compact";
   // A phone: one column and touch. A tablet or a desktop window this narrow
   // keeps the desktop's chrome; a Linux phone opts in (ui/touch.ts).
@@ -152,7 +159,7 @@ export function Shell(props: ShellProps) {
         if (e.button === "back") mouseBack();
       }}
     >
-      <If when={!app.composing()}>
+      <If when={!app.composing() || compose.docked()}>
         <If when={phone()} else={<Header mode={mode()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} mailbox={mailboxTitle}
           listStart={() => (sidebarVisible(state()) && !app.sidebarCollapsed() ? sidebarWidthFor(prefs.sidebarWidth(), false, uiScale()) + 1 : 0)} />}>
           <MobileNavBar body={body()} canQuit={props.canQuit === true} onQuit={() => props.onQuit?.()} />

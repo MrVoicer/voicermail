@@ -1,0 +1,93 @@
+// The list and reader patterns from the design review: attachment chips and
+// one label pill on list rows, the All / Unread filter, compact rows, the
+// conversation's "1 of 3", and an answer docked under its message.
+import { expect, open, test } from "nsh/test";
+import { unreadOnlyQuery } from "../mail/list/providers/facts";
+import { attachmentFolderName } from "../features/reader/store";
+
+async function openApp() {
+  const app = await open("./fixtures/WholeApp.tsx", { width: 1280, height: 800, platform: "linux" });
+  await app.waitFor("text:Ada Lovelace");
+  return app;
+}
+
+test("a row with attachments shows two by name and counts the rest; one label pill, never the open one", async () => {
+  const app = await openApp();
+  await app.waitFor("id:message-row-0-attachments");
+  expect(app.shows("text:engine-tables.pdf")).toBe(true);
+  expect(app.shows("text:figure-3.png")).toBe(true);
+  expect(app.shows("id:message-row-0-attachments >> text:+1")).toBe(true);
+  // Clients and Receipts: the first as a pill, "+1" for the other.
+  expect(app.shows("id:message-row-0-labels >> text:Clients")).toBe(true);
+  expect(app.shows("id:message-row-0-labels >> text:+1")).toBe(true);
+  // A row with attachments is a chip line taller than one without.
+  const withFiles = app.layout("id:message-row-0")!;
+  const without = app.layout("id:message-row-1")!;
+  expect(withFiles.height > without.height + 10).toBe(true);
+});
+
+test("the filter narrows the open mailbox to unread; u toggles it and a new mailbox starts at All", async () => {
+  const app = await openApp();
+  await app.waitFor("id:list-filter");
+  await app.press("id:list-filter-unread");
+  await app.waitUntil(() => app.accessibility("id:list-filter-unread")?.selected === true);
+  await app.press("id:message-row-0");
+  await app.keyboard.press("escape");
+  await app.keyboard.press("u");
+  await app.waitUntil(() => app.accessibility("id:list-filter-all")?.selected === true);
+  await app.press("id:list-filter-unread");
+  await app.press("id:mailbox-starred");
+  await app.waitUntil(() => app.accessibility("id:list-filter-all")?.selected === true);
+});
+
+test("each provider's query is narrowed with its own unread term, once", () => {
+  expect(unreadOnlyQuery("gmail", "in:inbox")).toBe("in:inbox is:unread");
+  expect(unreadOnlyQuery("imap", "folder:INBOX")).toBe("folder:INBOX UNSEEN");
+  expect(unreadOnlyQuery("imap", "folder:INBOX UNSEEN")).toBe("folder:INBOX UNSEEN");
+  expect(unreadOnlyQuery("jmap", "role:inbox")).toBe("role:inbox unseen");
+  expect(unreadOnlyQuery("gmail", "")).toBe("is:unread");
+});
+
+test("Download all's folder is the subject, without Re: and characters a folder cannot hold", () => {
+  expect(attachmentFolderName("Re: Fwd: Q4 plan / budget")).toBe("Q4 plan - budget");
+  expect(attachmentFolderName("  ")).toBe("Attachments");
+  expect(attachmentFolderName("x".repeat(120)).length).toBe(80);
+});
+
+test("compact rows: one line per message, from Settings", async () => {
+  const app = await openApp();
+  const tall = app.layout("id:message-row-1")!.height;
+  await app.keyboard.press("ctrl+,");
+  await app.waitFor("id:settings-list-density");
+  await app.press("id:settings-list-density >> text:Compact");
+  await app.keyboard.press("escape");
+  await app.waitFor("text:Ada Lovelace");
+  await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? tall) < tall * 0.6);
+  // Files show as a paperclip on the line, not a chip line.
+  expect(app.shows("id:message-row-0-attachments")).toBe(false);
+  await app.keyboard.press("ctrl+,");
+  await app.waitFor("id:settings-list-density");
+  await app.press("id:settings-list-density >> text:Comfortable");
+  await app.keyboard.press("escape");
+});
+
+test("a conversation's message says where it sits: 1 of 3", async () => {
+  const app = await openApp();
+  await app.press("text:Grace Hopper");
+  await app.waitFor("id:reader-thread-position");
+  expect(app.shows("text:1 of 3")).toBe(true);
+});
+
+test("a reply docks under its message, the list stays; Expand takes the whole window", async () => {
+  const app = await openApp();
+  await app.press("text:Ada Lovelace");
+  await app.waitFor("id:reader-subject");
+  await app.keyboard.press("r");
+  await app.waitFor("id:reader-docked-compose");
+  expect(app.shows("id:list-pane")).toBe(true);
+  expect(app.shows("id:reader-subject")).toBe(true);
+  expect(app.shows("id:compose-send")).toBe(true);
+  expect(app.shows("id:compose-back")).toBe(false);
+  await app.press("id:compose-expand");
+  await app.waitUntil(() => !app.shows("id:list-pane") && app.shows("id:compose-back"));
+});

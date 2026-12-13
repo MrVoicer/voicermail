@@ -7,10 +7,15 @@ import { app } from "../../app/store";
 import * as M from "../../mail/listModel";
 import { registerCommand, reportKeyState } from "../../keys/commands";
 import {
-  ActionBar, ActionBarGroup, ActionBarSpacer, Button, EmptyPane, LINE, ListSkeleton, LoadingRow, Notice, TEXT, ToolButton, cx, scaled, sizedBox, touchUI,
+  ActionBar, ActionBarGroup, ActionBarSpacer, Button, EmptyPane, LINE, ListSkeleton, LoadingRow, Notice, TEXT, ToolButton, cx, scaled, sizedBox, touchUI, SegmentedControl, type SegmentOption,
 } from "../../ui";
 import { hoveredId, listWidth, MessageRow, rowHeight, rowHeightOf } from "./Row";
 import { listStore } from "./store";
+
+const FILTERS: readonly SegmentOption<"all" | "unread">[] = [
+  { value: "all", label: "All", tooltip: "Every message here · u" },
+  { value: "unread", label: "Unread", tooltip: "Only unread messages here · u" },
+];
 
 export { listStore, messages, refresh, act, loadMore } from "./store";
 
@@ -76,6 +81,7 @@ export function MessageList() {
     if (id !== "") void listStore.openInBrowser(id);
   });
   registerCommand("markAllRead", () => listStore.markAllRead());
+  registerCommand("unreadOnly", () => listStore.toggleUnreadOnly());
   registerCommand("openWebInbox", () => void listStore.openWebInbox());
   registerCommand("moveToLabel", () => listStore.openMove());
   // Escape unticks through the shell (docs/NSH-PORT.md "Keys and commands"), after popups close.
@@ -123,6 +129,19 @@ export function MessageList() {
             <ToolButton label="Clear" icon="close" onPress={() => listStore.clearChecks()} />
           </ActionBarGroup>
         </ActionBar>
+      </If>
+      {/* All / Unread, for the open mailbox or label (u). */}
+      <If when={listStore.unreadFilterable() && checkedCount() === 0}>
+        <View testID="list-filter-bar" class={cx("flex-row items-center", sizedBox("px-3", "px", 12), sizedBox("pt-2", "pt", 8))}>
+          <SegmentedControl
+            testID="list-filter"
+            label="Show"
+            size="small"
+            value={listStore.unreadOnly() ? "unread" : "all"}
+            options={FILTERS}
+            onChange={(value) => listStore.setUnreadOnly(value === "unread")}
+          />
+        </View>
       </If>
       <If when={searching() && list().length > 0}>
         <View class={cx(sizedBox("h-7", "h", 28), "flex-row items-center px-4 border-b", LINE.divider)}>

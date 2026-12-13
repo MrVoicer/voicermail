@@ -146,7 +146,7 @@ test("a view paints from the cache, then the live answer replaces it and is writ
   });
   await app.waitFor("text:Live one");
   // Away and back: the inbox paints from the cache while its live load is held.
-  await app.press("Unread");
+  await app.press("id:mailbox-unread");
   const before = calls.length;
   live.arm(() => app.shows("text:Cached from last visit") && !app.shows("text:Live one"));
   await app.press("Inbox");
@@ -230,7 +230,7 @@ test("an unbound account paints nothing from the cache and writes nothing to it"
     cached: { summaries: [resource("9:INBOX", "Cached for another address", 30)] },
   });
   await app.waitFor("text:Live one");
-  await app.press("Unread");
+  await app.press("id:mailbox-unread");
   await app.press("Inbox");
   await app.waitFor("text:Live two");
   expect(calls.some((c) => c.method === "cache.queryBind")).toBe(true);

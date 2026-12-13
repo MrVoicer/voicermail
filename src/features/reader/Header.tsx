@@ -10,7 +10,7 @@ import { ContextMenuArea, InitialAvatar, MenuItem, ToolButton, FILL, TEXT, TYPE,
 import { readerPrefs } from "./prefs";
 import * as Mime from "../../mail/message/mime";
 import * as Direction from "../../mail/message/direction";
-import type { ReaderSummary } from "./store";
+import { reader, type ReaderSummary } from "./store";
 
 const KINDS = ["to", "cc", "bcc"] as const;
 type Kind = (typeof KINDS)[number];
@@ -140,6 +140,12 @@ export function Header(props: HeaderProps) {
         {/* The glyphs, not their 30pt hit boxes, end on the content's right
             edge (with the date and the cards): the button's 7pt inset hangs out. */}
         <View class="flex-row items-center gap-1" selectable={false} style={{ marginRight: -scaled(7) }}>
+          {/* Where this message sits in its conversation (n / p move along). */}
+          <If when={reader.memberPosition()}>
+            <Text testID="reader-thread-position" tooltip="n next · p previous" class={cx(TEXT.caption, TEXT.figures, "pr-1")}>
+              {(reader.memberPosition()!.index + 1) + " of " + reader.memberPosition()!.count}
+            </Text>
+          </If>
           <If when={props.summary.isDraft === true}>
             <ToolButton testID="reader-continue-draft" label="Continue editing" icon="edit" onPress={props.onContinueDraft} />
           </If>

@@ -4,6 +4,7 @@
 // desktops the draft can move to a window of its own ("Open in window…");
 // the mail window then shows the mail again, and closing that window brings
 // the draft back over the mail rather than dropping it.
+import { dock } from "../../app/dock";
 import { View } from "nsh";
 import { Window, type WindowRef } from "nsh/desktop";
 import { registerCommand } from "../../keys/commands";
@@ -83,6 +84,13 @@ function detach() {
     // Not a desktop, or windows are not granted: the draft stays here.
     windowRef = null;
   }
+}
+
+/** An answer under the message it answers (the reader pane). */
+dock.setSurface(() => <DockedCompose />);
+export function DockedCompose() {
+  registerComposeCommands();
+  return <ComposeView docked onDetach={detach} />;
 }
 
 export function ComposeSurface() {

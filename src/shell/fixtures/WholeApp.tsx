@@ -57,11 +57,14 @@ function row(id: string, fields: Record<string, unknown>): Summary {
 }
 // Read and unread, starred, a thread, a long subject, a bare address.
 const ROWS: Summary[] = [
-  row("m1", { from: { name: "Ada Lovelace", email: "ada@example.com" }, subject: "Notes on the analytical engine", snippet: "I have attached the corrected tables for the second section.", dateMs: NOW - 4 * MIN, unread: true }),
+  row("m1", { from: { name: "Ada Lovelace", email: "ada@example.com" }, subject: "Notes on the analytical engine", snippet: "I have attached the corrected tables for the second section.", dateMs: NOW - 4 * MIN, unread: true,
+    labelIds: ["INBOX", "L1", "L3"], attachmentCount: 3,
+    attachments: [{ filename: "engine-tables.pdf", mimeType: "application/pdf" }, { filename: "figure-3.png", mimeType: "image/png" }, { filename: "notes.txt", mimeType: "text/plain" }] }),
   row("m2", { from: { name: "Grace Hopper" }, subject: "Compiler review on Thursday", snippet: "Can we move the review to the afternoon?", dateMs: NOW - 52 * MIN, starred: true,
     thread: { id: "t2", count: 3, unread: false, flagged: true, memberIds: ["m2", "m2b", "m2c"] } }),
   row("m3", { from: { name: "Katherine Johnson" }, subject: "Trajectory figures, a very long subject line that has to elide before the time", snippet: "", dateMs: NOW - 3 * 60 * MIN, unread: true }),
-  row("m4", { from: { email: "billing@example.com" }, subject: "Your invoice is ready", snippet: "Invoice 2026-11 for the period ending November 30.", dateMs: NOW - 26 * 60 * MIN }),
+  row("m4", { from: { email: "billing@example.com" }, subject: "Your invoice is ready", snippet: "Invoice 2026-11 for the period ending November 30.", dateMs: NOW - 26 * 60 * MIN,
+    labelIds: ["INBOX", "L3"], attachmentCount: 1, attachments: [{ filename: "invoice-2026-11.pdf", mimeType: "application/pdf" }] }),
   row("m5", { from: { name: "Margaret Hamilton" }, subject: "Re: priority display", snippet: "The alarms behaved exactly as designed.", dateMs: NOW - 4 * 24 * 60 * MIN, starred: true }),
   row("m6", { from: { name: "Radia Perlman" }, subject: "Spanning tree poem", snippet: "I think that I shall never see a graph more lovely than a tree.", dateMs: NOW - 40 * 24 * 60 * MIN }),
 ];

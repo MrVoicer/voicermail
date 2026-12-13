@@ -105,6 +105,23 @@ export function mailboxQuery(provider: string, mailboxKey: string): string {
   return facts(provider).queries[String(mailboxKey ?? "")] ?? "";
 }
 
+/** The term that narrows any of a provider's mailbox or label queries to
+ * its unread messages (the list's All / Unread filter). */
+export function unreadTerm(provider: string): string {
+  const id = String(provider ?? "").trim().toLowerCase();
+  if (id === "imap" || id === "outlook") return "UNSEEN";
+  if (id === "jmap" || id === "m365" || id === "hey") return "unseen";
+  return "is:unread";
+}
+
+/** A query narrowed to unread mail; one that already asks for it is kept. */
+export function unreadOnlyQuery(provider: string, query: string): string {
+  const term = unreadTerm(provider);
+  const q = String(query ?? "").trim();
+  if (q === "") return term;
+  return q.split(/\s+/).some((t) => t.toLowerCase() === term.toLowerCase()) ? q : q + " " + term;
+}
+
 /** The query the mailbox watch counts unread mail with. */
 export function unreadQuery(provider: string): string {
   return mailboxQuery(provider, "unread");

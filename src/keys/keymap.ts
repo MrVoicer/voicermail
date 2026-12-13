@@ -89,6 +89,8 @@ export const BINDINGS: readonly Binding[] = [
   { id: "markUnread", keys: ["Shift+U"], contexts: MAIL, group: "Acting", label: "Mark unread" },
   { id: "toggleCheck", keys: ["x", "Space"], contexts: MAIL,
     group: "Acting", label: "Select or deselect", hintKey: "Space", hint: { list: "select" }, hintNeedsSelection: true },
+  { id: "unreadOnly", keys: ["u"], contexts: ["list"],
+    group: "Moving", label: "Show only unread messages, or all" },
   { id: "checkAll", keys: ["Ctrl+A"], contexts: ["list"],
     group: "Acting", label: "Select all, or none" },
 

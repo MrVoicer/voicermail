@@ -13,19 +13,66 @@ import type { Summary } from "../../mail/listModel";
 import * as M from "../../mail/listModel";
 import { rowIsConversation } from "../../mail/unified";
 import { keyContext } from "../../keys/router";
-import { Checkbox, Icon, ControlledContextMenu, ListRow, listRowHeight, cx, scaled, ShortcutTooltip, SwipeRow, touchUI, type RowQuickAction, type SwipeAction, TEXT } from "../../ui";
+import { Checkbox, Icon, ControlledContextMenu, ListRow, listRowHeight, cx, scaled, ShortcutTooltip, SwipeRow, touchUI, type RowQuickAction, type SwipeAction, TEXT, TYPE, FILL, RADIUS, sizedBox } from "../../ui";
+import { prefs } from "../../app/prefs";
+import { labelIdOfMailbox } from "../../mail/labels";
+import { mailboxStore } from "../mailbox/store";
 import { messageDrag } from "../mailbox/drag";
 import { RowMenu } from "./RowMenu";
 import { listStore } from "./store";
 
+/** Compact rows: the setting, never on a touch screen (a finger needs the
+ * three-line target). */
+export const compactRows = (): boolean => prefs.listDensity() === "compact" && !touchUI();
+
+/** What the core knows of a message's attachments: a count, and up to
+ * three names. */
+export function attachmentsOf(row: Summary): { count: number; files: { filename: string; mimeType: string }[] } {
+  const raw = row as unknown as { attachmentCount?: unknown; attachments?: unknown };
+  const files = Array.isArray(raw.attachments)
+    ? raw.attachments
+        .map((f: any) => ({ filename: String(f?.filename ?? "").trim(), mimeType: String(f?.mimeType ?? "") }))
+        .filter((f) => f.filename !== "")
+    : [];
+  const count = Math.max(files.length, Math.floor(Number(raw.attachmentCount ?? 0)) || 0);
+  return { count, files };
+}
+
 /** A message row's height (ListRow's `fixedHeight`, scaled with the base size):
- * 96pt with a snippet, 74pt without, so a row without one leaves no blank line.
- * Known from the row's content, so the cursor's reveal needs no measuring. */
-// One pitch for every row (a row without a preview keeps its line, empty),
-// so the list reads at an even rhythm.
-export const rowHeightOf = (_row: { snippet?: string | null }): number => listRowHeight(true);
+ * one pitch for every row (a row without a preview keeps its line, empty),
+ * and a chip line more for a message with attachments. Known from the row's
+ * content, so the cursor's reveal needs no measuring. */
+export const rowHeightOf = (row: Summary): number =>
+  compactRows() ? listRowHeight(true, false, true) : listRowHeight(true, attachmentsOf(row).count > 0);
 /** The estimate for rows not laid out yet: the common row, with a snippet. */
-export const rowHeight = (): number => listRowHeight(true);
+export const rowHeight = (): number => listRowHeight(true, false, compactRows());
+
+/** The row's own labels, by name: not the system's, nor the one open. */
+function labelNames(row: Summary, accountId: string, openLabel: string): string[] {
+  return (row.labelIds ?? [])
+    .filter((l) => !M.isSystemLabelId(l) && l !== openLabel)
+    .map((l) => mailboxStore.labelById(accountId, l))
+    .filter((l): l is NonNullable<typeof l> => !!l && l.system !== true)
+    .map((l) => {
+      const name = String(l.name ?? l.rawName ?? l.id);
+      const leaf = name.split("/").pop() ?? name;
+      return leaf.trim();
+    })
+    .filter((n) => n !== "");
+}
+
+/** One quiet chip: a glyph and a few words (attachment chips, the label pill). */
+function Chip(props: { icon?: "file" | "image" | "attachment"; text: string; testID?: string; maxWidth?: number }) {
+  return (
+    <View testID={props.testID} class={cx("flex-row items-center gap-1 shrink min-w-0", sizedBox("h-5", "h", 20), sizedBox("px-1.5", "px", 6), RADIUS, FILL.inset)}
+      style={props.maxWidth ? { maxWidth: props.maxWidth } : undefined}>
+      <If when={props.icon}>
+        <Icon name={props.icon!} size={12} class={TEXT.secondary} />
+      </If>
+      <Text class={cx(TYPE.xs, "text-text-secondary line-clamp-1 shrink min-w-0")}>{props.text}</Text>
+    </View>
+  );
+}
 
 /** The list's width (every row's: rows are flush and full width), from the list's layout; 0 before it. */
 export const listWidth = signal(0);
@@ -67,6 +114,34 @@ export function MessageRow(props: MessageRowProps) {
   const trashVerb = () => M.keyActionFor("trash", [row()], view());
   const starVerb = () => M.starActionFor([row()]);
   const count = () => M.badgeCount(row());
+  const compact = () => compactRows();
+  const files = () => attachmentsOf(row());
+  const labels = () => labelNames(row(), listStore.ownerOf(id()).accountId, labelIdOfMailbox(app.mailbox()));
+  const fileIcon = (mime: string) => (mime.startsWith("image/") ? "image" : "file") as "image" | "file";
+  // Up to two named chips, then "+n" for the rest; names unknown, one chip
+  // counts them.
+  const chips = () => (
+    <View testID={"message-row-" + props.index() + "-attachments"} class="flex-row items-center gap-1.5 flex-1 min-w-0"
+      accessibilityLabel={files().count === 1 ? "1 attachment" : files().count + " attachments"}>
+      <If when={files().files.length > 0} else={<Chip icon="attachment" text={files().count === 1 ? "1 attachment" : files().count + " attachments"} />}>
+        {files().files.slice(0, 2).map((f) => <Chip icon={fileIcon(f.mimeType)} text={f.filename} maxWidth={scaled(180)} />)}
+        <If when={files().count > Math.min(2, files().files.length)}>
+          <Chip text={"+" + (files().count - Math.min(2, files().files.length))} />
+        </If>
+      </If>
+    </View>
+  );
+  // One label at most, then "+n" (the open label is never repeated).
+  const labelPill = () => (
+    <If when={labels().length > 0}>
+      <View class="flex-row items-center gap-1 shrink-0" testID={"message-row-" + props.index() + "-labels"}>
+        <Chip text={labels()[0]} maxWidth={scaled(120)} />
+        <If when={labels().length > 1}>
+          <Text class={cx(TYPE.xs, "text-text-secondary")}>{"+" + (labels().length - 1)}</Text>
+        </If>
+      </View>
+    </If>
+  );
 
   const quickActions = (): RowQuickAction[] => {
     const actions: RowQuickAction[] = [];
@@ -182,6 +257,10 @@ export function MessageRow(props: MessageRowProps) {
           </If>
           {/* A starred row keeps a quiet mark on the trailing spine, named for screen
               readers (as Qt, not while ticking rows). */}
+          {/* Compact rows have no chip line: a paperclip says "files". */}
+          <If when={compact() && files().count > 0}>
+            <Icon name="attachment" size={12} label={files().count === 1 ? "1 attachment" : files().count + " attachments"} class={TEXT.secondary} />
+          </If>
           <If when={caps().star && row().starred && !selectionMode()}>
             <Icon name="star" filled size={12} label="Starred" class="text-primary" />
           </If>
@@ -191,7 +270,10 @@ export function MessageRow(props: MessageRowProps) {
       time={row().time}
       timeTooltip={<ShortcutTooltip label={M.fullTime(row().date)} />}
       title={row().subject || "(no subject)"}
-      detail={row().snippet || "No preview"}
+      detail={row().snippet || ""}
+      detailTrail={labelPill()}
+      footer={!compact() && files().count > 0 ? chips() : undefined}
+      compact={compact()}
       unread={row().unread}
       // As Qt's MessageRow: one fill for the reader's row, the cursor, checked
       // rows and the menu's row (so ListRow's cursor bar stays off; hover is its own wash).

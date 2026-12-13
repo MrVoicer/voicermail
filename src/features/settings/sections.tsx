@@ -4,7 +4,7 @@
 import { appInfo, cleanup, signal, Text, View } from "nsh";
 import { MailClient } from "omamail-native";
 import { app } from "../../app/store";
-import { prefs, type ReadingPane } from "../../app/prefs";
+import { prefs, type ListDensity, type ReadingPane } from "../../app/prefs";
 import { AGENTS } from "../../mail/agent/options";
 import * as Google from "../../mail/providers/google";
 import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast, scaled, actionInset } from "../../ui";
@@ -161,6 +161,18 @@ export function ReadingSection() {
           options={[{ value: "right", label: "Right" }, { value: "below", label: "Below" }, { value: "off", label: "Off" }]}
           value={prefs.readingPane()}
           onChange={(value) => prefs.setReadingPane(value as ReadingPane)}
+        />
+      </SettingRow>
+      <SettingRow
+        title="Message list"
+        description="Comfortable shows the sender, subject and preview; Compact fits one message to a line."
+        testID="settings-list-density"
+      >
+        <SegmentedControl
+          label="Message list"
+          options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]}
+          value={prefs.listDensity()}
+          onChange={(value) => prefs.setListDensity(value as ListDensity)}
         />
       </SettingRow>
       <SettingRow

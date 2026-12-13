@@ -30,6 +30,9 @@ export interface ComposeViewProps {
   windowed?: boolean;
   /** Move the draft to a window of its own (desktops). */
   onDetach?: () => void;
+  /** Under the message it answers, in the reader pane: no Back nor
+   * breadcrumb, an Expand to the whole page, a shorter body. */
+  docked?: boolean;
 }
 
 /** Send's chord as this platform writes it, from the shell's keymap. */
@@ -101,10 +104,10 @@ export function ComposeView(props: ComposeViewProps) {
   const editorH = signal(0);
   const bodyMin = () => {
     const rest = contentH() - editorH();
-    return Math.max(scaled(240), viewportH() > 0 && editorH() > 0 ? Math.floor(viewportH() - rest) : 0);
+    return Math.max(scaled(props.docked ? 96 : 240), viewportH() > 0 && editorH() > 0 ? Math.floor(viewportH() - rest) : 0);
   };
 
-  const win = platform.desktop && !props.windowed ? currentWindow() : null;
+  const win = platform.desktop && !props.windowed && !props.docked ? currentWindow() : null;
   const titleArea = () => win?.titleBar() ?? { height: 0, left: 0, right: 0 };
   // STOPGAP: each header control in a View that releases the field when the
   // pointer enters it (releaseFieldFocus), as the main header's ReleasesSearch.
@@ -115,16 +118,18 @@ export function ComposeView(props: ComposeViewProps) {
   );
   const bar = () => (
     <>
-        <Releases>
-          <ToolButton testID="compose-back" label="Back" icon="back" iconOnly onPress={() => requestLeave()} />
-        </Releases>
+        <If when={!props.docked}>
+          <Releases>
+            <ToolButton testID="compose-back" label="Back" icon="back" iconOnly onPress={() => requestLeave()} />
+          </Releases>
+        </If>
         {/* The title takes what the actions leave, on one line: Send stays on screen at any width. */}
         {/* The main window's breadcrumb (Header.tsx), so the top line reads the
             same on every screen: "Voicermail / New message". */}
         {/* Back and the title on the header's spines: the glyph on the
             sidebar icons' axis, "Voicermail" on its labels' edge. */}
         <View class="flex-1 min-w-0 flex-row items-center gap-2" style={{ marginLeft: mobile ? 0 : -scaled(0.1) - 1 }}>
-          <If when={!props.windowed}>
+          <If when={!props.windowed && !props.docked}>
             <Text class={cx(TYPE.md, "text-text-secondary")}>Voicermail</Text>
             <Text class={cx(TYPE.md, "text-text-faint")}>/</Text>
           </If>
@@ -135,6 +140,11 @@ export function ComposeView(props: ComposeViewProps) {
           <ToolButton testID="compose-attach" label="Attach…" icon="attachment" iconOnly
             loading={compose.attaching()} onPress={() => void chooseFiles()} />
         </Releases>
+        <If when={props.docked}>
+          <Releases>
+            <ToolButton testID="compose-expand" label="Expand to the whole window" icon="fit" iconOnly onPress={() => compose.expand()} />
+          </Releases>
+        </If>
         <If when={!props.windowed && platform.desktop && !!props.onDetach}>
           <Releases>
             <ToolButton testID="compose-detach" label="Open in window…" icon="window" iconOnly onPress={() => props.onDetach?.()} />
@@ -217,10 +227,10 @@ export function ComposeView(props: ComposeViewProps) {
           background. It does not hide the system's bar itself (a window that
           shows one keeps it). */}
       <If when={!mobile} else={mobileBar()}>
-        <View desktop={{ windowDrag: true }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background">
+        <View desktop={{ windowDrag: !props.docked }} style={{ paddingLeft: titleArea().left, paddingRight: titleArea().right }} class="bg-background">
           {/* The shell header's height and rule (44pt, the divider), so the
               page does not jump a point when a draft opens. */}
-          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(24)} insetStart={scaled(7.1) - 0.5}>{bar()}</ActionBar>
+          <ActionBar label="Compose" edge="top" inTitleBar={titleArea().height > 0} inset={scaled(24)} insetStart={props.docked ? scaled(24) : scaled(7.1) - 0.5}>{bar()}</ActionBar>
         </View>
       </If>
 

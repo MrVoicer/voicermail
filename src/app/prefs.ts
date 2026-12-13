@@ -21,6 +21,9 @@ const LEGACY_FOLDERS_KEY = "mailbox.collapsedFolders";
 
 export const READING_PANES = ["right", "below", "off"] as const;
 export type ReadingPane = (typeof READING_PANES)[number];
+/** The list's rows: three lines (sender, subject, preview) or one. */
+export const LIST_DENSITIES = ["comfortable", "compact"] as const;
+export type ListDensity = (typeof LIST_DENSITIES)[number];
 
 export interface WindowPrefs {
   /** The sidebar folded to its rail. */
@@ -32,6 +35,7 @@ export interface WindowPrefs {
   listHeight: number;
   /** Where the message reads: beside the list, below it, or in place of it. */
   readingPane: ReadingPane;
+  listDensity: ListDensity;
   /** Label paths folded shut in the rail ("Archive", "Work/Clients"). */
   collapsedFolders: string[];
   /** The message body's zoom, 1 the default. */
@@ -51,6 +55,7 @@ export const WINDOW_DEFAULTS: Readonly<WindowPrefs> = {
   listWidth: 0,
   listHeight: 0,
   readingPane: "right",
+  listDensity: "comfortable",
   collapsedFolders: [],
   bodyZoom: 1,
   bodyMode: "reader",
@@ -106,6 +111,7 @@ export function windowPrefs(raw: unknown): WindowPrefs {
     listWidth: paneWidth(data.listWidth),
     listHeight: paneWidth(data.listHeight),
     readingPane: (READING_PANES as readonly unknown[]).includes(data.readingPane) ? (data.readingPane as ReadingPane) : "right",
+    listDensity: (LIST_DENSITIES as readonly unknown[]).includes(data.listDensity) ? (data.listDensity as ListDensity) : "comfortable",
     collapsedFolders: stringList(data.collapsedFolders),
     bodyZoom: clampZoom(data.bodyZoom),
     bodyMode: bodyModeOf(data.bodyMode, legacy),
@@ -286,6 +292,7 @@ export const prefs = {
   listWidth: read("listWidth"),
   listHeight: read("listHeight"),
   readingPane: read("readingPane"),
+  listDensity: read("listDensity"),
   collapsedFolders: read("collapsedFolders"),
   bodyZoom: read("bodyZoom"),
   bodyMode: read("bodyMode"),
@@ -303,6 +310,9 @@ export const prefs = {
   },
   setListHeight(height: number) {
     patch({ listHeight: height });
+  },
+  setListDensity(density: ListDensity) {
+    patch({ listDensity: density });
   },
   setReadingPane(pane: ReadingPane) {
     patch({ readingPane: pane });

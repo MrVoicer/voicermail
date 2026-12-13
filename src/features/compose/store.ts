@@ -14,6 +14,7 @@
 // - Nothing a sender or a model wrote picks recipients or sends: a send is
 //   the user's press or key.
 import { batch, computed, effect, signal, untracked } from "nsh";
+import { dock } from "../../app/dock";
 import { Picker } from "nsh";
 import { app } from "../../app/store";
 import { registerCommand } from "../../keys/commands";
@@ -99,6 +100,17 @@ const exitDialogSignal = signal(false);
 const busySignal = signal(false);
 /** Compose is shown in its own desktop window rather than over the mail. */
 const windowedSignal = signal(false);
+/** An answer (reply, reply all, forward) sits under the message it answers
+ * while the window has a reader pane (`dockRoom`, set by the shell), unless
+ * the person asked for the whole page (`expanded`). */
+const expandedSignal = signal(false);
+const dockRoomSignal = signal(false);
+const dockedSignal = computed(() =>
+  ["reply", "replyAll", "forward"].includes(draftSignal().mode) && !windowedSignal() && !expandedSignal() && dockRoomSignal());
+effect(() => {
+  const on = dockedSignal();
+  untracked(() => dock.setDocked(on));
+});
 /** Bumps to ask the surface to place the keyboard (`takeFocus`). */
 const focusRequestSignal = signal(0);
 
@@ -124,6 +136,11 @@ export const compose = {
   exitDialogOpen: () => exitDialogSignal(),
   busy: () => busySignal(),
   windowed: () => windowedSignal(),
+  /** Shown under the message it answers, in the reader pane. */
+  docked: () => dockedSignal(),
+  /** The docked answer to the whole page ("Expand"). */
+  expand: () => expandedSignal.set(true),
+  setDockRoom: (room: boolean) => dockRoomSignal.set(room),
   focusRequest: () => focusRequestSignal(),
   /** Every file this draft carries, in send order. */
   attachments: computed(() => Draft.outgoingAttachments(draftSignal())),
@@ -337,6 +354,7 @@ function clearCurrent(forgetAttachments: boolean) {
 }
 
 function show() {
+  if (!untracked(() => app.composing())) expandedSignal.set(false);
   openedSignal.set(true);
   if (!windowedSignal() && !app.composing()) app.openOverlay("compose");
   focusRequestSignal.update((n) => n + 1);

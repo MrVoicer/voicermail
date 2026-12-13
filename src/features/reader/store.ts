@@ -24,6 +24,8 @@ import { m365Check } from "../../mail/providers/m365-check";
 import { sendMail, UnwritableAddress } from "../../mail/message/send";
 import { parse as parseMailto } from "../../mail/compose/mailto";
 import type { Summary } from "../../mail/listModel";
+import * as M from "../../mail/listModel";
+import { unifiedId } from "../../mail/unified";
 import type { EventSuggestion } from "../../mail/agent/events";
 import * as Html from "../../mail/message/html";
 import * as Images from "../../mail/message/images";
@@ -534,7 +536,55 @@ export function savedNote(path: string): string {
   return folder !== "" ? "Saved " + name + " to " + folder : "Saved " + name;
 }
 
-async function saveAttachment(attachment: Images.Attachment): Promise<string> {
+const noteOut = (text: string) => note(text);
+const savingAll = signal(false);
+
+/** Every attachment into Downloads, one after another, then one note for
+ * them all (the files' own notes would race each other). */
+async function saveAllAttachments(attachments: readonly Images.Attachment[], subject = ""): Promise<void> {
+  if (untracked(() => savingAll()) || attachments.length === 0) return;
+  savingAll.set(true);
+  // One folder for them all, named for the message (as a downloaded ZIP,
+  // unpacked): Downloads/<subject>/, numbered if that name is taken.
+  batchFolder = { name: attachmentFolderName(subject), fresh: true };
+  const mine = serial;
+  note(attachments.length === 1 ? "Saving 1 attachment" : "Saving " + attachments.length + " attachments");
+  const paths: string[] = [];
+  for (const file of attachments) {
+    if (mine !== serial) break;
+    const path = await saveAttachment(file, true);
+    if (path !== "") paths.push(path);
+  }
+  savingAll.set(false);
+  batchFolder = null;
+  if (mine !== serial) return;
+  const failed = attachments.length - paths.length;
+  const folder = paths.length > 0 ? splitPath(paths[0]).folder : "";
+  // "Saved 3 attachments to Downloads/Planning"
+  if (paths.length === 0) note("The attachments could not be saved");
+  else if (failed > 0) note("Saved " + paths.length + " of " + attachments.length + " attachments" + (folder ? " to " + folder : "") + "; " + failed + " could not be saved");
+  else if (paths.length === 1) note(savedNote(paths[0]));
+  else note("Saved " + paths.length + " attachments" + (folder ? " to " + folder : ""));
+}
+
+/** "Download all"'s folder: the message's subject made a folder name. */
+export function attachmentFolderName(subject: string): string {
+  const name = String(subject ?? "")
+    .replace(/^\s*((re|fwd?|aw|wg)\s*:\s*)+/i, "")
+    .replace(/[\/\\:*?"<>|\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.-]+|[\s.-]+$/g, "")
+    .slice(0, 80)
+    .trim();
+  return name === "" ? "Attachments" : name;
+}
+
+/** The batch's folder under Downloads while "Download all" runs: the name the
+ * backend gave the first file's new folder. */
+let batchFolder: { name: string; fresh: boolean } | null = null;
+
+async function saveAttachment(attachment: Images.Attachment, quiet = false): Promise<string> {
+  const note = quiet ? (_: string) => {} : noteOut;
   const id = String(attachment.attachmentId ?? "");
   const name = String(attachment.filename || "attachment");
   if (id === "") {
@@ -564,7 +614,13 @@ async function saveAttachment(attachment: Images.Attachment): Promise<string> {
     return "";
   }
   try {
-    const result: any = await call("attachment.store", { filename: name, data, open: false });
+    const folder = quiet ? batchFolder : null;
+    const result: any = await call("attachment.store", folder
+      ? { filename: name, data, open: false, folder: folder.name, newFolder: folder.fresh }
+      : { filename: name, data, open: false });
+    if (folder && typeof result?.folder === "string" && result.folder !== "") {
+      batchFolder = { name: result.folder, fresh: false };
+    }
     done();
     const path = String(result?.path ?? "");
     if (path === "") throw new Error();
@@ -1262,6 +1318,37 @@ export function useReader() {
   });
 }
 
+// ------------------------------------------------------------------ conversation
+
+/** The open conversation's messages, as ids the reader opens (the selected
+ * row's thread; in the unified view, under its account). */
+const members = computed<string[]>(() => {
+  const row = listStore.rowFor(app.selectedId());
+  const block = M.blockOf(row?.thread);
+  if (!row || !block || block.count < M.MINIMUM_MEMBERS) return [];
+  const account = String(row.accountId ?? "");
+  return block.memberIds.map((m) => (app.unified() && account !== "" ? unifiedId(account, m) : m));
+});
+
+/** "2 of 3": where the open message sits in its conversation; null when it
+ * is not one, or the open message is not among its ids. */
+const memberPosition = computed<{ index: number; count: number } | null>(() => {
+  const ids = members();
+  const index = ids.indexOf(openId());
+  return index < 0 ? null : { index, count: ids.length };
+});
+
+/** N / P: the conversation's next or previous message, in the same reader;
+ * the list keeps its row. */
+function openMember(delta: 1 | -1): boolean {
+  const ids = untracked(members);
+  const at = ids.indexOf(untracked(() => openId()));
+  const next = at < 0 ? -1 : at + delta;
+  if (next < 0 || next >= ids.length) return false;
+  open(ids[next]);
+  return true;
+}
+
 /** Shows `resource` (a `reader.open` answer) as message `id` without asking
  * the backend: the screenshot fixtures, which run with no backend at all. */
 export function previewMessage(id: string, resource: any) {
@@ -1277,6 +1364,8 @@ export function previewMessage(id: string, resource: any) {
 
 export const reader = {
   id: () => openId(),
+  memberPosition: () => memberPosition(),
+  openMember,
   summary: summaryOf,
   loading: () => loading(),
   painted: () => painted(),
@@ -1305,6 +1394,8 @@ export const reader = {
   // Attachments
   saving: (id: string) => saving()[id] === true,
   saveAttachment,
+  saveAllAttachments,
+  savingAll: () => savingAll(),
   openAttachment,
   openPicture,
   // Links
