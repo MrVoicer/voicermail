@@ -12,6 +12,7 @@ import { keyCaps } from "../keys/labels";
 import { keyContext } from "../keys/router";
 import { Button, cx, FILL, Kbd, LINE, sizedBox, StatusButton, TEXT, TYPE } from "../ui";
 import { AccountMenu } from "./AccountMenu";
+import { downloads } from "../features/reader/downloads";
 import type { Mode } from "./layout";
 
 /** "3 selected", as the Qt bar said it. */
@@ -82,6 +83,16 @@ export function StatusBar(props: StatusBarProps) {
           <Text testID="status-selection" class={cx(TEXT.captionStrong, "font-semibold")}>
             {selectionStatus(app.checked().length)}
           </Text>
+        </If>
+        {/* A Download all still going for a message not on screen: its
+            progress, and a press back to that message. */}
+        <If when={downloads.running() && downloads.running()!.readerId !== app.selectedId()}>
+          <StatusButton
+            testID="status-downloads"
+            label="Go to the message whose attachments are saving"
+            text={"Saving attachments · " + downloads.running()!.saved + " of " + downloads.running()!.ids.length}
+            onPress={() => app.select(downloads.running()!.readerId)}
+          />
         </If>
         <If when={(report().activity ?? "") !== "" && !app.showPage()}>
           <Text testID="status-activity" class={cx(TEXT.caption, sizedBox("max-w-[360px]", "max-w", 360), "line-clamp-1")}>

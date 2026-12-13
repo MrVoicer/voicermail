@@ -3,7 +3,7 @@
 // unsubscribe. The harness opens message `m1` of one Gmail account.
 import { expect, open, test } from "nsh/test";
 import * as Calendar from "../../mail/message/calendar";
-import { ICS, RESOURCE, TINY_PNG, render } from "./fixtures/sample";
+import { ICS, RESOURCE, TINY_PNG, previewResource, render } from "./fixtures/sample";
 
 /** window.json as the stand-in backend holds it, by file name. */
 const files: Record<string, string> = {};
@@ -33,8 +33,9 @@ function backend(log: { method: string; params: any }[], resource: Record<string
         // under the runtime dir (`<runtime>/omamail-attachment-<pid>-<n>/`);
         // only a plain save goes to Downloads.
         if (method === "attachment.store") {
-          const dir = params.open === true ? "/run/user/1000/omamail-attachment-4242-0/" : "/home/jane/Downloads/";
-          return { result: { path: dir + params.filename } };
+          const dir = params.open === true ? "/run/user/1000/omamail-attachment-4242-0/"
+            : params.folder ? "/home/jane/Downloads/" + params.folder + "/" : "/home/jane/Downloads/";
+          return { result: { path: dir + params.filename, folder: params.folder ?? null } };
         }
         if (method === "gmail.attachment" || method === "imap.attachment") return { result: { data: "UERG" } };
         if (method === "reader.render") return { result: { nativeRender: render(params?.options?.allowRemoteImages === true) } };
@@ -47,6 +48,10 @@ function backend(log: { method: string; params: any }[], resource: Record<string
       "Backend.openDownload": (path: string) => {
         log.push({ method: "Backend.openDownload", params: path });
       },
+      "Backend.openDownloadFolder": (path: string) => {
+        log.push({ method: "Backend.openDownloadFolder", params: path });
+      },
+      "Backend.downloadExists": () => true,
       "Backend.os": () => "linux",
       "Backend.readConfig": (name: string) => files[name] ?? null,
       "Backend.writeConfig": (name: string, text: string) => {
@@ -59,7 +64,7 @@ function backend(log: { method: string; params: any }[], resource: Record<string
 async function openReader(storage: Record<string, string> = {}, resource: Record<string, unknown> = RESOURCE, answers: Answers = {}, windowJson?: string) {
   const log: { method: string; params: any }[] = [];
   const app = await open("./testing/ReaderHarness.tsx", { modules: backend(log, resource, answers, windowJson), width: 900, height: 760, platform: "linux", storage });
-  await app.waitFor("text:Quarterly report");
+  await app.waitFor("text:" + String((resource as any).nativeSummary?.subject ?? "Quarterly report"));
   return { app, log };
 }
 
@@ -174,7 +179,7 @@ test("attachments show as cards under their count: type tile, name and size", as
   expect(app.shows("text:1 ATTACHMENT · 2.0 KB")).toBe(true);
   expect(app.shows("text:PDF")).toBe(true);
   expect(app.shows("text:2.0 KB")).toBe(true);
-  expect(app.shows("label:Save to Downloads")).toBe(true);
+  expect(app.shows("label:Save report.pdf to Downloads")).toBe(true);
 });
 
 test("Move to... opens the picker for the open message", async () => {
@@ -431,4 +436,42 @@ test("thumbnails show type tiles when the cached message lacks bytes and never f
   expect(app.shows("id:attachment-thumbnail-type-1")).toBe(true);
   expect(app.shows("id:attachment-thumbnail-image-0")).toBe(false);
   expect(log.some((r) => r.method === "gmail.attachment" || r.method === "imap.attachment")).toBe(false);
+});
+
+test("Download all saves every file into one folder, ticks each, and says where they went", async () => {
+  const { app, log } = await openReader({}, previewResource(null));
+  await app.waitFor("id:attachments-save-all");
+  await app.press("id:attachments-save-all");
+  await app.waitFor("id:attachments-summary");
+  expect(app.shows("text:Saved all 2 attachments to /home/jane/Downloads/Planning for the winter release")).toBe(true);
+  const stores = log.filter((r) => r.method === "attachment.store").map((r) => r.params);
+  expect(stores.map((p) => [p.filename, p.folder, p.newFolder])).toEqual([
+    ["release-plan.pdf", "Planning for the winter release", true],
+    ["burndown.png", "Planning for the winter release", false],
+  ]);
+  expect(app.shows("id:attachment-saved-a1")).toBe(true);
+  expect(app.shows("text:471 KB · Saved")).toBe(true);
+  await app.press("id:attachments-open-folder");
+  expect(log.some((r) => r.method === "Backend.openDownloadFolder" && r.params === "/home/jane/Downloads/Planning for the winter release")).toBe(true);
+});
+
+test("a file that fails is marked, and the button saves only what is left, into the same folder", async () => {
+  let fail = true;
+  const { app, log } = await openReader({}, previewResource(null), {
+    "gmail.attachment": (params: any) => {
+      if (params.attachmentId === "a2" && fail) throw { code: -32000, message: "attachment_unavailable" };
+      return { data: "UERG" };
+    },
+  });
+  await app.waitFor("id:attachments-save-all");
+  await app.press("id:attachments-save-all");
+  await app.waitFor("id:attachments-summary");
+  expect(app.shows("text:Saved 1 of 2 to /home/jane/Downloads/Planning for the winter release · 1 not saved")).toBe(true);
+  expect(app.shows("text:37 KB · Not saved")).toBe(true);
+  expect(app.shows("label:Save the other 1")).toBe(true);
+  fail = false;
+  await app.press("label:Save the other 1");
+  await app.waitFor("text:Saved all 2 attachments to /home/jane/Downloads/Planning for the winter release");
+  const last = log.filter((r) => r.method === "attachment.store").pop()!.params;
+  expect([last.filename, last.newFolder]).toEqual(["burndown.png", false]);
 });

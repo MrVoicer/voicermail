@@ -31,6 +31,8 @@ export const NATIVE_MEMBERS = [
   "Backend.readConfig",
   "Backend.writeConfig",
   "Backend.openDownload",
+  "Backend.openDownloadFolder",
+  "Backend.downloadExists",
   "Backend.os",
   "Backend.omarchyFont",
   "Backend.isOmarchy",

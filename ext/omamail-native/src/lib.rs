@@ -83,6 +83,19 @@ impl Backend {
         open_download(&path).map_err(str::to_owned)
     }
 
+    /// Opens a folder in the downloads directory (Download all's) in the
+    /// file manager. Only the downloads directory or a real folder inside it
+    /// (never through a link) opens.
+    pub fn open_download_folder(path: String) -> Result<(), String> {
+        open_download_folder(&path).map_err(str::to_owned)
+    }
+
+    /// Whether a file the backend saved in the downloads directory is still
+    /// there (a regular file, not a link): "Show in folder" asks first.
+    pub fn download_exists(path: String) -> bool {
+        download_exists(&path)
+    }
+
     /// The Omarchy shell's font settings (`[font]` in
     /// `~/.config/omarchy/shell.toml`): `{ family?, baseSize? }`, each present
     /// only when usable, so `{}` off Omarchy. The UI scales its type from it.
@@ -253,6 +266,56 @@ fn open_download(path: &str) -> Result<(), &'static str> {
             .map(drop)
             .map_err(|_| "open_failed")
     })
+}
+
+fn downloads_root() -> Result<std::path::PathBuf, &'static str> {
+    let dirs = omamail::platform::dirs::AppDirs::discover()?;
+    std::fs::canonicalize(dirs.downloads).map_err(|_| "file_missing")
+}
+
+/// `path` canonical and inside (or equal to) `root`, with no link on the way.
+fn inside_downloads(path: &str, root: &std::path::Path) -> Result<std::path::PathBuf, &'static str> {
+    let given = std::path::Path::new(path);
+    if !given.is_absolute() || given.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err("path_refused");
+    }
+    if std::fs::symlink_metadata(given).map_err(|_| "file_missing")?.file_type().is_symlink() {
+        return Err("path_refused");
+    }
+    let real = std::fs::canonicalize(given).map_err(|_| "file_missing")?;
+    if real != given || !real.starts_with(root) {
+        return Err("path_refused");
+    }
+    Ok(real)
+}
+
+fn open_download_folder(path: &str) -> Result<(), &'static str> {
+    let root = downloads_root()?;
+    let folder = inside_downloads(path, &root)?;
+    if !std::fs::symlink_metadata(&folder).is_ok_and(|m| m.is_dir()) {
+        return Err("path_refused");
+    }
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(target_os = "windows") {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener)
+        .arg(&folder)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(drop)
+        .map_err(|_| "open_failed")
+}
+
+fn download_exists(path: &str) -> bool {
+    downloads_root()
+        .and_then(|root| inside_downloads(path, &root))
+        .is_ok_and(|file| std::fs::symlink_metadata(file).is_ok_and(|m| m.is_file()))
 }
 
 /// Where the backend saves attachments: the downloads directory (Save), and

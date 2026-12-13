@@ -33,6 +33,7 @@ import * as Unsub from "../../mail/message/unsubscribe";
 import * as Calendar from "../../mail/message/calendar";
 import * as Mime from "../../mail/message/mime";
 import { readerPrefs } from "./prefs";
+import { downloads, type Source } from "./downloads";
 import { openDraft } from "./compose";
 
 // ------------------------------------------------------------------ shapes
@@ -536,35 +537,19 @@ export function savedNote(path: string): string {
   return folder !== "" ? "Saved " + name + " to " + folder : "Saved " + name;
 }
 
-const noteOut = (text: string) => note(text);
-const savingAll = signal(false);
+/** The open message, as a save fixes it (a batch goes on when another opens). */
+function source(): Source {
+  const at = owner();
+  return { readerId: at.id, accountId: at.accountId, sourceId: at.sourceId, provider: at.provider };
+}
 
-/** Every attachment into Downloads, one after another, then one note for
- * them all (the files' own notes would race each other). */
+/** Every attachment into one folder, Downloads/<subject>/ (as a downloaded
+ * ZIP, unpacked), one after another; the cards and the caption show how it
+ * goes, and it goes on while another message is open. */
 async function saveAllAttachments(attachments: readonly Images.Attachment[], subject = ""): Promise<void> {
-  if (untracked(() => savingAll()) || attachments.length === 0) return;
-  savingAll.set(true);
-  // One folder for them all, named for the message (as a downloaded ZIP,
-  // unpacked): Downloads/<subject>/, numbered if that name is taken.
-  batchFolder = { name: attachmentFolderName(subject), fresh: true };
-  const mine = serial;
-  note(attachments.length === 1 ? "Saving 1 attachment" : "Saving " + attachments.length + " attachments");
-  const paths: string[] = [];
-  for (const file of attachments) {
-    if (mine !== serial) break;
-    const path = await saveAttachment(file, true);
-    if (path !== "") paths.push(path);
-  }
-  savingAll.set(false);
-  batchFolder = null;
-  if (mine !== serial) return;
-  const failed = attachments.length - paths.length;
-  const folder = paths.length > 0 ? splitPath(paths[0]).folder : "";
-  // "Saved 3 attachments to Downloads/Planning"
-  if (paths.length === 0) note("The attachments could not be saved");
-  else if (failed > 0) note("Saved " + paths.length + " of " + attachments.length + " attachments" + (folder ? " to " + folder : "") + "; " + failed + " could not be saved");
-  else if (paths.length === 1) note(savedNote(paths[0]));
-  else note("Saved " + paths.length + " attachments" + (folder ? " to " + folder : ""));
+  const s = source();
+  if (s.accountId === "" || s.sourceId === "") return;
+  await downloads.saveAll(s, attachments, attachmentFolderName(subject));
 }
 
 /** "Download all"'s folder: the message's subject made a folder name. */
@@ -579,58 +564,16 @@ export function attachmentFolderName(subject: string): string {
   return name === "" ? "Attachments" : name;
 }
 
-/** The batch's folder under Downloads while "Download all" runs: the name the
- * backend gave the first file's new folder. */
-let batchFolder: { name: string; fresh: boolean } | null = null;
-
 async function saveAttachment(attachment: Images.Attachment, quiet = false): Promise<string> {
-  const note = quiet ? (_: string) => {} : noteOut;
   const id = String(attachment.attachmentId ?? "");
   const name = String(attachment.filename || "attachment");
   if (id === "") {
-    note("That attachment is not available");
+    if (!quiet) note("That attachment is not available");
     return "";
   }
-  // One save at a time per attachment: a double press is not two files.
-  if (untracked(() => saving())[id]) return "";
-  saving.set({ ...untracked(() => saving()), [id]: true });
-  const done = () => {
-    const next = { ...untracked(() => saving()) };
-    delete next[id];
-    saving.set(next);
-  };
-  const mine = serial;
-  note("Saving " + name);
-  let data = "";
-  try {
-    data = await loadAttachmentData(attachment);
-  } catch {
-    data = "";
-  }
-  if (mine !== serial) return "";
-  if (data === "") {
-    done();
-    note("That attachment could not be loaded");
-    return "";
-  }
-  try {
-    const folder = quiet ? batchFolder : null;
-    const result: any = await call("attachment.store", folder
-      ? { filename: name, data, open: false, folder: folder.name, newFolder: folder.fresh }
-      : { filename: name, data, open: false });
-    if (folder && typeof result?.folder === "string" && result.folder !== "") {
-      batchFolder = { name: result.folder, fresh: false };
-    }
-    done();
-    const path = String(result?.path ?? "");
-    if (path === "") throw new Error();
-    note(savedNote(path));
-    return path;
-  } catch {
-    done();
-    note("That attachment could not be saved");
-    return "";
-  }
+  const path = await downloads.saveOne(source(), attachment);
+  if (!quiet) note(path !== "" ? savedNote(path) : "Could not save " + name);
+  return path;
 }
 
 /** Opens an attachment in another application: the backend stores it in
@@ -1392,10 +1335,13 @@ export const reader = {
   attachmentThumbnail,
   savePicture,
   // Attachments
-  saving: (id: string) => saving()[id] === true,
+  /** The open message, as the downloads store keys it. */
+  source: computed(() => {
+    openId();
+    return untracked(source);
+  }),
   saveAttachment,
   saveAllAttachments,
-  savingAll: () => savingAll(),
   openAttachment,
   openPicture,
   // Links
