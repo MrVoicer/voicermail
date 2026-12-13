@@ -43,6 +43,11 @@ export function pageInset(width: number): number {
 /** Under this width at base 14 the action bar is compact (a phone, a narrow
  * pane): the whole bar needs about 470pt. */
 export const COMPACT_BAR_WIDTH = 520;
+/** From these widths (base 14) the answers are worded: "Reply" first (the
+ * one most pressed), then "Reply all" and "Forward"; narrower, they are
+ * icons with their keys in the tooltip. */
+export const WORDED_REPLY_WIDTH = 600;
+export const WORDED_ANSWERS_WIDTH = 760;
 
 /** Whether a reader `width` points wide, at a ui `scale`, takes the compact bar. */
 export function compactBar(width: number, scale = 1): boolean {
@@ -166,7 +171,7 @@ function BlankSlate() {
 
 // ------------------------------------------------------------------ footer
 
-function Footer(props: { compact: boolean; inset: number }) {
+function Footer(props: { compact: boolean; inset: number; width: number }) {
   const id = () => reader.id();
   const summary = () => reader.summary();
   const archiveAction = computed(() => {
@@ -180,9 +185,11 @@ function Footer(props: { compact: boolean; inset: number }) {
   const caps = computed(() => listStore.capabilitiesFor(id()));
   const answering = () => summary()?.isDraft !== true;
   // Each button once, placed by the wide and the compact bar alike.
-  const reply = () => <ToolButton label="Reply" icon="reply" iconOnly shortcut="r" onPress={() => reader.compose("reply")} />;
-  const replyAll = () => <ToolButton label="Reply all" icon="replyAll" iconOnly shortcut="a" onPress={() => reader.compose("replyAll")} />;
-  const forward = () => <ToolButton label="Forward" icon="forward" iconOnly shortcut="f" onPress={() => reader.compose("forward")} />;
+  const wordedReply = () => !props.compact && props.width >= WORDED_REPLY_WIDTH * uiScale();
+  const wordedAnswers = () => !props.compact && props.width >= WORDED_ANSWERS_WIDTH * uiScale();
+  const reply = () => <ToolButton testID="reader-reply" label="Reply" icon="reply" iconOnly={!wordedReply()} shortcut="r" onPress={() => reader.compose("reply")} />;
+  const replyAll = () => <ToolButton testID="reader-reply-all" label="Reply all" icon="replyAll" iconOnly={!wordedAnswers()} shortcut="a" onPress={() => reader.compose("replyAll")} />;
+  const forward = () => <ToolButton testID="reader-forward" label="Forward" icon="forward" iconOnly={!wordedAnswers()} shortcut="f" onPress={() => reader.compose("forward")} />;
   const archive = () => (
     <If when={caps().archive}>
       <ToolButton
@@ -459,7 +466,7 @@ function Message() {
       <ScrollFoot show={below.more()} fill="background" testID="reader-scroll-foot" />
       </View>
       {/* The bar's end glyphs on the page's edges: its inset less a ToolButton's 7pt. */}
-      <Footer compact={compact()} inset={Math.max(0, inset() - scaled(7))} />
+      <Footer compact={compact()} width={width()} inset={Math.max(0, inset() - scaled(7))} />
     </View>
   );
 }

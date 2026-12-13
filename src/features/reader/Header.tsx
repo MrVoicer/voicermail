@@ -6,7 +6,7 @@
 // until asked, and the full time), and the choice is remembered.
 import { fullTime } from "../../mail/listModel";
 import { Clipboard, computed, signal, Text, View, effect, untracked } from "nsh";
-import { ContextMenuArea, MenuItem, ToolButton, FILL, TEXT, cx, scaled } from "../../ui";
+import { ContextMenuArea, InitialAvatar, MenuItem, ToolButton, FILL, TEXT, TYPE, cx, scaled } from "../../ui";
 import { readerPrefs } from "./prefs";
 import * as Mime from "../../mail/message/mime";
 import * as Direction from "../../mail/message/direction";
@@ -100,6 +100,10 @@ export function Header(props: HeaderProps) {
     return d === "rtl" ? "right" : d === "ltr" ? "left" : "auto";
   });
   const from = computed(() => Mime.fullAddress(props.summary.from as Mime.Address));
+  // The sender as a person: the name strong, the address under it, muted
+  // and without brackets; an address alone is the name line.
+  const fromName = computed(() => String((props.summary.from as any)?.name || "").trim());
+  const fromEmail = computed(() => String((props.summary.from as any)?.email || "").trim());
   const details = computed(() => readerPrefs.headerDetails());
   const summaryLine = computed(() => recipientsSummary(props.summary as any));
   // The system's clock (12- or 24-hour), as the list and the calendar show it.
@@ -150,18 +154,35 @@ export function Header(props: HeaderProps) {
           />
         </View>
       </View>
-      <View class="flex-row items-center gap-2">
+      {/* The sender: initial, name and address, then the date at the line's
+          end (the recipients keep their own line under the name). */}
+      <View class="flex-row items-center gap-3">
+        <View selectable={false}>
+          <InitialAvatar name={fromName() || fromEmail()} email={fromEmail()} size="large" decorative />
+        </View>
         <View class="flex-1 min-w-0">
           <ContextMenuArea
-            menu={<MenuItem label="Copy address" icon="copy" onSelect={() => copy(String((props.summary.from as any)?.email || from()), "Address", props.note)} />}
+            menu={<MenuItem label="Copy address" icon="copy" onSelect={() => copy(fromEmail() || from(), "Address", props.note)} />}
           >
             {() => (
-              <Text testID="reader-from" class={TEXT.listTitle} style={{ textAlign: align() }}>
-                {from()}
-              </Text>
+              <View testID="reader-from" accessibilityLabel={from()}>
+                <Text class={cx(TYPE.md, "text-bright font-semibold line-clamp-1")} style={{ textAlign: align() }}>
+                  {fromName() || fromEmail() || from()}
+                </Text>
+                <If when={fromName() !== "" && fromEmail() !== ""}>
+                  <Text testID="reader-from-address" class={cx(TEXT.caption, "line-clamp-1")} style={{ textAlign: align() }}>
+                    {fromEmail()}
+                  </Text>
+                </If>
+              </View>
             )}
           </ContextMenuArea>
         </View>
+        <If when={time() !== ""}>
+          <Text testID="reader-time" tooltip={time()} class={cx(TEXT.caption, TEXT.figures, "shrink-0")}>
+            {details() ? time() : shortTime()}
+          </Text>
+        </If>
         <If when={hasRecipients()}>
           <View selectable={false} style={{ marginRight: -scaled(7) }}>
             <ToolButton
@@ -174,17 +195,14 @@ export function Header(props: HeaderProps) {
           </View>
         </If>
       </View>
+      {/* Under the name, clear of the initial's column (32 + 12pt). */}
+      <View class="gap-1" style={{ marginLeft: scaled(44) }}>
       <If when={details()}>
         <Each of={KINDS} key={(k) => k}>
           {(kind) => <Recipients kind={kind()} summary={props.summary} width={props.width} align={align()} note={props.note} />}
         </Each>
-        <If when={time() !== ""}>
-          <Text testID="reader-time" class={cx(TEXT.caption, TEXT.figures)} style={{ textAlign: align() }}>
-            {time()}
-          </Text>
-        </If>
       </If>
-      <If when={!details() && (summaryLine() !== "" || time() !== "")}>
+      <If when={!details() && summaryLine() !== ""}>
         <View testID="reader-recipients" class="flex-row items-baseline gap-4">
           <If when={summaryLine() !== ""}>
             <View class="flex-1 min-w-0">
@@ -199,13 +217,9 @@ export function Header(props: HeaderProps) {
               </ContextMenuArea>
             </View>
           </If>
-          <If when={time() !== ""}>
-            <Text testID="reader-time" tooltip={time()} class={cx(TEXT.caption, TEXT.figures, "shrink-0")} style={{ textAlign: align() }}>
-              {shortTime()}
-            </Text>
-          </If>
         </View>
       </If>
+      </View>
     </View>
   );
 }

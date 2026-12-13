@@ -6,7 +6,7 @@ test("a stored file reads back normalized as Model.windowPrefs does", () => {
     sidebarCollapsed: true, sidebarWidth: 200, listWidth: 380.6, collapsedFolders: ["Work", "", "Work", 3],
     bodyZoom: 1.23, bodyMode: "original", headerDetails: true, windowOpen: true,
   }))).toEqual({
-    sidebarCollapsed: true, sidebarWidth: 200, listWidth: 380, collapsedFolders: ["Work", "3"],
+    sidebarCollapsed: true, sidebarWidth: 200, listWidth: 380, listHeight: 0, readingPane: "right", collapsedFolders: ["Work", "3"],
     bodyZoom: 1.25, bodyMode: "original", headerDetails: true, windowOpen: true,
   });
 });
@@ -31,7 +31,7 @@ test("a write keeps the keys the window does not own", () => {
   const value = { ...WINDOW_DEFAULTS, collapsedFolders: ["Archive"], sidebarWidth: 210, bodyMode: "original" as const };
   expect(mergeWindowPrefs(file, value)).toEqual({
     calendarsShown: true,
-    sidebarCollapsed: false, sidebarWidth: 210, listWidth: 0, collapsedFolders: ["Archive"],
+    sidebarCollapsed: false, sidebarWidth: 210, listWidth: 0, listHeight: 0, readingPane: "right", collapsedFolders: ["Archive"],
     bodyZoom: 1, bodyMode: "original", headerDetails: false, windowOpen: false,
   });
 });
@@ -51,4 +51,12 @@ test("in memory, values are seeded, normalized and kept without the file", () =>
   expect(prefs.bodyMode()).toBe("plain");
   resetPrefsForTests();
   expect(prefs.inMemory()).toBe(false);
+});
+
+test("the reading pane reads back as one of its three, else right", () => {
+  expect(windowPrefs({ readingPane: "below", listHeight: 312.4 }).readingPane).toBe("below");
+  expect(windowPrefs({ readingPane: "below", listHeight: 312.4 }).listHeight).toBe(312);
+  expect(windowPrefs({ readingPane: "off" }).readingPane).toBe("off");
+  expect(windowPrefs({ readingPane: "sideways" }).readingPane).toBe("right");
+  expect(windowPrefs({}).readingPane).toBe("right");
 });

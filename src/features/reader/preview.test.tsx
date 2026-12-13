@@ -156,7 +156,8 @@ for (const palette of ["ink", "paper"] as const) {
       const storage = { "preview.palette": palette, "preview.base": base, "preview.cjk": "1" };
       const { app, guard } = await openGuarded("./fixtures/Preview.tsx", { width: 900, height: 820, storage });
       await app.waitFor("text:冬季版本发布计划：评审前的进展（第 3 周）");
-      await app.waitFor("text:李娜 <lina@example.com>");
+      await app.waitFor("text:李娜");
+      await app.waitFor("text:lina@example.com");
       // Folded, the recipients are names only, on one line.
       expect(app.shows("text:To: 张伟, 王芳 · Cc: 发布小组")).toBe(true);
       await app.press("id:reader-details");

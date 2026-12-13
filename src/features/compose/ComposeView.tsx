@@ -235,8 +235,10 @@ export function ComposeView(props: ComposeViewProps) {
         <View
           class={cx(
             mobile ? "gap-0" : "gap-3",
-            // The page's inset (the reader's 24pt): Send, the fields and the
-            // contacts button end on the app's one right spine.
+            // A readable column: in a wide window the fields and the body stop
+            // at 880pt, centred, rather than running a line across the screen.
+            "w-full self-center", sizedBox("max-w-[880px]", "max-w", 880),
+            // The page's inset (the reader's 24pt).
             narrow() ? sizedBox("px-4", "px", 16) : sizedBox("px-6", "px", 24),
             mobile ? sizedBox("pb-4", "pb", 16) : sizedBox("py-4", "py", 16),
           )}

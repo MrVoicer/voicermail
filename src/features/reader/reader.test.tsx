@@ -66,7 +66,8 @@ async function openReader(storage: Record<string, string> = {}, resource: Record
 test("a message opens on its reading, header first, and asks for every picture", async () => {
   const { app, log } = await openReader();
   await app.waitFor("text:Reading body");
-  expect(app.shows("text:Ann Lee <ann@example.com>")).toBe(true);
+  expect(app.shows("text:Ann Lee")).toBe(true);
+  expect(app.shows("text:ann@example.com")).toBe(true);
   expect(app.shows("text:To: jane@example.com")).toBe(true);
   // This year's dates drop the year in the folded line.
   expect(app.texts().some((t) => /^Nov 27, (2026 )?09:30$/.test(t))).toBe(true);
