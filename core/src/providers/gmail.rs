@@ -18,6 +18,8 @@ mod resources;
 #[cfg(test)]
 #[path = "gmail_tests.rs"]
 mod tests;
+#[path = "gmail_threads.rs"]
+mod threads;
 #[path = "gmail_writes.rs"]
 mod writes;
 struct Token {
@@ -40,26 +42,31 @@ impl Token {
     }
 }
 
-// Gmail meters each user at 250 quota units per second, a moving average
-// that tolerates short bursts. Every call is paced below that line here so a
-// screen of trashed conversations — one 5-unit call per message — reaches
-// Google as a stream rather than a burst it answers with 403 rateLimitExceeded.
-// The margin leaves room for another omamail process on the same account.
-const QUOTA_UNITS_PER_SECOND: f64 = 200.0;
-const QUOTA_BURST: f64 = 200.0;
+// Gmail meters each user at 6,000 quota units a minute per project (Gmail
+// API usage limits, developers.google.com/workspace/gmail/api/reference/quota,
+// as of May 1, 2026). Every call is paced so that no 60 seconds can spend more
+// than the burst plus a minute of refill, 1,000 + 80 × 60 = 5,800 units: a
+// screen of trashed conversations reaches Google as a stream rather than a
+// burst it answers with 403 rateLimitExceeded, and a cold first page still
+// draws from the burst at once.
+const QUOTA_UNITS_PER_SECOND: f64 = 80.0;
+const QUOTA_BURST: f64 = 1000.0;
 // A call whose turn would come after the IPC deadline fails now, as rate
 // limited, instead of timing out as a mutation of unknown outcome.
 const QUOTA_MAX_WAIT: Duration = Duration::from_secs(15);
 
 struct Quota {
     units: f64,
-    refilled: Instant,
+    refilled: tokio::time::Instant,
 }
 
 struct AccountSession {
     valid: AtomicBool,
     token: tokio::sync::Mutex<Option<Arc<Token>>>,
     quota: tokio::sync::Mutex<Quota>,
+    /// Every quota unit booked, so tests can check what a call was charged.
+    #[cfg(test)]
+    charged: std::sync::atomic::AtomicU64,
 }
 
 impl AccountSession {
@@ -69,8 +76,10 @@ impl AccountSession {
             token: tokio::sync::Mutex::new(None),
             quota: tokio::sync::Mutex::new(Quota {
                 units: QUOTA_BURST,
-                refilled: Instant::now(),
+                refilled: tokio::time::Instant::now(),
             }),
+            #[cfg(test)]
+            charged: std::sync::atomic::AtomicU64::new(0),
         }
     }
 
@@ -87,7 +96,7 @@ impl AccountSession {
         let cost = f64::from(cost).min(QUOTA_BURST);
         let wait = {
             let mut quota = self.quota.lock().await;
-            let now = Instant::now();
+            let now = tokio::time::Instant::now();
             let refill = now.duration_since(quota.refilled).as_secs_f64() * QUOTA_UNITS_PER_SECOND;
             quota.units = (quota.units + refill).min(QUOTA_BURST);
             quota.refilled = now;
@@ -97,6 +106,8 @@ impl AccountSession {
                 return Err("gmail_rate_limited");
             }
             quota.units -= cost;
+            #[cfg(test)]
+            self.charged.fetch_add(cost as u64, Ordering::SeqCst);
             wait
         };
         if !wait.is_zero() {
@@ -251,14 +262,37 @@ fn validate_field(value: &str, required: bool) -> Result<(), &'static str> {
 }
 
 /// Quota units Google charges per call, from the Gmail API usage limits.
+/// Each method's cost in Gmail quota units, from Google's per-method table
+/// (same source as the pacing above). A message read costs three times as much
+/// in full as in metadata; see `read_cost`.
 fn quota_cost(method: &str) -> u32 {
     match method {
-        "gmail.labels" | "gmail.labelCounts" | "gmail.profile" => 1,
+        // getProfile, labels.list / labels.get, settings.sendAs.list
+        "gmail.labels" | "gmail.labelCounts" | "gmail.profile" | "gmail.sendAs" => 1,
+        // threads.list; each threads.get it leads to is charged separately.
+        "gmail.threads" => 10,
+        // messages.get in metadata; a full read is charged by `read_cost`.
+        "gmail.read" => 20,
+        "gmail.attachment" => 20,
+        "gmail.trash" => 20,
+        // threads.get (format=minimal)
+        "gmail.threadDrafts" => 40,
         "gmail.batchModify" => 50,
         "gmail.send" => 100,
-        "gmail.saveDraft" | "gmail.deleteDraft" | "gmail.threadDrafts" => 10,
+        "gmail.saveDraft" | "gmail.deleteDraft" => 10,
         "gmail.updateDraft" => 15,
+        // messages.list, drafts.list, messages.modify / untrash, labels.create /
+        // update / delete
         _ => 5,
+    }
+}
+
+/// `gmail.read`: messages.get costs 60 in full, 20 in metadata.
+fn read_cost(params: &Value) -> u32 {
+    if params.get("full").and_then(Value::as_bool) == Some(false) {
+        20
+    } else {
+        60
     }
 }
 
@@ -320,6 +354,85 @@ impl Session {
             .map(|row| resources::normalize("gmail.read", row))
             .collect())
     }
+    /// The conversations a `threads.list` answer names, each read with
+    /// `threads.get` (`format=metadata`), at most `threads::CONCURRENCY` at a
+    /// time and each paced by its own quota cost. Listing order is kept.
+    /// Dropping the future drops every request still in flight.
+    async fn thread_page(
+        &self,
+        account: &str,
+        answer: &Value,
+        query: &str,
+    ) -> Result<Value, &'static str> {
+        use futures_util::{StreamExt, TryStreamExt};
+        let listed = match answer.get("threads") {
+            None => &[][..],
+            Some(Value::Array(values)) if values.len() <= 100 => values.as_slice(),
+            _ => return Err("gmail_invalid_response"),
+        };
+        let ids = listed
+            .iter()
+            .map(|thread| {
+                thread["id"]
+                    .as_str()
+                    .filter(|id| gmail_http::validate_path_part(id).is_ok())
+                    .map(str::to_owned)
+                    .ok_or("gmail_invalid_response")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut metadata = vec![("format".to_owned(), "metadata".to_owned())];
+        for header in threads::METADATA_HEADERS {
+            metadata.push(("metadataHeaders".into(), (*header).into()));
+        }
+        let session = self.account(account)?;
+        // Futures are lazy: building them all first starts nothing, and
+        // `buffered` then runs at most CONCURRENCY of them, in listing order.
+        let mut reads = Vec::with_capacity(ids.len());
+        for id in ids {
+            reads.push(self.thread_metadata(&session, account, id, &metadata));
+        }
+        let fetched: Vec<Value> = futures_util::stream::iter(reads)
+            .buffered(threads::CONCURRENCY)
+            .try_collect()
+            .await?;
+        let include = threads::included_mailboxes(query);
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut rows = Vec::with_capacity(fetched.len());
+        for thread in &fetched {
+            if let Some(row) = threads::conversation(thread, include, now)? {
+                rows.push(row);
+            }
+        }
+        Ok(json!({
+            "threads": rows,
+            "nextPageToken": answer["nextPageToken"].as_str().unwrap_or(""),
+            "resultSizeEstimate": answer["resultSizeEstimate"].as_u64().unwrap_or(0),
+        }))
+    }
+
+    /// One `threads.get` in metadata format, paced at its own quota cost.
+    async fn thread_metadata(
+        &self,
+        session: &AccountSession,
+        account: &str,
+        id: String,
+        metadata: &[(String, String)],
+    ) -> Result<Value, &'static str> {
+        session.pace(threads::THREAD_GET_COST).await?;
+        let path = ["threads", id.as_str()];
+        let thread = self
+            .get_with(
+                account,
+                || refresh_grant(account.to_owned()),
+                |token| async move { gmail_http::get(&path, metadata, &token).await },
+            )
+            .await?;
+        if thread["id"].as_str() != Some(id.as_str()) {
+            return Err("gmail_invalid_response");
+        }
+        Ok(thread)
+    }
+
     fn account(&self, account: &str) -> Result<Arc<AccountSession>, &'static str> {
         let mut accounts = self.accounts.lock().map_err(|_| "session_failed")?;
         if let Some(session) = accounts.get(account) {
@@ -422,7 +535,7 @@ impl Session {
             "gmail.invalidate" => &["accountId"],
             "gmail.labels" | "gmail.profile" | "gmail.sendAs" => &["accountId"],
             "gmail.labelCounts" => &["accountId", "id"],
-            "gmail.list" => &["accountId", "query", "pageSize", "pageToken"],
+            "gmail.list" | "gmail.threads" => &["accountId", "query", "pageSize", "pageToken"],
             "gmail.read" => &["accountId", "id", "full"],
             "gmail.attachment" => &["accountId", "messageId", "attachmentId"],
             "gmail.threadDrafts" => &["accountId", "threadId"],
@@ -458,7 +571,7 @@ impl Session {
             "gmail.labelCounts" => vec!["labels", field(params, "id", true)?],
             "gmail.profile" => vec!["profile"],
             "gmail.sendAs" => vec!["settings", "sendAs"],
-            "gmail.list" => {
+            "gmail.list" | "gmail.threads" => {
                 let size = match params.get("pageSize") {
                     None => 25,
                     Some(value) => value
@@ -472,7 +585,11 @@ impl Session {
                     "pageToken".into(),
                     field(params, "pageToken", false)?.into(),
                 ));
-                vec!["messages"]
+                if method == "gmail.threads" {
+                    vec!["threads"]
+                } else {
+                    vec!["messages"]
+                }
             }
             "gmail.read" => {
                 let full = match params.get("full") {
@@ -514,7 +631,12 @@ impl Session {
         }) {
             return Err("gmail_account_unknown");
         }
-        self.account(&account)?.pace(quota_cost(method)).await?;
+        let cost = if method == "gmail.read" {
+            read_cost(params)
+        } else {
+            quota_cost(method)
+        };
+        self.account(&account)?.pace(cost).await?;
         let answer = self
             .get_with(
                 &account,
@@ -526,6 +648,10 @@ impl Session {
                 },
             )
             .await?;
+        if method == "gmail.threads" {
+            let query = field(params, "query", false)?.trim();
+            return self.thread_page(&account, &answer, query).await;
+        }
         if method != "gmail.list" {
             return Ok(resources::normalize(method, answer));
         }

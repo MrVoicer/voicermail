@@ -145,6 +145,7 @@ pub const ALL: &[&str] = &[
     "gmail.updateDraft",
     "gmail.deleteDraft",
     "gmail.threadDrafts",
+    "gmail.threads",
     "imap.request",
     "imap.append",
     "imap.check",

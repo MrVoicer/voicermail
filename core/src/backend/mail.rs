@@ -327,13 +327,20 @@ impl crate::mail::action::ActionLookup for AccountActionLookup<'_> {
         ids: &'a [String],
         availability: &'a crate::mail::action::ActionAvailability,
         operation: &'a str,
+        scope: crate::account::model::Scope,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<Value>, &'static str>> + Send + 'a>> {
         Box::pin(async move {
             if account.provider == Provider::Jmap {
                 return self
                     .session
                     .jmap
-                    .planned_action_rows(&account.id, ids, &availability.rows_context, operation)
+                    .planned_action_rows_in(
+                        &account.id,
+                        ids,
+                        &availability.rows_context,
+                        operation,
+                        scope,
+                    )
                     .await;
             }
             Ok(ids.iter().map(|id| json!({"id":id})).collect())
@@ -1102,6 +1109,7 @@ mod tests {
                 operation: "archive".into(),
                 ids: vec!["e1".into()],
                 execute: false,
+                scope: Default::default(),
             },
             &lookup,
         )

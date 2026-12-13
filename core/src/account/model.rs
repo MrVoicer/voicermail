@@ -15,6 +15,43 @@ fn block(row: &Value) -> Value {
         .collect();
     json!({"id":text(&b["id"]).trim(),"count":ids.len(),"memberIds":ids,"unread":b["unread"] == true,"flagged":b["flagged"] == true})
 }
+/// The scope a caller asks an action to have. `Default` is the behaviour
+/// every caller had before the parameter existed: the actions listed in
+/// `action_scope` apply to the whole conversation and `star` to one message.
+/// `Conversation` also makes `star` conversation-wide (a list row's star);
+/// `Member` keeps every action on the one message named (the reader's
+/// per-message controls).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Scope {
+    #[default]
+    Default,
+    Member,
+    Conversation,
+}
+
+impl Scope {
+    /// `scope` as a request names it: absent or null is `Default`; anything
+    /// but `"member"` or `"conversation"` is refused.
+    pub fn parse(value: Option<&Value>) -> Result<Self, &'static str> {
+        match value {
+            None | Some(Value::Null) => Ok(Scope::Default),
+            Some(Value::String(s)) if s == "member" => Ok(Scope::Member),
+            Some(Value::String(s)) if s == "conversation" => Ok(Scope::Conversation),
+            _ => Err("invalid_params"),
+        }
+    }
+}
+
+/// `action_scope` for an explicitly requested scope.
+pub fn action_scope_in(action: &str, scope: Scope) -> &'static str {
+    match scope {
+        Scope::Default => action_scope(action),
+        Scope::Member => "message",
+        Scope::Conversation if action == "star" => "conversation",
+        Scope::Conversation => action_scope(action),
+    }
+}
+
 pub fn action_scope(action: &str) -> &'static str {
     if [
         "archive",
@@ -60,8 +97,11 @@ pub(crate) fn action_mailbox(action: &str) -> Option<&'static str> {
     }
 }
 pub fn action_targets(row: &Value, action: &str) -> Value {
+    action_targets_in(row, action, Scope::Default)
+}
+pub fn action_targets_in(row: &Value, action: &str, scope: Scope) -> Value {
     let b = block(row);
-    if action_scope(action) == "conversation" && !rows(&b["memberIds"]).is_empty() {
+    if action_scope_in(action, scope) == "conversation" && !rows(&b["memberIds"]).is_empty() {
         return b["memberIds"].clone();
     }
     let own = text(&row["id"]);
@@ -78,13 +118,14 @@ pub fn action_targets(row: &Value, action: &str) -> Value {
 pub(crate) fn action_targets_checked(
     row: &Value,
     action: &str,
+    scope: Scope,
 ) -> Result<Vec<String>, &'static str> {
     let own = row["id"]
         .as_str()
         .filter(|id| !id.is_empty())
         .map(str::to_owned)
         .ok_or("mail_action_invalid_target")?;
-    if action_scope(action) != "conversation" {
+    if action_scope_in(action, scope) != "conversation" {
         return Ok(vec![own]);
     }
     let Some(thread) = row.get("thread") else {
@@ -194,7 +235,9 @@ fn with_thread(summary: &Value, thread: &Value) -> Value {
         json!(rows(&out["labelIds"]).contains(&json!("STARRED")) || b["flagged"] == true);
     out
 }
-fn thread_action(row: &Value, action: &str) -> Value {
+/// The conversation block after a conversation-scoped action. Only an
+/// explicitly conversation-scoped `star` stars the conversation.
+fn thread_action_in(row: &Value, action: &str, scope: Scope) -> Value {
     let mut b = block(row);
     if b.is_null() {
         return b;
@@ -203,6 +246,7 @@ fn thread_action(row: &Value, action: &str) -> Value {
         "markRead" => b["unread"] = json!(false),
         "markUnread" => b["unread"] = json!(true),
         "unstar" => b["flagged"] = json!(false),
+        "star" if scope == Scope::Conversation => b["flagged"] = json!(true),
         _ => {}
     }
     b
@@ -437,7 +481,8 @@ fn replay(row: &Value, entry: &Value) -> Value {
         .unwrap_or(entry);
     let action = text(&descriptor["action"]);
     let thread = if descriptor["conversation"] == true {
-        thread_action(row, &action)
+        let scope = Scope::parse(descriptor.get("scope")).unwrap_or_default();
+        thread_action_in(row, &action, scope)
     } else {
         descriptor["thread"].clone()
     };
@@ -589,13 +634,13 @@ pub fn apply(p: &Value) -> Result<Value, &'static str> {
             kept.sort_by_key(|r| (text(&r["name"]).to_lowercase(), text(&r["id"])));
             json!(kept)
         }
-        "actionScope" => json!(action_scope(&s(0))),
+        "actionScope" => json!(action_scope_in(&s(0), Scope::parse(args.get(1))?)),
         "actionCapability" => json!(capability(&s(0))),
         "labelTarget" => json!(target(&s(0))),
         "isSystemLabelId" => json!(system(&s(0))),
-        "actionTargets" => action_targets(a(0), &s(1)),
+        "actionTargets" => action_targets_in(a(0), &s(1), Scope::parse(args.get(2))?),
         "labelChangesFor" => changes(&s(0), &s(1)),
-        "threadAfterAction" => thread_action(a(0), &s(1)),
+        "threadAfterAction" => thread_action_in(a(0), &s(1), Scope::parse(args.get(2))?),
         "threadAfterMemberChange" => thread_members(a(0), a(1)),
         "rowWithThread" => with_thread(a(0), a(1)),
         "applyLabelChange" => label_change(a(0), &s(1), &s(2), a(3)),
@@ -787,6 +832,7 @@ pub(super) fn action_view(
     effects_only: bool,
 ) -> Result<Value, &'static str> {
     let action = text(&p["action"]);
+    let scope = Scope::parse(p.get("scope"))?;
     let needs = capability(&action);
     if !needs.is_empty() && p["capabilities"][needs] != true {
         return Ok(json!({"refused":true,"capability":needs}));
@@ -799,13 +845,14 @@ pub(super) fn action_view(
         .or_else(|| row_index(previews, id).map(|i| &rows(previews)[i]))
         .ok_or("model_message_missing")?;
     let member = before["id"] != *id
+        || scope == Scope::Member
         || p["memberOnly"] == true
         || p["oneMessage"] == true
         || p["quiet"] == true;
     let targets = if member {
         json!([id])
     } else {
-        action_targets(before, &action)
+        action_targets_in(before, &action, scope)
     };
     let source = text(&p["sourceLabelId"]);
     if changes(&action, &source).is_null() && !["trash", "untrash"].contains(&action.as_str()) {
@@ -843,12 +890,13 @@ pub(super) fn action_view(
     };
     let member_existed = members.contains_key(&text(&before["id"]));
     members.insert(text(&before["id"]), own.clone());
-    let thread = if !member && action_scope(&action) == "conversation" {
-        thread_action(before, &action)
+    let conversation = !member && action_scope_in(&action, scope) == "conversation";
+    let thread = if conversation {
+        thread_action_in(before, &action, scope)
     } else {
         thread_members(before, &json!(members))
     };
-    let updated = if !member && action_scope(&action) == "conversation" {
+    let updated = if conversation {
         label_change(before, &action, &source, &thread)
     } else {
         with_thread(&own, &thread)
