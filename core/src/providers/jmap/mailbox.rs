@@ -169,6 +169,7 @@ impl Session {
         result
     }
 
+    #[cfg(test)]
     pub(crate) async fn planned_action_rows(
         &self,
         account: &str,
@@ -176,13 +177,25 @@ impl Session {
         roles: &Value,
         operation: &str,
     ) -> Result<Vec<Value>, &'static str> {
+        self.planned_action_rows_in(account, ids, roles, operation, Default::default())
+            .await
+    }
+
+    pub(crate) async fn planned_action_rows_in(
+        &self,
+        account: &str,
+        ids: &[String],
+        roles: &Value,
+        operation: &str,
+        scope: crate::account::model::Scope,
+    ) -> Result<Vec<Value>, &'static str> {
         let context = self.context(account)?;
         let result = tokio::time::timeout(std::time::Duration::from_secs(25), async {
             if context.rejected.load(std::sync::atomic::Ordering::Acquire) {
                 return Err("jmap_unauthorized");
             }
             let snapshot = self.snapshot(account, &context).await?;
-            self.action_rows(&context, &snapshot, ids, roles, operation)
+            self.action_rows(&context, &snapshot, ids, roles, operation, scope)
                 .await
         })
         .await
@@ -238,6 +251,7 @@ impl Session {
         ids: &[String],
         roles: &Value,
         operation: &str,
+        scope: crate::account::model::Scope,
     ) -> Result<Vec<Value>, &'static str> {
         let requested = action_ids(&json!(ids))?;
         let action = crate::account::model::domain_action(operation)?;
@@ -259,7 +273,7 @@ impl Session {
         }
         // A message-scoped action needs only the validated representatives.
         // Unrelated conversation size and membership cannot prevent starring.
-        if crate::account::model::action_scope(action) == "message" {
+        if crate::account::model::action_scope_in(action, scope) == "message" {
             return Ok(requested.iter().map(|id| json!({"id":id})).collect());
         }
         let mut thread_ids = Vec::new();

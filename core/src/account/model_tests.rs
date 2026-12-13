@@ -239,3 +239,83 @@ fn merges_keep_attachments_a_full_read_counted() {
     let detail = apply(&json!({"operation":"detailSummary","args":[full,draft]})).unwrap();
     assert_eq!(detail["attachmentCount"], 0);
 }
+
+#[test]
+fn explicit_scope_widens_star_and_narrows_every_action() {
+    let representative = json!({"id":"b","labelIds":[],"unread":false,"starred":false,
+        "thread":{"id":"t","count":2,"memberIds":["a","b"],"unread":false,"flagged":false}});
+    let call = |operation: &str, args: Value| apply(&json!({"operation":operation,"args":args}));
+    // No scope argument: exactly today's answers.
+    assert_eq!(
+        call("actionScope", json!(["star"])).unwrap(),
+        json!("message")
+    );
+    assert_eq!(
+        call("actionScope", json!(["unstar"])).unwrap(),
+        json!("conversation")
+    );
+    assert_eq!(
+        call("actionTargets", json!([representative, "star"])).unwrap(),
+        json!(["b"])
+    );
+    assert_eq!(
+        call("threadAfterAction", json!([representative, "star"])).unwrap()["flagged"],
+        false
+    );
+    assert_eq!(
+        call("actionScope", json!(["star", "conversation"])).unwrap(),
+        json!("conversation")
+    );
+    assert_eq!(
+        call("actionScope", json!(["archive", "member"])).unwrap(),
+        json!("message")
+    );
+    assert_eq!(
+        call(
+            "actionTargets",
+            json!([representative, "star", "conversation"])
+        )
+        .unwrap(),
+        json!(["a", "b"])
+    );
+    assert_eq!(
+        call(
+            "actionTargets",
+            json!([representative, "archive", "member"])
+        )
+        .unwrap(),
+        json!(["b"])
+    );
+    assert_eq!(
+        call(
+            "threadAfterAction",
+            json!([representative, "star", "conversation"])
+        )
+        .unwrap()["flagged"],
+        true
+    );
+    assert_eq!(
+        call("actionTargets", json!([representative, "star", "thread"])),
+        Err("invalid_params")
+    );
+
+    let action = |scope: Value| {
+        let mut p = json!({"operation":"action","action":"star","capabilities":{"star":true},
+            "messages":[representative],"messageId":"b","mailboxKey":"inbox"});
+        if !scope.is_null() {
+            p["scope"] = scope;
+        }
+        apply(&p)
+    };
+    let default = action(Value::Null).unwrap();
+    assert_eq!(default["targets"], json!(["b"]));
+    let wide = action(json!("conversation")).unwrap();
+    assert_eq!(wide["targets"], json!(["a", "b"]));
+    assert_eq!(wide["updated"]["thread"]["flagged"], true);
+    assert_eq!(wide["updated"]["starred"], true);
+    let unstar_member = apply(&json!({"operation":"action","action":"unstar","scope":"member",
+        "capabilities":{"star":true},"messages":[representative],"messageId":"b","mailboxKey":"inbox"}))
+    .unwrap();
+    assert_eq!(unstar_member["targets"], json!(["b"]));
+    assert_eq!(action(json!("everything")), Err("invalid_params"));
+}

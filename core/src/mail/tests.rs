@@ -442,6 +442,21 @@ fn request_parsers_resolve_an_omitted_account_and_preserve_canonical_values() {
     assert_eq!(action.operation, "archive");
     assert_eq!(action.ids, ["one", "two"]);
     assert!(!action.execute);
+    assert_eq!(action.scope, crate::account::model::Scope::Default);
+    for (scope, parsed) in [
+        ("member", crate::account::model::Scope::Member),
+        ("conversation", crate::account::model::Scope::Conversation),
+    ] {
+        let scoped =
+            ActRequest::try_from(&json!({"operation":"star","ids":["one"],"scope":scope})).unwrap();
+        assert_eq!(scoped.scope, parsed);
+    }
+    for bad in [json!("thread"), json!(""), json!(true)] {
+        assert!(matches!(
+            ActRequest::try_from(&json!({"operation":"star","ids":["one"],"scope":bad})),
+            Err("invalid_params")
+        ));
+    }
 
     let send = SendRequest::try_from(&json!({
         "to":["one@example.org"], "cc":[], "bcc":[], "subject":"Plan", "body":"Line one\nLine two\n",

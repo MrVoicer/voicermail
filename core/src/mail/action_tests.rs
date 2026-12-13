@@ -39,6 +39,7 @@ impl ActionLookup for RecordingLookup {
         ids: &'a [String],
         _availability: &'a ActionAvailability,
         _operation: &'a str,
+        _scope: crate::account::model::Scope,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<Value>, &'static str>> + Send + 'a>> {
         self.effects.lookup.fetch_add(1, Ordering::SeqCst);
         Box::pin(async move {
@@ -63,6 +64,7 @@ fn request(provider: Provider, operation: &str, ids: &[&str]) -> ActRequest {
         operation: operation.into(),
         ids: ids.iter().map(|id| (*id).into()).collect(),
         execute: false,
+        scope: Default::default(),
     }
 }
 
@@ -753,5 +755,44 @@ async fn imap_batches_respect_the_native_limit_and_keep_later_failures_explicit(
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0].1["ids"], json!(&ids[..500]));
         assert_eq!(calls[1].1["ids"], json!(["1.501:INBOX"]));
+    }
+}
+
+#[tokio::test]
+async fn star_expands_to_the_conversation_only_when_the_caller_asks() {
+    use crate::account::model::Scope;
+    let conversation = json!({"id":"c1","thread":{"memberIds":["m1","m2","c1"]}});
+    let plan_for = |operation: &'static str, scope: Scope| {
+        let conversation = conversation.clone();
+        async move {
+            let mut request = request(Provider::Jmap, operation, &["c1"]);
+            request.scope = scope;
+            plan_action(
+                &request,
+                &lookup(Value::Null, &[conversation], Arc::new(Effects::default())),
+            )
+            .await
+            .unwrap()
+            .target_ids
+        }
+    };
+    // Today's behaviour stays the default: star one message, unstar them all.
+    assert_eq!(plan_for("star", Scope::Default).await, ["c1"]);
+    assert_eq!(plan_for("unstar", Scope::Default).await, ["m1", "m2", "c1"]);
+    assert_eq!(
+        plan_for("star", Scope::Conversation).await,
+        ["m1", "m2", "c1"]
+    );
+    assert_eq!(
+        plan_for("archive", Scope::Conversation).await,
+        ["m1", "m2", "c1"]
+    );
+    // Member scope never widens, whatever the action.
+    for operation in ["star", "unstar", "read", "archive", "trash"] {
+        assert_eq!(
+            plan_for(operation, Scope::Member).await,
+            ["c1"],
+            "{operation}"
+        );
     }
 }

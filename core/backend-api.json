@@ -156,6 +156,7 @@
     "gmail.updateDraft",
     "gmail.deleteDraft",
     "gmail.threadDrafts",
+    "gmail.threads",
     "imap.request",
     "imap.append",
     "imap.check",
@@ -1779,6 +1780,103 @@
       "equals": {
         "message": "invalid_params"
       }
+    },
+    {
+      "name": "Gmail conversation pages refuse a page size outside 1 to 100 before any network",
+      "method": "gmail.threads",
+      "params": {
+        "accountId": "synthetic@example.com",
+        "query": "in:inbox",
+        "pageSize": 101
+      },
+      "errorCode": -32602,
+      "equals": {
+        "message": "Invalid params"
+      }
+    },
+    {
+      "name": "mail action refuses an unknown action scope",
+      "method": "mail.act",
+      "params": {
+        "account": "synthetic@example.com",
+        "operation": "star",
+        "ids": [
+          "m1"
+        ],
+        "scope": "thread"
+      },
+      "errorCode": -32602,
+      "equals": {
+        "message": "Invalid params"
+      }
+    },
+    {
+      "name": "a conversation-scoped star targets every conversation member",
+      "method": "model.apply",
+      "params": {
+        "operation": "action",
+        "action": "star",
+        "scope": "conversation",
+        "capabilities": {
+          "star": true
+        },
+        "messageId": "m2",
+        "mailboxKey": "inbox",
+        "messages": [
+          {
+            "id": "m2",
+            "labelIds": [],
+            "thread": {
+              "id": "t1",
+              "memberIds": [
+                "m1",
+                "m2"
+              ]
+            }
+          }
+        ]
+      },
+      "equals": {
+        "targets.length": 2,
+        "targets.0": "m1",
+        "targets.1": "m2",
+        "updated.starred": true,
+        "updated.thread.flagged": true
+      }
+    },
+    {
+      "name": "a member-scoped archive targets only the named message",
+      "method": "model.apply",
+      "params": {
+        "operation": "action",
+        "action": "archive",
+        "scope": "member",
+        "capabilities": {
+          "archive": true
+        },
+        "messageId": "m2",
+        "mailboxKey": "inbox",
+        "messages": [
+          {
+            "id": "m2",
+            "labelIds": [
+              "INBOX"
+            ],
+            "thread": {
+              "id": "t1",
+              "memberIds": [
+                "m1",
+                "m2"
+              ]
+            }
+          }
+        ]
+      },
+      "equals": {
+        "targets.length": 1,
+        "targets.0": "m2",
+        "updated.inInbox": false
+      }
     }
   ],
   "unreleased": {
@@ -1792,7 +1890,8 @@
       "offline.status",
       "offline.remove",
       "offline.environment",
-      "offline.list"
+      "offline.list",
+      "gmail.threads"
     ],
     "cases": [
       "IMAP message reads expire legacy UIDs before opening a mailbox",
@@ -1803,7 +1902,11 @@
       "Mailbox address books take a server only on a refresh that names one",
       "Mailbox address books refresh only a registered mailbox, before any network",
       "Keeping mail refuses attachments until they can be kept",
-      "Kept mail refuses an empty page before reading the store"
+      "Kept mail refuses an empty page before reading the store",
+      "Gmail conversation pages refuse a page size outside 1 to 100 before any network",
+      "mail action refuses an unknown action scope",
+      "a conversation-scoped star targets every conversation member",
+      "a member-scoped archive targets only the named message"
     ]
   }
 }

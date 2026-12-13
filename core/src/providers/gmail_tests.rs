@@ -517,27 +517,27 @@ async fn credentials_failure_prevents_refresh_and_mail_network_requests() {
     .await;
 }
 
-// Gmail meters each user at 250 quota units per second and answers a burst
-// past that with 403 rateLimitExceeded. Trashing a screen of conversations
-// fires one 5-unit call per message, so the session paces every account
-// below that line instead of letting the burst reach Google.
+// Gmail meters each user at 6,000 units a minute and answers a burst past
+// that with 403 rateLimitExceeded (a metadata read costs 20, a trash 20). The
+// session paces every account so a minute never spends more than 5,800.
 #[tokio::test(start_paused = true)]
 async fn quota_pacing_lets_a_page_through_and_spreads_a_bulk_trash() {
     let session = Session::default();
     let account = session.account("one").unwrap();
     let started = tokio::time::Instant::now();
-    // A page load: one list plus 25 metadata reads, well inside one second.
-    for _ in 0..26 {
-        account.pace(5).await.unwrap();
+    // A page load: one list (5) plus 25 metadata reads (20 each), at once.
+    account.pace(5).await.unwrap();
+    for _ in 0..25 {
+        account.pace(20).await.unwrap();
     }
     assert_eq!(started.elapsed(), Duration::ZERO);
-    // 100 concurrent trash calls are 500 units: at most a burst now, the rest
-    // released at the sustained rate rather than all at once.
+    // 50 concurrent trash calls are 1,000 units: what is left of the burst
+    // now, the rest released at the sustained rate rather than all at once.
     let mut tasks = tokio::task::JoinSet::new();
-    for _ in 0..100 {
+    for _ in 0..50 {
         let account = Arc::clone(&account);
         tasks.spawn(async move {
-            account.pace(5).await.unwrap();
+            account.pace(20).await.unwrap();
             tokio::time::Instant::now()
         });
     }
@@ -548,20 +548,26 @@ async fn quota_pacing_lets_a_page_through_and_spreads_a_bulk_trash() {
     finished.sort();
     let immediate = finished.iter().filter(|at| **at == started).count();
     assert!(
-        immediate <= 40,
+        immediate <= 25,
         "{immediate} calls burst past the quota line"
     );
     let last = finished.last().unwrap().duration_since(started);
     assert!(
-        last >= Duration::from_millis(1500),
+        last >= Duration::from_secs(5),
         "bulk trash finished in {last:?}"
     );
     assert!(
-        last <= Duration::from_millis(3500),
+        last <= Duration::from_secs(8),
         "bulk trash took {last:?}"
     );
+    // No minute spends more than Google's 6,000 units.
+    let spent = 5.0 + 25.0 * 20.0 + 50.0 * 20.0;
+    assert!(spent <= QUOTA_BURST + QUOTA_UNITS_PER_SECOND * last.as_secs_f64() + 1.0);
+    assert!(QUOTA_BURST + QUOTA_UNITS_PER_SECOND * 60.0 <= 6000.0);
 
-    // A cost above the burst size still runs, after the bucket has filled.
+    // A cost above the burst size still runs, after the bucket has filled
+    // (from empty that is 1,000 / 80 = 12.5 s, inside the deadline).
+    tokio::time::sleep(Duration::from_secs(1)).await;
     account.pace(u32::MAX).await.unwrap();
     let after = tokio::time::Instant::now();
     account.pace(5).await.unwrap();
@@ -586,7 +592,7 @@ async fn quota_pacing_lets_a_page_through_and_spreads_a_bulk_trash() {
     }
     assert!(
         refused > 0,
-        "5000 units at 200/s all waited past the deadline"
+        "5000 units at 80/s all waited past the deadline"
     );
     assert!(
         tokio::time::Instant::now().duration_since(before)

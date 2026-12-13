@@ -120,6 +120,8 @@ pub struct ActRequest {
     pub operation: String,
     pub ids: Vec<String>,
     pub execute: bool,
+    /// `"member"` or `"conversation"`; absent keeps each action's default.
+    pub scope: crate::account::model::Scope,
 }
 
 pub struct AttachmentInput {
@@ -284,7 +286,7 @@ impl TryFrom<&Value> for ActRequest {
     type Error = &'static str;
 
     fn try_from(value: &Value) -> Result<Self, Self::Error> {
-        let object = params_object(value, &["account", "operation", "ids", "execute"])?;
+        let object = params_object(value, &["account", "operation", "ids", "execute", "scope"])?;
         let operation = object
             .get("operation")
             .and_then(Value::as_str)
@@ -295,11 +297,14 @@ impl TryFrom<&Value> for ActRequest {
                 )
             })
             .ok_or("invalid_params")?;
+        // Malformed input is refused before the account registry is read.
+        let scope = crate::account::model::Scope::parse(object.get("scope"))?;
         Ok(Self {
             account: account(object)?,
             operation: operation.to_owned(),
             ids: ids(object)?,
             execute: execute(object)?,
+            scope,
         })
     }
 }

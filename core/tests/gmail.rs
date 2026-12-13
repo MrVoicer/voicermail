@@ -145,6 +145,14 @@ fn malformed_gmail_requests_are_refused_before_credentials_or_network() {
             "gmail.threadDrafts",
             serde_json::json!({"accountId":"a@example.org","threadId":"t","full":true}),
         ),
+        (
+            "gmail.threads",
+            serde_json::json!({"accountId":"a@example.org","pageSize":101}),
+        ),
+        (
+            "gmail.threads",
+            serde_json::json!({"accountId":"a@example.org","query":"in:inbox","threadId":"t"}),
+        ),
     ] {
         let mut child = Command::new(env!("CARGO_BIN_EXE_omamail"))
             .args(["call", method, "--json"])

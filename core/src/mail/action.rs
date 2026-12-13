@@ -40,12 +40,16 @@ pub(crate) trait ActionLookup: Send + Sync {
         operation: &'a str,
     ) -> LookupFuture<'a, ActionAvailability>;
 
+    /// `scope` is the scope the request asked for; a lookup that collapses
+    /// conversations expands them only when it makes the action
+    /// conversation-wide.
     fn rows<'a>(
         &'a self,
         account: &'a Account,
         ids: &'a [String],
         availability: &'a ActionAvailability,
         operation: &'a str,
+        scope: crate::account::model::Scope,
     ) -> LookupFuture<'a, Vec<Value>>;
 }
 
@@ -120,10 +124,11 @@ fn append_targets(
     provider: Provider,
     row: &Value,
     action: &str,
+    scope: crate::account::model::Scope,
     targets: &mut Vec<String>,
     seen: &mut HashSet<String>,
 ) -> Result<(), &'static str> {
-    let expanded = crate::account::model::action_targets_checked(row, action)?;
+    let expanded = crate::account::model::action_targets_checked(row, action, scope)?;
     for target in &expanded {
         validate_message_id(provider, target).map_err(|_| "mail_action_invalid_target")?;
         if seen.insert(target.to_owned()) {
@@ -170,6 +175,7 @@ pub(crate) async fn plan_action(
             &unique_requested,
             &availability,
             &request.operation,
+            request.scope,
         )
         .await?;
     let mut target_ids = Vec::new();
@@ -179,6 +185,7 @@ pub(crate) async fn plan_action(
             request.account.provider,
             row_for(&rows, id)?,
             action,
+            request.scope,
             &mut target_ids,
             &mut seen,
         )?;
