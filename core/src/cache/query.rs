@@ -290,6 +290,15 @@ impl QueryCache {
         }
     }
 
+    /// Deletes an account's cached messages and bodies, kept beside its store.
+    pub(crate) async fn clear_messages(&self, account: &str) -> Result<()> {
+        let root = self.root.clone();
+        let p = json!({ "accountId": account });
+        tokio::task::spawn_blocking(move || disk(root, "cache.bodyClear", &p).map(|_| ()))
+            .await
+            .map_err(|_| "cache_unavailable")?
+    }
+
     /// Flush accepted mutations after RPC and background producers have stopped.
     pub async fn shutdown(&self) -> Result<()> {
         let accounts: Vec<_> = self
@@ -521,14 +530,18 @@ impl QueryCache {
             }
             "cache.queryBind" => {
                 let email = params["email"].as_str().unwrap_or("");
+                // Another mailbox behind the same account: everything kept
+                // for the old one goes (the session drops its reader copies).
+                let mut rebound = false;
                 if !email.is_empty() {
                     let current = next["account"].as_str().unwrap_or("");
                     if !current.is_empty() && !current.eq_ignore_ascii_case(email) {
                         next = store::empty();
+                        rebound = true;
                     }
                     next["account"] = json!(email)
                 }
-                json!({"store":metadata(&next)})
+                json!({"store":metadata(&next),"rebound":rebound})
             }
             "cache.queryClear" => {
                 next = store::empty();

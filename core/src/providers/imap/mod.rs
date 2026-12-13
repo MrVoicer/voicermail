@@ -8,6 +8,7 @@ use super::SendPhase;
 use base64::{Engine, engine::general_purpose::STANDARD};
 pub(crate) use identity::message_id;
 use identity::{format_id, select, select_current};
+pub(crate) use read::{LOCATORS, Locator, locators};
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, OnceLock},
@@ -80,13 +81,17 @@ fn advertises(response: &[u8], capability: &str) -> bool {
 }
 async fn release(wire: Wire, key: String) {
     let mut pool = POOL.get_or_init(Default::default).lock().await;
-    if pool.len() < 32 {
-        pool.push(Idle {
-            key,
-            wire,
-            since: Instant::now(),
-        });
+    // A full pool gives up its oldest idle connection, not this fresh one.
+    if pool.len() >= 32
+        && let Some(oldest) = (0..pool.len()).min_by_key(|&i| pool[i].since)
+    {
+        pool.swap_remove(oldest);
     }
+    pool.push(Idle {
+        key,
+        wire,
+        since: Instant::now(),
+    });
 }
 fn string<'a>(p: &'a Value, key: &str) -> Result<&'a str> {
     p.get(key).and_then(Value::as_str).ok_or("invalid_params")

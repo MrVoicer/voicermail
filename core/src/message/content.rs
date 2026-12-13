@@ -847,7 +847,10 @@ impl Named<'_> {
 /// appear, so it is listed.
 fn attachment(part: &Value, named: &Named) -> bool {
     if embedded_image(part) {
-        return !named.contains(&content_id(&part_header(part, "Content-ID")));
+        // A picture the HTML names that a part-by-part read could not carry
+        // is offered as a file instead of leaving a silent gap.
+        return part["body"]["unavailable"] == true
+            || !named.contains(&content_id(&part_header(part, "Content-ID")));
     }
     !text(&part["filename"]).is_empty() || disposition(part) == "attachment"
 }

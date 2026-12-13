@@ -140,10 +140,16 @@ impl Session {
         if method.starts_with("cache.query") {
             let value = Box::pin(self.queries.call(method, params)).await?;
             if matches!(method, "cache.queryClear" | "cache.queryBind") {
+                let account = params["accountId"].as_str().unwrap_or("");
                 self.renders
                     .lock()
                     .map_err(|_| "session_failed")?
-                    .invalidate(params["accountId"].as_str().unwrap_or(""), None);
+                    .invalidate(account, None);
+                // Signed out, removed, or bound to another mailbox: no copy of
+                // its messages is shown again or reused, in memory or on disk.
+                if method == "cache.queryClear" || value["rebound"] == true {
+                    self.forget_messages(account).await?;
+                }
             }
             return Ok(value);
         }
@@ -214,6 +220,16 @@ impl Session {
         }
         if method.starts_with("m365.") {
             return Box::pin(crate::providers::m365::call(method, params)).await;
+        }
+        if matches!(method, "imap.attachment" | "imap.attachments") {
+            // A file is fetched by its own section only when it agrees with
+            // the locator the reader's copy of the message gave it.
+            let locators = self.attachment_locators(params).await;
+            return Box::pin(
+                crate::providers::imap::LOCATORS
+                    .scope(locators, crate::providers::imap::call(method, params)),
+            )
+            .await;
         }
         if method.starts_with("imap.") || method == "smtp.send" {
             return Box::pin(crate::providers::imap::call(method, params)).await;
@@ -497,9 +513,15 @@ impl Session {
             let renders = self.renders.clone();
             let reader = self.reader.clone();
             return tokio::task::spawn_blocking(move || {
+                let clears = matches!(method.as_str(), "cache.bodyClear" | "cache.resourceClear");
+                let account = params["accountId"].as_str().unwrap_or("");
+                // Reads in flight are cancelled before the files go, so none
+                // writes its copy back; and again after, for one begun meanwhile.
+                if clears {
+                    reader.lock().map_err(|_| "session_failed")?.forget(account);
+                }
                 let value = crate::cache::call(&method, &params)?;
-                if matches!(method.as_str(), "cache.bodyClear" | "cache.resourceClear") {
-                    let account = params["accountId"].as_str().unwrap_or("");
+                if clears {
                     renders
                         .lock()
                         .map_err(|_| "session_failed")?

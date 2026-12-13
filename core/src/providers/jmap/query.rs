@@ -69,16 +69,17 @@ pub(super) fn filter(query: &str, roles: &Value) -> Result<Value, &'static str> 
             json!({"operator":"AND","conditions":[{"text":value},{"inMailboxOtherThan":exclude}]})
         });
     }
-    if kind == "mailbox" {
-        return Ok(json!({"inMailbox":value.split_whitespace().next().unwrap_or("")}));
-    }
     let mut words = value.split_whitespace();
-    let role = words.next().unwrap_or("inbox").to_lowercase();
-    let id = string(&roles[&role]);
-    if id.is_empty() {
-        return Err("jmap_missing_mailbox");
-    }
-    let mut filter = json!({"inMailbox":id});
+    let first = words.next().unwrap_or("inbox");
+    let mut filter = if kind == "mailbox" {
+        json!({"inMailbox":first})
+    } else {
+        let id = string(&roles[&first.to_lowercase()]);
+        if id.is_empty() {
+            return Err("jmap_missing_mailbox");
+        }
+        json!({"inMailbox":id})
+    };
     // "inbox flagged unseen": the list's Unread filter adds a word to a
     // mailbox's own, and both apply.
     for word in words {
@@ -190,6 +191,19 @@ mod tests {
             json!({"inMailbox":"I","hasKeyword":"$flagged","notKeyword":"$seen"})
         );
         assert!(filter("role:archive", &roles).is_err());
+        // A folder of the user's own takes the same words.
+        assert_eq!(
+            filter("mailbox:M7 unseen", &roles).unwrap(),
+            json!({"inMailbox":"M7","notKeyword":"$seen"})
+        );
+        assert_eq!(
+            filter("mailbox:M7 flagged unseen", &roles).unwrap(),
+            json!({"inMailbox":"M7","hasKeyword":"$flagged","notKeyword":"$seen"})
+        );
+        assert_eq!(
+            filter("mailbox:M7", &roles).unwrap(),
+            json!({"inMailbox":"M7"})
+        );
         assert_eq!(
             filter("text:hello", &roles).unwrap(),
             json!({"operator":"AND","conditions":[{"text":"hello"},{"inMailboxOtherThan":["J","T"]}]})

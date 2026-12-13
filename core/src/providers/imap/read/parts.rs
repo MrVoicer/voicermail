@@ -17,6 +17,10 @@ const MAX_PARTS: usize = 100;
 /// together, in bytes on the wire.
 const MAX_INLINE_PART: u64 = 4 * 1024 * 1024;
 const MAX_INLINE_TOTAL: u64 = 12 * 1024 * 1024;
+/// A message up to this size whose named pictures cannot all be fetched with
+/// its text is read whole instead (the whole read shows them); a larger one
+/// offers each such picture as a file to open.
+const WHOLE_FOR_PICTURES_UP_TO: u64 = 24 * 1024 * 1024;
 
 /// One node of a BODYSTRUCTURE, numbered as IMAP sections (RFC 3501 §6.4.5).
 /// A message/rfc822 part is a leaf, as the whole-message parser leaves it.
@@ -154,6 +158,11 @@ impl Part {
             && self.disposition != "attachment"
             && !self.filename
     }
+    /// Whether a section's bytes are all of this part: as many octets as its
+    /// BODYSTRUCTURE says, so a cut or short reply is never taken whole.
+    fn complete(&self, body: &[u8]) -> bool {
+        u64::try_from(body.len()).is_ok_and(|n| n == self.size)
+    }
     /// The bytes a part decodes to, estimated from its size on the wire.
     fn decoded_size(&self) -> u64 {
         if self.encoding == "base64" {
@@ -214,6 +223,8 @@ pub(super) fn fetched(data: &[u8], uid: u32) -> Result<Fetched> {
                 out.structure = structure(value);
             } else if let Some(rest) = upper.strip_prefix(b"BODY[")
                 && let Some(end) = rest.iter().position(|b| *b == b']')
+                // `BODY[2]<0>` is a part of a section, never the section.
+                && end + 1 == rest.len()
                 && !matches!(value, Node::List(_))
                 && !value.text().eq_ignore_ascii_case(b"NIL")
             {
@@ -277,6 +288,30 @@ pub(super) fn payload(root: &Part, sections: &HashMap<String, Vec<u8>>) -> Resul
     node(root, sections, true)
 }
 
+/// Pictures the HTML names that this read does not carry become files to open
+/// (`attachmentId` and `unavailable`), never a silent gap in the message.
+fn mark_unavailable(payload: &mut Value, sections: &[String]) {
+    fn walk(part: &mut Value, sections: &[String], depth: usize) {
+        if depth > 12 {
+            return;
+        }
+        if let Some(children) = part["parts"].as_array_mut()
+            && !children.is_empty()
+        {
+            for child in children {
+                walk(child, sections, depth + 1);
+            }
+            return;
+        }
+        let section = part["partId"].as_str().unwrap_or("").to_owned();
+        if sections.contains(&section) && part["body"].get("data").is_none() {
+            part["body"]["attachmentId"] = json!(format!("part:{section}"));
+            part["body"]["unavailable"] = json!(true);
+        }
+    }
+    walk(payload, sections, 0);
+}
+
 /// The FETCH items naming each section once.
 fn items(sections: &[String]) -> String {
     sections
@@ -331,19 +366,28 @@ pub(super) async fn read(
     {
         return Ok(None);
     }
+    // Nor is a text part the server cut short read as the whole text.
+    if root.leaves().into_iter().any(|p| {
+        p.is_body_text()
+            && !second
+                .sections
+                .get(&p.section)
+                .is_some_and(|body| p.complete(body))
+    }) {
+        return Ok(None);
+    }
     let mut sections = second.sections;
     let mut built = payload(root, &sections)?;
     // The pictures the HTML shows, fetched once it is known which they are.
     let named = crate::message::content::referenced_content_ids(&json!({"payload":built}));
     if !named.is_empty() {
-        let mut total = 0;
+        let mut total = 0u64;
         let mut pictures = Vec::new();
+        // Named pictures this read cannot carry: too large for the budget, or
+        // not returned whole.
+        let mut unavailable = Vec::new();
         for part in root.leaves() {
-            if !part.mime.starts_with("image/")
-                || part.disposition == "attachment"
-                || part.size > MAX_INLINE_PART
-                || total + part.size > MAX_INLINE_TOTAL
-            {
+            if !part.mime.starts_with("image/") || part.disposition == "attachment" {
                 continue;
             }
             let Some(head) = sections.get(&format!("{}.MIME", part.section)) else {
@@ -358,18 +402,39 @@ pub(super) async fn read(
                 })
                 .map(|h| crate::message::content::content_id(h["value"].as_str().unwrap_or("")))
                 .unwrap_or_default();
-            if !id.is_empty() && named.contains(&id) {
-                total += part.size;
-                pictures.push(part.section.clone());
+            if id.is_empty() || !named.contains(&id) {
+                continue;
+            }
+            match total.checked_add(part.size) {
+                Some(next) if part.size <= MAX_INLINE_PART && next <= MAX_INLINE_TOTAL => {
+                    total = next;
+                    pictures.push(part);
+                }
+                _ => unavailable.push(part.section.clone()),
             }
         }
         if !pictures.is_empty() {
+            let wanted: Vec<String> = pictures.iter().map(|p| p.section.clone()).collect();
             let third = fetched(
-                &command(w, &format!("UID FETCH {uid} (UID {})", items(&pictures))).await?,
+                &command(w, &format!("UID FETCH {uid} (UID {})", items(&wanted))).await?,
                 uid,
             )?;
-            sections.extend(third.sections);
+            let mut third = third.sections;
+            for part in pictures {
+                match third.remove(&part.section) {
+                    Some(body) if part.complete(&body) => {
+                        sections.insert(part.section.clone(), body);
+                    }
+                    _ => unavailable.push(part.section.clone()),
+                }
+            }
             built = payload(root, &sections)?;
+        }
+        if !unavailable.is_empty() {
+            if first.size <= WHOLE_FOR_PICTURES_UP_TO {
+                return Ok(None);
+            }
+            mark_unavailable(&mut built, &unavailable);
         }
     }
     let id = format_id(validity, uid, folder);
@@ -396,9 +461,13 @@ pub(super) fn attachment_section(id: &str) -> Option<&str> {
     .then_some(section)
 }
 
-/// The most bytes on the wire one attachment FETCH asks for, well under the
-/// transport's response bound (`LIMIT`): MIME headers and literals add some.
-const MAX_BATCH: u64 = 24 * 1024 * 1024;
+/// The most bytes on the wire one attachment FETCH asks for. Each batch's
+/// bytes are decoded and dropped before the next is read.
+const MAX_BATCH: u64 = 8 * 1024 * 1024;
+/// The most bytes on the wire one request reads by section, all batches
+/// together: its answer (base64url, about as long) stays well under the
+/// transport's response bound.
+pub(super) const MAX_REQUEST: u64 = 24 * 1024 * 1024;
 
 /// Sections grouped so each group's parts together stay under `MAX_BATCH`. A
 /// part of unknown size, or one larger than a batch, goes alone.
@@ -407,76 +476,151 @@ pub(super) fn batches<'a>(sections: &[&'a str], sizes: &HashMap<String, u64>) ->
     let mut used = MAX_BATCH;
     for section in sections {
         let size = sizes.get(*section).copied().unwrap_or(MAX_BATCH);
-        if used + size > MAX_BATCH || out.is_empty() {
+        if used.saturating_add(size) > MAX_BATCH || out.is_empty() {
             out.push(Vec::new());
             used = 0;
         }
-        used += size;
-        out.last_mut().unwrap().push(section);
+        used = used.saturating_add(size);
+        if let Some(last) = out.last_mut() {
+            last.push(section);
+        }
     }
     out
 }
 
+/// What a section must agree with before its bytes are served as the file a
+/// locator names: the server's own BODYSTRUCTURE for it (type, transfer
+/// encoding, whether it is named, its size) and the reader's copy of the
+/// locator (file name, type, decoded size).
+fn agrees(leaf: &Part, locator: &Locator) -> bool {
+    leaf.mime == locator.mime.to_ascii_lowercase() && leaf.filename == !locator.filename.is_empty()
+}
+fn verified(
+    found: &HashMap<String, Vec<u8>>,
+    leaf: &Part,
+    id: &str,
+    locator: &Locator,
+) -> Option<String> {
+    let head = found.get(&format!("{}.MIME", leaf.section))?;
+    let body = found.get(&leaf.section)?;
+    if !leaf.complete(body) {
+        return None;
+    }
+    let encoding = crate::message::parse_headers(head)
+        .ok()?
+        .iter()
+        .rev()
+        .find(|h| {
+            h["name"]
+                .as_str()
+                .is_some_and(|n| n.eq_ignore_ascii_case("Content-Transfer-Encoding"))
+        })
+        .and_then(|h| h["value"].as_str())
+        .map(|v| v.trim().to_ascii_lowercase())
+        .unwrap_or_else(|| "7bit".into());
+    let declared = if leaf.encoding.is_empty() {
+        "7bit"
+    } else {
+        leaf.encoding.as_str()
+    };
+    if encoding != declared {
+        return None;
+    }
+    let part = crate::message::parse_part(&entity(head, body), &leaf.section, LIMIT).ok()?;
+    let size = part["body"]["size"].as_u64()?;
+    // The reader's size is exact (a whole read) or an estimate from the wire
+    // that is never below the decoded size (a part-by-part read).
+    let near = size == locator.size
+        || (size < locator.size && locator.size - size <= locator.size / 20 + 64);
+    (part["mimeType"].as_str()? == leaf.mime
+        && part["filename"].as_str()? == locator.filename
+        && part["body"]["attachmentId"] == id
+        && near)
+        .then(|| part["body"]["data"].as_str().map(str::to_owned))
+        .flatten()
+}
+
 /// Attachments of one message, each fetched once by its own section: the
-/// message's BODYSTRUCTURE first (for the parts' sizes), then the sections in
-/// batches under the response bound. Each is decoded as a whole read would
-/// decode it, or left out when the server's section is not the file the
-/// locator named (the caller then reads the message whole).
+/// message's BODYSTRUCTURE first, then the sections in batches. Served only
+/// for a message whose locators the reader numbered from the server's own
+/// sections (a large one read part by part), and only where every check in
+/// `agrees`/`verified` holds; anything else is left out for the caller to read
+/// the message whole. `ids` are distinct.
 pub(super) async fn attachments(
     w: &mut Wire,
     uid: u32,
     ids: &[&str],
+    locators: &HashMap<String, Locator>,
 ) -> Result<HashMap<String, String>> {
-    let mut sections: Vec<&str> = Vec::new();
-    for section in ids.iter().filter_map(|id| attachment_section(id)) {
-        if !sections.contains(&section) {
-            sections.push(section);
-        }
-    }
     let mut out = HashMap::new();
-    if sections.is_empty() {
+    let wanted: Vec<(&str, &str, &Locator)> = ids
+        .iter()
+        .filter_map(|id| Some((*id, attachment_section(id)?, locators.get(*id)?)))
+        .collect();
+    if wanted.is_empty() {
         return Ok(out);
     }
     let shape = fetched(
-        &command(w, &format!("UID FETCH {uid} (UID BODYSTRUCTURE)")).await?,
+        &command(
+            w,
+            &format!("UID FETCH {uid} (UID RFC822.SIZE BODYSTRUCTURE)"),
+        )
+        .await?,
         uid,
     )?;
-    let mut sizes = HashMap::new();
-    if let Some(root) = &shape.structure {
-        for leaf in root.leaves() {
-            sizes.insert(leaf.section.clone(), leaf.size);
-        }
+    let Some(root) = &shape.structure else {
+        return Ok(out);
+    };
+    // A small or unusual message was read whole: its locators are the
+    // whole-message parser's numbering, so it is read whole again.
+    if shape.size <= WHOLE_UP_TO || root.needs_whole() {
+        return Ok(out);
     }
-    let mut found = HashMap::new();
+    let leaves = root.leaves();
+    let mut chosen: Vec<(&str, &Part, &Locator)> = Vec::new();
+    let mut total = 0u64;
+    for (id, section, locator) in wanted {
+        let Some(leaf) = leaves.iter().find(|p| p.section == section) else {
+            continue;
+        };
+        if !agrees(leaf, locator) {
+            continue;
+        }
+        total = total
+            .checked_add(leaf.size)
+            .ok_or("imap_attachments_too_large")?;
+        chosen.push((id, leaf, locator));
+    }
+    if total > MAX_REQUEST {
+        return Err("imap_attachments_too_large");
+    }
+    let sizes: HashMap<String, u64> = chosen
+        .iter()
+        .map(|(_, leaf, _)| (leaf.section.clone(), leaf.size))
+        .collect();
+    let sections: Vec<&str> = chosen.iter().map(|(_, l, _)| l.section.as_str()).collect();
     for batch in batches(&sections, &sizes) {
-        let mut wanted = Vec::new();
-        for section in batch {
-            wanted.push(format!("{section}.MIME"));
-            wanted.push(section.to_owned());
+        let mut items_wanted = Vec::new();
+        for section in &batch {
+            items_wanted.push(format!("{section}.MIME"));
+            items_wanted.push((*section).to_owned());
         }
-        found.extend(
-            fetched(
-                &command(w, &format!("UID FETCH {uid} (UID {})", items(&wanted))).await?,
-                uid,
-            )?
-            .sections,
-        );
-    }
-    for id in ids {
-        let Some(section) = attachment_section(id) else {
-            continue;
-        };
-        let (Some(head), Some(body)) = (found.get(&format!("{section}.MIME")), found.get(section))
-        else {
-            continue;
-        };
-        let Ok(part) = crate::message::parse_part(&entity(head, body), section, LIMIT) else {
-            continue;
-        };
-        if part["body"]["attachmentId"] == *id
-            && let Some(data) = part["body"]["data"].as_str()
+        let found = fetched(
+            &command(
+                w,
+                &format!("UID FETCH {uid} (UID {})", items(&items_wanted)),
+            )
+            .await?,
+            uid,
+        )?
+        .sections;
+        for (id, leaf, locator) in chosen
+            .iter()
+            .filter(|c| batch.contains(&c.1.section.as_str()))
         {
-            out.insert((*id).to_owned(), data.to_owned());
+            if let Some(data) = verified(&found, leaf, id, locator) {
+                out.insert((*id).to_owned(), data);
+            }
         }
     }
     Ok(out)

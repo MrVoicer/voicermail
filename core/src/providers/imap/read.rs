@@ -4,6 +4,60 @@ use base64::engine::general_purpose::{STANDARD_NO_PAD, URL_SAFE_NO_PAD};
 use std::collections::{BTreeMap, BTreeSet};
 mod parts;
 mod search;
+
+/// What the reader's copy of a message says one attachment locator is: the
+/// independent record a section's bytes are checked against before they are
+/// served as that file.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Locator {
+    pub(crate) filename: String,
+    pub(crate) mime: String,
+    pub(crate) size: u64,
+}
+tokio::task_local! {
+    /// The locators of the message an `imap.attachment(s)` call names, from
+    /// the reader's cached copy (the session sets them; IPC cannot). Without
+    /// them every attachment comes from a whole read.
+    pub(crate) static LOCATORS: std::collections::HashMap<String, Locator>;
+}
+/// Every attachment locator of a cached message resource, by `attachmentId`.
+/// An id that names two different files is left out: neither is trusted.
+pub(crate) fn locators(resource: &Value) -> std::collections::HashMap<String, Locator> {
+    fn walk(part: &Value, depth: usize, left: &mut usize, out: &mut Vec<(String, Locator)>) {
+        if depth > 12 || *left == 0 {
+            return;
+        }
+        *left -= 1;
+        if let Some(children) = part["parts"].as_array() {
+            for child in children {
+                walk(child, depth + 1, left, out);
+            }
+        }
+        let id = part["body"]["attachmentId"].as_str().unwrap_or("");
+        if !id.is_empty() {
+            out.push((
+                id.to_owned(),
+                Locator {
+                    filename: part["filename"].as_str().unwrap_or("").to_owned(),
+                    mime: part["mimeType"].as_str().unwrap_or("").to_ascii_lowercase(),
+                    size: part["body"]["size"].as_u64().unwrap_or(0),
+                },
+            ));
+        }
+    }
+    let mut all = Vec::new();
+    walk(&resource["payload"], 0, &mut 4096, &mut all);
+    let mut out = std::collections::HashMap::new();
+    let mut ambiguous = BTreeSet::new();
+    for (id, locator) in all {
+        if out.get(&id).is_some_and(|known| *known != locator) {
+            ambiguous.insert(id.clone());
+        }
+        out.insert(id, locator);
+    }
+    out.retain(|id, _| !ambiguous.contains(id));
+    out
+}
 #[derive(Clone, Debug, PartialEq)]
 enum Node {
     Text(Vec<u8>),
@@ -1041,28 +1095,43 @@ async fn messages(p: &Value) -> Result<Value> {
             let fetch = |items: &str| {
                 format!("UID FETCH {set} (UID FLAGS INTERNALDATE RFC822.SIZE {items})")
             };
+            let headers = fetch(&format!("BODY.PEEK[HEADER.FIELDS ({ROW_FIELDS})]"));
             let data = if full {
                 command(&mut w, &fetch("BODY.PEEK[]")).await?
             } else {
                 match command(&mut w, &fetch(&row_items())).await {
                     // A server that refuses BODYSTRUCTURE or a partial
                     // fetch still lists its mail, without previews.
-                    Err("imap_command_failed") => {
-                        command(
-                            &mut w,
-                            &fetch(&format!("BODY.PEEK[HEADER.FIELDS ({ROW_FIELDS})]")),
-                        )
-                        .await?
+                    Err("imap_command_failed") => command(&mut w, &headers).await?,
+                    // A reply too large or too tangled to read (a structure
+                    // line past the line bound, say) leaves this connection
+                    // mid-reply: it is dropped, and a fresh one lists the
+                    // headers alone.
+                    Err(
+                        "mail_response_too_large"
+                        | "imap_response_too_complex"
+                        | "imap_invalid_response",
+                    ) => {
+                        drop(w);
+                        let data = header_rows(p, &folder, validity, &headers).await?;
+                        return rows(data, folder, validity, false, boxes).await;
                     }
                     data => data?,
                 }
             };
             release(w, key).await;
-            tokio::task::spawn_blocking(move || {
-                parse_messages(&data, &folder, validity, full, &boxes)
-            })
-            .await
-            .map_err(|_| "worker_failed")?
+            if full {
+                return rows(data, folder, validity, true, boxes).await;
+            }
+            // Rows whose structures cannot be parsed are listed from their
+            // headers instead of failing the page.
+            match rows(data, folder.clone(), validity, false, boxes.clone()).await {
+                Err("imap_response_too_complex" | "imap_invalid_response") => {
+                    let data = header_rows(p, &folder, validity, &headers).await?;
+                    rows(data, folder, validity, false, boxes).await
+                }
+                result => result,
+            }
         });
     use futures_util::StreamExt;
     let mut results = futures_util::stream::iter(futures).buffer_unordered(4);
@@ -1096,6 +1165,28 @@ async fn messages(p: &Value) -> Result<Value> {
         None
     };
     Ok(json!({"messages":ordered,"warning":error,"continuation":continuation}))
+}
+/// The rows of one folder's FETCH reply, parsed off the async runtime.
+async fn rows(
+    data: Vec<u8>,
+    folder: String,
+    validity: u32,
+    full: bool,
+    boxes: Mailboxes,
+) -> Result<Vec<Value>> {
+    tokio::task::spawn_blocking(move || parse_messages(&data, &folder, validity, full, &boxes))
+        .await
+        .map_err(|_| "worker_failed")?
+}
+/// The header-only listing of one folder's messages, on a connection of its
+/// own (the one that failed may be mid-reply).
+async fn header_rows(p: &Value, folder: &str, validity: u32, fetch: &str) -> Result<Vec<u8>> {
+    let (mut w, key) = acquire(p).await?;
+    mailboxes(&mut w, p).await?;
+    select_current(&mut w, folder, validity).await?;
+    let data = command(&mut w, fetch).await?;
+    release(w, key).await;
+    Ok(data)
 }
 /// A page where every folder fetch failed is the failure itself, not an empty
 /// page: callers would otherwise read auth or network errors as missing mail.
@@ -1153,7 +1244,9 @@ pub(super) fn validate(method: &str, p: &Value) -> Result<()> {
         "imap.attachments" => {
             message_id(string(p, "messageId")?)?;
             let ids = p["attachmentIds"].as_array().ok_or("invalid_params")?;
-            if ids.is_empty() || ids.len() > 64 || ids.iter().any(|id| id.as_str().is_none()) {
+            let distinct: BTreeSet<_> = ids.iter().filter_map(Value::as_str).collect();
+            // Each file once: a repeated id would only repeat its bytes.
+            if ids.is_empty() || ids.len() > 64 || distinct.len() != ids.len() {
                 return Err("invalid_params");
             }
         }
@@ -1238,25 +1331,31 @@ pub(super) async fn call(method: &str, p: &Value) -> Result<Value> {
     Ok(result)
 }
 /// Attachments of one message fetched by their sections alone, never the whole
-/// message. A locator with no section, a refused fetch, or a section that is
-/// not the file the locator named is left out for the caller to read whole.
+/// message. Only ids the reader's copy of the message describes (`LOCATORS`)
+/// are fetched so; a refused fetch, or a section that is not the file its
+/// locator names, is left out for the caller to read whole.
 async fn attachments_by_section(
     p: &Value,
     message: &str,
     ids: &[&str],
 ) -> Result<BTreeMap<String, String>> {
     let id = message_id(message)?;
-    if !ids.iter().any(|a| parts::attachment_section(a).is_some()) {
+    let locators = LOCATORS.try_with(Clone::clone).unwrap_or_default();
+    if !ids
+        .iter()
+        .any(|a| parts::attachment_section(a).is_some() && locators.contains_key(*a))
+    {
         return Ok(BTreeMap::new());
     }
     let (mut w, key) = acquire(p).await?;
     mailboxes(&mut w, p).await?;
     select_current(&mut w, id.folder, id.validity).await?;
-    match parts::attachments(&mut w, id.uid, ids).await {
+    match parts::attachments(&mut w, id.uid, ids, &locators).await {
         Ok(found) => {
             release(w, key).await;
             Ok(found.into_iter().collect())
         }
+        // Completed commands: the connection is still in step.
         Err("imap_command_failed" | "imap_invalid_response") => {
             release(w, key).await;
             Ok(BTreeMap::new())
@@ -1264,8 +1363,13 @@ async fn attachments_by_section(
         Err(error) => Err(error),
     }
 }
-/// `imap.attachments`: several attachments of one message (Download all) in
-/// one FETCH; any the sections cannot serve come from one whole read.
+/// The most base64url text one `imap.attachments` answer carries.
+const MAX_ATTACHMENTS_ANSWER: usize = 32 * 1024 * 1024;
+/// `imap.attachments`: several attachments of one message (Download all),
+/// each fetched once by its section; any the sections cannot serve come from
+/// one whole read. Ids are distinct; a request whose files together exceed
+/// the answer's bound is refused (`imap_attachments_too_large`) so the caller
+/// asks for fewer at a time.
 async fn attachments(p: &Value) -> Result<Value> {
     let message = string(p, "messageId")?;
     let ids = p["attachmentIds"]
@@ -1279,6 +1383,9 @@ async fn attachments(p: &Value) -> Result<Value> {
                 .ok_or("invalid_params")
         })
         .collect::<Result<Vec<_>>>()?;
+    if ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
+        return Err("invalid_params");
+    }
     let mut found = attachments_by_section(p, message, &ids).await?;
     if ids.iter().any(|id| !found.contains_key(*id)) {
         let mut request = p.clone();
@@ -1298,16 +1405,19 @@ async fn attachments(p: &Value) -> Result<Value> {
                 found.insert((*id).to_owned(), bytes.to_owned());
             }
         }
+        // The whole message goes before the answer is built.
+        drop(data);
     }
-    let list = ids
-        .iter()
-        .map(|id| {
-            found
-                .get(*id)
-                .map(|data| json!({"attachmentId":id,"data":data}))
-                .ok_or("imap_attachment_missing")
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let mut total = 0usize;
+    let mut list = Vec::with_capacity(ids.len());
+    for id in &ids {
+        let data = found.remove(*id).ok_or("imap_attachment_missing")?;
+        total = total
+            .checked_add(data.len())
+            .filter(|total| *total <= MAX_ATTACHMENTS_ANSWER)
+            .ok_or("imap_attachments_too_large")?;
+        list.push(json!({"attachmentId":id,"data":data}));
+    }
     Ok(json!({ "attachments": list }))
 }
 #[cfg(test)]

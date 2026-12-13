@@ -28,7 +28,10 @@ struct Entry {
     key: String,
     prepared: Arc<Prepared>,
     bytes: usize,
-    at: Instant,
+    /// When the provider returned the message, for an entry prepared from a
+    /// live read; `None` for one prepared from the disk cache, which never
+    /// stands in for a live read (its copy may be days old).
+    fetched: Option<Instant>,
 }
 /// How long a prepared message is shown again on reopen without reading it
 /// from the provider: its body never changes, but its flags may.
@@ -111,6 +114,7 @@ impl ReaderStore {
         account: &str,
         id: &str,
         prepared: Arc<Prepared>,
+        fetched: Option<Instant>,
     ) -> Result<String, &'static str> {
         let bytes = prepared.bytes()?;
         if bytes > MAX_BYTES {
@@ -140,25 +144,37 @@ impl ReaderStore {
             key: key.clone(),
             prepared,
             bytes,
-            at: Instant::now(),
+            fetched,
         });
         Ok(key)
     }
-    /// The newest prepared entry of a message read in the last `REUSE_FOR`,
-    /// with its key: a reopen renders it again instead of reading the message.
+    /// The newest prepared entry of a message read from its provider in the
+    /// last `REUSE_FOR`, with its key: a reopen renders it again instead of
+    /// reading the message. An entry prepared from the disk cache never counts.
     fn reusable(&mut self, account: &str, id: &str) -> Option<(Arc<Prepared>, String)> {
-        let at = self
-            .entries
-            .iter()
-            .rposition(|v| v.account == account && v.id == id && v.at.elapsed() < REUSE_FOR)?;
+        let at = self.entries.iter().rposition(|v| {
+            v.account == account
+                && v.id == id
+                && v.fetched.is_some_and(|at| at.elapsed() < REUSE_FOR)
+        })?;
         let entry = self.entries.remove(at)?;
         let found = (entry.prepared.clone(), entry.key.clone());
         self.entries.push_back(entry);
         Some(found)
     }
-    /// Drops every prepared entry of an account, as its disk caches are.
+    /// Drops every prepared entry of an account, as its disk caches are, and
+    /// cancels its reads in flight: none of them can store what it read (in
+    /// memory or on disk) once the account's caches were cleared.
     pub(super) fn forget(&mut self, account: &str) {
         let account = account.to_lowercase();
+        for ((owner, _), job) in &self.jobs {
+            if *owner == account {
+                if let Ok(mut live) = job.live.lock() {
+                    *live = false;
+                }
+                job.cancelled.notify_one();
+            }
+        }
         let bytes: usize = self
             .entries
             .iter()
@@ -213,6 +229,42 @@ async fn registered(account: &str) -> Result<String, &'static str> {
         .ok_or("reader_account_unknown")
 }
 impl Session {
+    /// Drops every copy of an account's messages: the prepared ones (its reads
+    /// in flight cancelled, so none stores what it read) and the disk caches
+    /// of messages and bodies. Cancelled again after the files go, for a read
+    /// begun meanwhile.
+    pub(super) async fn forget_messages(&self, account: &str) -> Result<(), &'static str> {
+        if account.is_empty() {
+            return Ok(());
+        }
+        self.reader
+            .lock()
+            .map_err(|_| "session_failed")?
+            .forget(account);
+        // A refused or missing cache leaves nothing to show.
+        let _ = self.queries.clear_messages(account).await;
+        self.reader
+            .lock()
+            .map_err(|_| "session_failed")?
+            .forget(account);
+        Ok(())
+    }
+    /// The attachment locators of the reader's cached copy of the message an
+    /// `imap.attachment(s)` call names; none when nothing is cached.
+    pub(super) async fn attachment_locators(
+        &self,
+        params: &Value,
+    ) -> HashMap<String, crate::providers::imap::Locator> {
+        let (Some(account), Some(id)) =
+            (params["accountId"].as_str(), params["messageId"].as_str())
+        else {
+            return HashMap::new();
+        };
+        match cache::resource::read(&account.to_lowercase(), id).await {
+            Ok(Some(resource)) => crate::providers::imap::locators(&resource),
+            _ => HashMap::new(),
+        }
+    }
     /// Internal full-resource read shared with AI context; never an IPC result.
     pub(crate) async fn fetch_resource(
         &self,
@@ -412,10 +464,13 @@ impl Session {
                 .await
                 .map_err(|_| "worker_failed")?;
             }
-            let resource = if cache_only {
-                cache::resource::read(&account, &id).await?
+            let (resource, fetched) = if cache_only {
+                (cache::resource::read(&account, &id).await?, None)
             } else {
-                Some(self.fetch_resource(&account, &id).await?)
+                (
+                    Some(self.fetch_resource(&account, &id).await?),
+                    Some(Instant::now()),
+                )
             };
             job.current()?;
             let Some(resource) = resource else {
@@ -462,7 +517,7 @@ impl Session {
                 if !*live_guard {
                     return Err("reader_cancelled");
                 }
-                let key = store_guard.put(&account, &id, prepared.clone())?;
+                let key = store_guard.put(&account, &id, prepared.clone(), fetched)?;
                 drop(live_guard);
                 drop(store_guard);
                 let result = render_prepared(
@@ -595,6 +650,7 @@ fn prepare(
     })
 }
 
+#[cfg(test)]
 fn prepare_for_store(
     resource: Arc<Value>,
     id: &str,
@@ -611,6 +667,7 @@ fn cached_invite(result: &mut Value, account: &str, id: &str) {
         result["cachedInvite"] = body["invite"].clone();
     }
 }
+#[cfg(test)]
 fn prepare_for_store_bounded(
     resource: Arc<Value>,
     id: &str,
@@ -817,6 +874,7 @@ mod tests {
                 "a",
                 "m",
                 Arc::new(prepare(&fixture(), "m", 0, Default::default()).unwrap()),
+                None,
             )
             .unwrap();
         assert!(store.get("b", "m", &key).is_err());
@@ -955,7 +1013,7 @@ mod tests {
         assert!(prepared.fallback.is_none());
         assert!(prepared.bytes().unwrap() < 10000);
         let mut store = ReaderStore::default();
-        let key = store.put("a", "m", prepared.clone()).unwrap();
+        let key = store.put("a", "m", prepared.clone(), None).unwrap();
         assert!(Arc::ptr_eq(&prepared, &store.get("a", "m", &key).unwrap()));
     }
     #[test]
@@ -963,11 +1021,12 @@ mod tests {
         let prepared =
             Arc::new(prepare_for_store(Arc::new(fixture()), "m", 0, Default::default()).unwrap());
         let mut store = ReaderStore::default();
+        let live = Some(Instant::now());
         let first = store
-            .put("imap:a@example.org", "1.7:INBOX", prepared.clone())
+            .put("imap:a@example.org", "1.7:INBOX", prepared.clone(), live)
             .unwrap();
         let second = store
-            .put("imap:a@example.org", "1.7:INBOX", prepared.clone())
+            .put("imap:a@example.org", "1.7:INBOX", prepared.clone(), live)
             .unwrap();
         // The newest entry answers, under its own key, without a read.
         let (found, key) = store.reusable("imap:a@example.org", "1.7:INBOX").unwrap();
@@ -977,7 +1036,7 @@ mod tests {
         assert!(store.reusable("imap:a@example.org", "1.8:INBOX").is_none());
         assert!(store.reusable("imap:b@example.org", "1.7:INBOX").is_none());
         store
-            .put("imap:b@example.org", "1.7:INBOX", prepared.clone())
+            .put("imap:b@example.org", "1.7:INBOX", prepared.clone(), live)
             .unwrap();
         store.forget("IMAP:A@example.org");
         assert!(store.reusable("imap:a@example.org", "1.7:INBOX").is_none());
@@ -989,8 +1048,136 @@ mod tests {
         assert!(store.reusable("imap:b@example.org", "1.7:INBOX").is_some());
         assert_eq!(store.bytes, prepared.bytes().unwrap());
         // An old entry is read again from the provider.
-        store.entries[0].at = Instant::now() - REUSE_FOR;
+        store.entries[0].fetched = Some(Instant::now() - REUSE_FOR);
         assert!(store.reusable("imap:b@example.org", "1.7:INBOX").is_none());
+    }
+    #[test]
+    fn a_copy_prepared_from_the_disk_cache_never_stands_in_for_a_live_read() {
+        let prepared =
+            Arc::new(prepare_for_store(Arc::new(fixture()), "m", 0, Default::default()).unwrap());
+        let mut store = ReaderStore::default();
+        // A cache-only open (the instant paint) prepares the disk copy...
+        let cached = store
+            .put("gmail:a@example.org", "m", prepared.clone(), None)
+            .unwrap();
+        // ...which renders under its key, but the live open that follows
+        // still reads the provider.
+        assert!(store.get("gmail:a@example.org", "m", &cached).is_ok());
+        assert!(store.reusable("gmail:a@example.org", "m").is_none());
+        // Once the live read is prepared, a reopen reuses that one alone.
+        let live = store
+            .put(
+                "gmail:a@example.org",
+                "m",
+                prepared.clone(),
+                Some(Instant::now()),
+            )
+            .unwrap();
+        store
+            .put("gmail:a@example.org", "m", prepared.clone(), None)
+            .unwrap();
+        assert_eq!(store.reusable("gmail:a@example.org", "m").unwrap().1, live);
+    }
+    #[tokio::test]
+    async fn signing_out_or_rebinding_drops_the_accounts_prepared_messages() {
+        let root = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("omamail-reader-forget-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let session = Session {
+            queries: Arc::new(crate::cache::query::QueryCache::at(root.clone())),
+            ..Default::default()
+        };
+        let prepared =
+            Arc::new(prepare_for_store(Arc::new(fixture()), "m", 0, Default::default()).unwrap());
+        let (one, two) = ("imap:one@example.org", "imap:two@example.org");
+        let fill = |account: &str| {
+            session
+                .reader
+                .lock()
+                .unwrap()
+                .put(account, "m", prepared.clone(), Some(Instant::now()))
+                .unwrap();
+        };
+        let held = |account: &str| {
+            session
+                .reader
+                .lock()
+                .unwrap()
+                .reusable(account, "m")
+                .is_some()
+        };
+        fill(one);
+        fill(two);
+        let job = Job {
+            live: Arc::new(Mutex::new(true)),
+            cancelled: Arc::new(Notify::new()),
+        };
+        session
+            .reader
+            .lock()
+            .unwrap()
+            .jobs
+            .insert((one.into(), "r1".into()), job.clone());
+        let generation = session
+            .dispatch("cache.queryRestore", &json!({ "accountId": one }))
+            .await
+            .unwrap()["generation"]
+            .clone();
+        let bind = |email: &str| json!({"accountId":one,"generation":generation,"email":email});
+        // Binding (and binding again, on a switch) to the same mailbox keeps them.
+        for email in ["a@example.org", "A@example.org"] {
+            let bound = session
+                .dispatch("cache.queryBind", &bind(email))
+                .await
+                .unwrap();
+            assert_eq!(bound["rebound"], false);
+            assert!(held(one));
+        }
+        assert!(job.current().is_ok());
+        // Another mailbox behind the account: its copies and reads go.
+        let bound = session
+            .dispatch("cache.queryBind", &bind("b@example.org"))
+            .await
+            .unwrap();
+        assert_eq!(bound["rebound"], true);
+        assert!(!held(one));
+        assert_eq!(job.current(), Err("reader_cancelled"));
+        assert!(held(two));
+        // Signing out (or removing the account) clears them too.
+        fill(one);
+        session
+            .dispatch(
+                "cache.queryClear",
+                &json!({"accountId":one,"generation":generation}),
+            )
+            .await
+            .unwrap();
+        assert!(!held(one));
+        assert!(held(two));
+        session.queries.shutdown().await.unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn clearing_an_account_cancels_its_reads_in_flight() {
+        let mut store = ReaderStore::default();
+        let job = |live: bool| Job {
+            live: Arc::new(Mutex::new(live)),
+            cancelled: Arc::new(Notify::new()),
+        };
+        let (mine, other) = (job(true), job(true));
+        store
+            .jobs
+            .insert(("imap:a@example.org".into(), "r1".into()), mine.clone());
+        store
+            .jobs
+            .insert(("imap:b@example.org".into(), "r2".into()), other.clone());
+        store.forget("imap:A@example.org");
+        // The read in flight can neither store what it read nor render it.
+        assert_eq!(mine.current(), Err("reader_cancelled"));
+        assert!(!*mine.live.lock().unwrap());
+        assert!(other.current().is_ok());
     }
     #[test]
     fn the_disk_cache_keeps_attachments_as_locators_only() {

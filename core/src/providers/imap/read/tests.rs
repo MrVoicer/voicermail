@@ -898,16 +898,41 @@ fn select_step() -> (String, Vec<u8>) {
         b"* OK [UIDVALIDITY 1] valid\r\nO1 OK selected\r\n".to_vec(),
     )
 }
+/// The BODYSTRUCTURE probe an attachment fetch starts with.
+fn probe(size: u64, structure: &str) -> (String, Vec<u8>) {
+    (
+        "UID FETCH 7 (UID RFC822.SIZE BODYSTRUCTURE)".into(),
+        format!(
+            "* 1 FETCH (UID 7 RFC822.SIZE {size} BODYSTRUCTURE {structure})\r\nO1 OK fetched\r\n"
+        )
+        .into_bytes(),
+    )
+}
 fn first_round(size: u64, structure: &str) -> (String, Vec<u8>) {
     (
         "UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE)".into(),
         format!("* 1 FETCH (UID 7 FLAGS (\\Seen) INTERNALDATE \"11-Sep-2026 12:00:00 +0000\" RFC822.SIZE {size} BODYSTRUCTURE {structure})\r\nO1 OK fetched\r\n").into_bytes(),
     )
 }
-/// multipart/mixed: a text/html alternative, then ten 2 MB JPEGs (2..=11).
+/// The bodies of the photos the tests fetch (2, 3 and 4); the rest are 2 MB.
+fn photo_body(n: u32) -> &'static [u8] {
+    match n {
+        2 => b"AAEC",
+        3 => b"/9j/AAAA\r\n",
+        4 => b"AwQF",
+        _ => b"",
+    }
+}
+fn photo_size(n: u32) -> usize {
+    match photo_body(n).len() {
+        0 => 2_000_000,
+        len => len,
+    }
+}
+/// multipart/mixed: a text/html alternative, then ten JPEGs (2..=11).
 fn photos() -> String {
     let jpegs: String = (2..=11)
-        .map(|n| format!("(\"IMAGE\" \"JPEG\" (\"NAME\" \"{n}.jpg\") NIL NIL \"BASE64\" 2000000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"{n}.jpg\")) NIL NIL)"))
+        .map(|n| format!("(\"IMAGE\" \"JPEG\" (\"NAME\" \"{n}.jpg\") NIL NIL \"BASE64\" {} NIL (\"ATTACHMENT\" (\"FILENAME\" \"{n}.jpg\")) NIL NIL)", photo_size(n)))
         .collect();
     format!(
         "(((\"TEXT\" \"PLAIN\" (\"CHARSET\" \"utf-8\") NIL NIL \"QUOTED-PRINTABLE\" 28 1 NIL NIL NIL NIL)(\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"BASE64\" 28 1 NIL NIL NIL NIL) \"ALTERNATIVE\" (\"BOUNDARY\" \"a\") NIL NIL NIL){jpegs} \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
@@ -933,14 +958,7 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
     second.push(("1.1", b"Caf=C3=A9 photos attached.\r\n"));
     second.push(("1.2", html.as_bytes()));
     let mime: String = (2..=11).map(|n| format!(" BODY.PEEK[{n}.MIME]")).collect();
-    let structure_round = (
-        "UID FETCH 7 (UID BODYSTRUCTURE)".to_owned(),
-        format!(
-            "* 1 FETCH (UID 7 BODYSTRUCTURE {})\r\nO1 OK fetched\r\n",
-            photos()
-        )
-        .into_bytes(),
-    );
+    let structure_round = probe(20_000_000, &photos());
     let steps = vec![
         select_step(),
         first_round(20_000_000, &photos()),
@@ -956,10 +974,10 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
         structure_round.clone(),
         (
             "UID FETCH 7 (UID BODY.PEEK[3.MIME] BODY.PEEK[3])".into(),
-            sections_reply(7, &[("3.MIME", &jpeg_head(3)), ("3", b"/9j/AAAA\r\n")]),
+            sections_reply(7, &[("3.MIME", &jpeg_head(3)), ("3", photo_body(3))]),
         ),
         // Download all: each attachment fetched once, in batches under the
-        // response bound (twelve 2 MB parts to a 24 MB batch).
+        // response bound.
         select_step(),
         structure_round,
         (
@@ -969,9 +987,9 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
                 7,
                 &[
                     ("2.MIME", &jpeg_head(2)),
-                    ("2", b"AAEC"),
+                    ("2", photo_body(2)),
                     ("4.MIME", &jpeg_head(4)),
-                    ("4", b"AwQF"),
+                    ("4", photo_body(4)),
                 ],
             ),
         ),
@@ -998,25 +1016,36 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
         assert_eq!(file["attachmentId"], format!("part:{n}"));
         assert_eq!(file["filename"], format!("{n}.jpg"));
         assert_eq!(file["mimeType"], "image/jpeg");
-        assert_eq!(file["size"], 1_500_000);
+        assert_eq!(file["size"], photo_size(n) / 4 * 3);
     }
     assert!(
         resource["payload"]["parts"][1]["body"]
             .get("data")
             .is_none()
     );
+    // The session hands over the locators of the reader's copy.
+    let locators = super::locators(resource);
     let mut one = params(port);
     one["messageId"] = json!("1.7:INBOX");
     one["attachmentId"] = json!("part:3");
-    let data = super::super::call("imap.attachment", &one).await.unwrap();
+    let data = LOCATORS
+        .scope(
+            locators.clone(),
+            super::super::call("imap.attachment", &one),
+        )
+        .await
+        .unwrap();
     assert_eq!(data, json!({"data":"_9j_AAAA"}));
     let mut all = params(port);
     all["messageId"] = json!("1.7:INBOX");
-    all["attachmentIds"] = json!(["part:2", "part:4", "part:2"]);
-    let data = super::super::call("imap.attachments", &all).await.unwrap();
+    all["attachmentIds"] = json!(["part:2", "part:4"]);
+    let data = LOCATORS
+        .scope(locators, super::super::call("imap.attachments", &all))
+        .await
+        .unwrap();
     assert_eq!(
         data,
-        json!({"attachments":[{"attachmentId":"part:2","data":"AAEC"},{"attachmentId":"part:4","data":"AwQF"},{"attachmentId":"part:2","data":"AAEC"}]})
+        json!({"attachments":[{"attachmentId":"part:2","data":"AAEC"},{"attachmentId":"part:4","data":"AwQF"}]})
     );
     peer.await.unwrap();
 }
@@ -1024,11 +1053,13 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
 fn attachment_batches_stay_under_the_response_bound() {
     let mb = 1024 * 1024;
     let sizes: std::collections::HashMap<String, u64> = [
-        ("2", 10 * mb),
-        ("3", 10 * mb),
-        ("4", 10 * mb),
+        ("2", 3 * mb),
+        ("3", 3 * mb),
+        ("4", 3 * mb),
         ("5", 30 * mb),
         ("6", mb),
+        ("8", u64::MAX),
+        ("9", u64::MAX),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -1037,6 +1068,11 @@ fn attachment_batches_stay_under_the_response_bound() {
         parts::batches(&["2", "3", "4", "5", "6", "7"], &sizes),
         vec![vec!["2", "3"], vec!["4"], vec!["5"], vec!["6"], vec!["7"]],
         "a part over a batch, or of unknown size, goes alone"
+    );
+    // A server's size never overflows the sum.
+    assert_eq!(
+        parts::batches(&["8", "9"], &sizes),
+        vec![vec!["8"], vec!["9"]]
     );
 }
 #[tokio::test]
@@ -1072,7 +1108,11 @@ async fn a_text_section_the_server_leaves_out_reads_the_message_whole() {
 }
 #[tokio::test]
 async fn a_large_message_fetches_only_the_pictures_its_html_names() {
-    let structure = "(((\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" 60 1 NIL NIL NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<logo@x>\" NIL \"BASE64\" 100 NIL (\"INLINE\" NIL) NIL NIL)(\"IMAGE\" \"JPEG\" (\"NAME\" \"photo.jpg\") \"<photo@x>\" NIL \"BASE64\" 2000000 NIL (\"INLINE\" (\"FILENAME\" \"photo.jpg\")) NIL NIL) \"RELATED\" (\"BOUNDARY\" \"r\") NIL NIL NIL)(\"APPLICATION\" \"PDF\" (\"NAME\" \"big.pdf\") NIL NIL \"BASE64\" 3000000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"big.pdf\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)";
+    let html: &[u8] = b"<p>Hello <img src=\"cid:logo@x\"></p>";
+    let structure = &format!(
+        "(((\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" {} 1 NIL NIL NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<logo@x>\" NIL \"BASE64\" 8 NIL (\"INLINE\" NIL) NIL NIL)(\"IMAGE\" \"JPEG\" (\"NAME\" \"photo.jpg\") \"<photo@x>\" NIL \"BASE64\" 2000000 NIL (\"INLINE\" (\"FILENAME\" \"photo.jpg\")) NIL NIL) \"RELATED\" (\"BOUNDARY\" \"r\") NIL NIL NIL)(\"APPLICATION\" \"PDF\" (\"NAME\" \"big.pdf\") NIL NIL \"BASE64\" 3000000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"big.pdf\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)",
+        html.len()
+    );
     let logo_head = b"Content-Type: image/png\r\nContent-ID: <logo@x>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n";
     let photo_head = b"Content-Type: image/jpeg; name=photo.jpg\r\nContent-ID: <photo@x>\r\nContent-Disposition: inline; filename=photo.jpg\r\nContent-Transfer-Encoding: base64\r\n\r\n";
     let steps = vec![
@@ -1087,7 +1127,7 @@ async fn a_large_message_fetches_only_the_pictures_its_html_names() {
                 ("1.2.MIME", logo_head),
                 ("1.3.MIME", photo_head),
                 ("2.MIME", b"Content-Type: application/pdf; name=big.pdf\r\nContent-Disposition: attachment; filename=big.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n"),
-                ("1.1", b"<p>Hello <img src=\"cid:logo@x\"></p>"),
+                ("1.1", html),
             ]),
         ),
         (
@@ -1229,4 +1269,356 @@ fn single_part_invitations_and_signed_mail_are_read_whole() {
     );
     assert!(structure_of(&signed).unwrap().needs_whole());
     assert!(structure_of("(\"TEXT\")").is_none());
+}
+
+// ---- review: attachments are checked, bounded and complete
+
+/// A server for several connections in turn: each greets, then answers its
+/// expected command lines in order. A reply the client stops reading is fine.
+async fn scripted_sessions(
+    sessions: Vec<Vec<(String, Vec<u8>)>>,
+) -> (u16, tokio::task::JoinHandle<()>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let peer = tokio::spawn(async move {
+        for (n, steps) in sessions.into_iter().enumerate() {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut w: Wire = BufReader::new(Box::new(stream));
+            if n == 0 {
+                greeting(&mut w).await;
+            } else {
+                // The account's folders are known: a later connection signs
+                // in and asks for its capabilities only.
+                write(&mut w, b"* OK ready\r\n").await.unwrap();
+                assert!(line(&mut w).await.unwrap().starts_with(b"O1 LOGIN"));
+                write(&mut w, b"O1 OK login\r\n").await.unwrap();
+                assert_eq!(line(&mut w).await.unwrap(), b"O1 CAPABILITY\r\n");
+                write(&mut w, b"* CAPABILITY IMAP4rev1\r\nO1 OK caps\r\n")
+                    .await
+                    .unwrap();
+            }
+            for (expected, reply) in steps {
+                let got = line(&mut w).await.unwrap();
+                assert_eq!(String::from_utf8_lossy(&got), format!("O1 {expected}\r\n"));
+                let _ = write(&mut w, &reply).await;
+            }
+        }
+    });
+    (port, peer)
+}
+fn whole_reply(raw: &[u8], size: u64) -> (String, Vec<u8>) {
+    let mut whole = format!("* 1 FETCH (UID 7 FLAGS () RFC822.SIZE {size} BODY[] ").into_bytes();
+    whole.extend(literal(raw));
+    whole.extend_from_slice(b")\r\nO1 OK fetched\r\n");
+    (
+        "UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[])".into(),
+        whole,
+    )
+}
+const ONE_PHOTO: &[u8] = b"Subject: s\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nhi\r\n--m\r\nContent-Type: image/jpeg; name=a.jpg\r\nContent-Disposition: attachment; filename=a.jpg\r\nContent-Transfer-Encoding: base64\r\n\r\nAAEC\r\n--m--\r\n";
+fn one_photo_structure(size: usize) -> String {
+    format!(
+        "({PLAIN}(\"IMAGE\" \"JPEG\" (\"NAME\" \"a.jpg\") NIL NIL \"BASE64\" {size} NIL (\"ATTACHMENT\" (\"FILENAME\" \"a.jpg\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
+    )
+}
+fn a_jpg() -> std::collections::HashMap<String, Locator> {
+    [(
+        "part:2".to_owned(),
+        Locator {
+            filename: "a.jpg".into(),
+            mime: "image/jpeg".into(),
+            size: 3,
+        },
+    )]
+    .into_iter()
+    .collect()
+}
+#[tokio::test]
+async fn a_section_that_is_not_the_file_its_locator_names_is_never_served() {
+    let steps = vec![
+        // The server's section 2 is another file than the reader's part:2
+        // (its own numbering): its bytes are refused, the message read whole.
+        select_step(),
+        probe(2_000_000, &one_photo_structure(6)),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[2.MIME] BODY.PEEK[2])".into(),
+            sections_reply(
+                7,
+                &[
+                    ("2.MIME", b"Content-Type: image/jpeg; name=b.jpg\r\nContent-Disposition: attachment; filename=b.jpg\r\nContent-Transfer-Encoding: base64\r\n\r\n"),
+                    ("2", b"AwQF\r\n"),
+                ],
+            ),
+        ),
+        select_step(),
+        whole_reply(ONE_PHOTO, 2_000_000),
+        // The type the server reports differs: no section is fetched at all.
+        select_step(),
+        probe(
+            2_000_000,
+            &one_photo_structure(6).replace("\"IMAGE\" \"JPEG\"", "\"APPLICATION\" \"PDF\""),
+        ),
+        select_step(),
+        whole_reply(ONE_PHOTO, 2_000_000),
+        // A message small enough to have been read whole is read whole.
+        select_step(),
+        probe(4000, &one_photo_structure(6)),
+        select_step(),
+        whole_reply(ONE_PHOTO, 4000),
+        // Without the reader's locators nothing is fetched by section.
+        select_step(),
+        whole_reply(ONE_PHOTO, 2_000_000),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentId"] = json!("part:2");
+    for _ in 0..3 {
+        let data = LOCATORS
+            .scope(a_jpg(), super::super::call("imap.attachment", &p))
+            .await
+            .unwrap();
+        assert_eq!(data, json!({"data":"AAEC"}), "a.jpg, from the whole read");
+    }
+    let data = super::super::call("imap.attachment", &p).await.unwrap();
+    assert_eq!(data, json!({"data":"AAEC"}));
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn an_attachment_cut_short_is_never_served_as_the_file() {
+    let steps = vec![
+        select_step(),
+        probe(2_000_000, &one_photo_structure(6)),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[2.MIME] BODY.PEEK[2])".into(),
+            sections_reply(
+                7,
+                &[
+                    ("2.MIME", b"Content-Type: image/jpeg; name=a.jpg\r\nContent-Disposition: attachment; filename=a.jpg\r\nContent-Transfer-Encoding: base64\r\n\r\n"),
+                    ("2", b"AAEC"),
+                ],
+            ),
+        ),
+        select_step(),
+        whole_reply(ONE_PHOTO, 2_000_000),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentId"] = json!("part:2");
+    let data = LOCATORS
+        .scope(a_jpg(), super::super::call("imap.attachment", &p))
+        .await
+        .unwrap();
+    assert_eq!(data, json!({"data":"AAEC"}));
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn download_all_refuses_repeats_and_requests_past_its_bound() {
+    let mut p = params(1);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentIds"] = json!(["part:2", "part:2"]);
+    assert_eq!(
+        super::super::call("imap.attachments", &p).await,
+        Err("invalid_params")
+    );
+    let ten_mb = 10 * 1024 * 1024;
+    let files: String = (2..=4)
+        .map(|n| format!("(\"APPLICATION\" \"PDF\" (\"NAME\" \"{n}.pdf\") NIL NIL \"BASE64\" {ten_mb} NIL (\"ATTACHMENT\" (\"FILENAME\" \"{n}.pdf\")) NIL NIL)"))
+        .collect();
+    let structure = format!("({PLAIN}{files} \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)");
+    let (port, peer) = scripted(vec![select_step(), probe(32 * 1024 * 1024, &structure)]).await;
+    let mut p = params(port);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentIds"] = json!(["part:2", "part:3", "part:4"]);
+    let locators = (2..=4)
+        .map(|n| {
+            (
+                format!("part:{n}"),
+                Locator {
+                    filename: format!("{n}.pdf"),
+                    mime: "application/pdf".into(),
+                    size: ten_mb / 4 * 3,
+                },
+            )
+        })
+        .collect();
+    assert_eq!(
+        LOCATORS
+            .scope(locators, super::super::call("imap.attachments", &p))
+            .await,
+        Err("imap_attachments_too_large")
+    );
+    peer.await.unwrap();
+}
+#[test]
+fn a_partial_section_is_never_the_section_and_conflicting_locators_are_dropped() {
+    let found = parts::fetched(
+        b"* 1 FETCH (UID 7 BODY[1]<0> {3}\r\nabc BODY[2] {2}\r\nde)\r\n",
+        7,
+    )
+    .unwrap();
+    assert!(!found.sections.contains_key("1"));
+    assert_eq!(found.sections["2"], b"de");
+    let resource = json!({"payload":{"parts":[
+        {"filename":"a.pdf","mimeType":"application/pdf","body":{"attachmentId":"part:2","size":9}},
+        {"filename":"b.pdf","mimeType":"application/pdf","body":{"attachmentId":"part:2","size":9}},
+        {"filename":"c.png","mimeType":"Image/PNG","body":{"attachmentId":"part:3","size":4}}
+    ]}});
+    let found = super::locators(&resource);
+    assert!(!found.contains_key("part:2"));
+    assert_eq!(found["part:3"].mime, "image/png");
+}
+#[tokio::test]
+async fn a_text_part_cut_short_reads_the_message_whole() {
+    let structure = format!(
+        "({PLAIN}(\"APPLICATION\" \"PDF\" (\"NAME\" \"a.pdf\") NIL NIL \"BASE64\" 3000000 NIL (\"ATTACHMENT\" (\"FILENAME\" \"a.pdf\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
+    );
+    let raw = b"Subject: whole\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nthe whole text\r\n--m--\r\n";
+    let steps = vec![
+        select_step(),
+        first_round(3_000_000, &structure),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[HEADER] BODY.PEEK[1.MIME] BODY.PEEK[2.MIME] BODY.PEEK[1])".into(),
+            sections_reply(7, &[
+                ("HEADER", b"Subject: whole\r\nContent-Type: multipart/mixed; boundary=m\r\n\r\n"),
+                ("1.MIME", b"Content-Type: text/plain\r\n\r\n"),
+                ("2.MIME", b"Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=a.pdf\r\n\r\n"),
+                // BODYSTRUCTURE says 12 octets.
+                ("1", b"the wh"),
+            ]),
+        ),
+        whole_reply(raw, 3_000_000),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    assert_eq!(result["messages"][0]["snippet"], "the whole text");
+    peer.await.unwrap();
+}
+/// HTML naming two pictures: `big@x` over the inline bound, and `cut@x`,
+/// which the server returns short.
+fn pictures_steps(size: u64) -> (Vec<(String, Vec<u8>)>, &'static [u8]) {
+    let html: &'static [u8] = b"<img src=\"cid:big@x\"><img src=\"cid:cut@x\">";
+    let structure = format!(
+        "((\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" {} 1 NIL NIL NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<big@x>\" NIL \"BASE64\" 6000000 NIL (\"INLINE\" NIL) NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<cut@x>\" NIL \"BASE64\" 100 NIL (\"INLINE\" NIL) NIL NIL) \"RELATED\" (\"BOUNDARY\" \"r\") NIL NIL NIL)",
+        html.len()
+    );
+    let head = |id: &str| {
+        format!("Content-Type: image/png\r\nContent-ID: <{id}>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n").into_bytes()
+    };
+    let steps = vec![
+        select_step(),
+        first_round(size, &structure),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[HEADER] BODY.PEEK[1.MIME] BODY.PEEK[2.MIME] BODY.PEEK[3.MIME] BODY.PEEK[1])".into(),
+            sections_reply(7, &[
+                ("HEADER", b"Subject: Pictures\r\nContent-Type: multipart/related; boundary=r\r\n\r\n"),
+                ("1.MIME", b"Content-Type: text/html; charset=utf-8\r\n\r\n"),
+                ("2.MIME", &head("big@x")),
+                ("3.MIME", &head("cut@x")),
+                ("1", html),
+            ]),
+        ),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[3])".into(),
+            sections_reply(7, &[("3", b"iVBORw==")]),
+        ),
+    ];
+    (steps, html)
+}
+#[tokio::test]
+async fn named_pictures_a_part_read_cannot_carry_are_read_whole_or_offered_as_files() {
+    // Up to 24 MiB the whole read shows them.
+    let (mut steps, _) = pictures_steps(5_000_000);
+    steps.push(whole_reply(
+        b"Subject: Pictures\r\nContent-Type: text/html\r\n\r\n<p>whole</p>",
+        5_000_000,
+    ));
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    assert_eq!(result["messages"][0]["snippet"], "whole");
+    peer.await.unwrap();
+    // Past that, each is a file to open, never a silent gap.
+    let (steps, _) = pictures_steps(30_000_000);
+    let (port, peer) = scripted(steps).await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    let resource = &result["messages"][0];
+    for (part, section) in [(1, "2"), (2, "3")] {
+        let body = &resource["payload"]["parts"][part]["body"];
+        assert_eq!(body["unavailable"], true);
+        assert_eq!(body["attachmentId"], format!("part:{section}"));
+        assert!(body.get("data").is_none());
+    }
+    let prepared = crate::message::content::prepare(resource, 0).unwrap();
+    let ids: Vec<_> = prepared["attachments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["attachmentId"].clone())
+        .collect();
+    assert_eq!(ids, vec![json!("part:2"), json!("part:3")]);
+    assert!(crate::message::content::inline_images(resource).is_empty());
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn a_listing_whose_structures_cannot_be_read_lists_headers() {
+    let headers_step = || {
+        let raw = "Subject: Plain\r\n\r\n";
+        (
+            "UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID REPLY-TO LIST-UNSUBSCRIBE)])".to_owned(),
+            format!("* 7 FETCH (UID 7 FLAGS () BODY[HEADER.FIELDS (SUBJECT)] {{{}}}\r\n{raw})\r\nO1 OK fetched\r\n", raw.len()).into_bytes(),
+        )
+    };
+    let rows = format!(
+        "UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE {})",
+        row_items()
+    );
+    // A structure line past the line bound: that connection is mid-reply and
+    // is dropped; a fresh one lists the headers.
+    let huge = format!(
+        "* 7 FETCH (UID 7 FLAGS () BODYSTRUCTURE (\"TEXT\" \"PLAIN\" (\"NAME\" \"{}\") NIL NIL \"7BIT\" 1 1 NIL NIL NIL NIL))\r\nO1 OK fetched\r\n",
+        "x".repeat(70_000)
+    );
+    // A structure nested past the parser's depth, on a reply read whole: the
+    // same connection lists the headers.
+    let deep = format!(
+        "* 7 FETCH (UID 7 FLAGS () BODYSTRUCTURE {}\"TEXT\"{})\r\nO1 OK fetched\r\n",
+        "(".repeat(80),
+        ")".repeat(80)
+    );
+    let (port, peer) = scripted_sessions(vec![
+        vec![select_step(), (rows.clone(), huge.into_bytes())],
+        vec![
+            select_step(),
+            headers_step(),
+            select_step(),
+            (rows, deep.into_bytes()),
+            select_step(),
+            headers_step(),
+        ],
+    ])
+    .await;
+    let mut p = params(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    for _ in 0..2 {
+        let result = super::super::call("imap.messages", &p).await.unwrap();
+        assert_eq!(
+            result["messages"][0]["payload"]["headers"][0]["value"],
+            "Plain"
+        );
+        assert_eq!(result["messages"][0]["snippet"], "");
+    }
+    peer.await.unwrap();
 }
