@@ -8,6 +8,7 @@ import { Notifications, batch as together, signal, untracked } from "nsh";
 import { windows } from "nsh/desktop";
 import { Backend } from "omamail-native";
 import { app } from "../../app/store";
+import { accountEvents } from "../../app/accountEvents";
 import { call } from "../../backend/client";
 import { unifiedId } from "../../mail/unified";
 import { attachmentRequest } from "../../mail/compose/host";
@@ -110,8 +111,19 @@ async function fetchAndStore(s: Source, file: Images.Attachment, folder: { name:
   return { path, folder: typeof stored?.folder === "string" ? stored.folder : "" };
 }
 
-/** Single saves in flight, by file: a Download all waits for them. */
-const singles = new Map<string, Promise<string>>();
+/** One lane per message: its saves, single or all, run one after another,
+ * so two never make two folders nor write one file twice. */
+const lanes = new Map<string, Promise<unknown>>();
+function inLane<T>(s: Source, run: () => Promise<T>): Promise<T> {
+  const key = messageKey(s);
+  const next = (lanes.get(key) ?? Promise.resolve()).then(run, run);
+  const settled = next.catch(() => undefined);
+  lanes.set(key, settled);
+  void settled.then(() => {
+    if (lanes.get(key) === settled) lanes.delete(key);
+  });
+  return next;
+}
 
 /** Records `id` as saved by the batch of `s` (begun at `startedAt`). */
 function batchSaved(s: Source, startedAt: number, id: string, path: string, folderName: string) {
@@ -127,13 +139,12 @@ function saveOne(s: Source, file: Images.Attachment): Promise<string> {
   const k = fileKey(s, id);
   const state = untracked(files)[k]?.state;
   if (id === "" || state === "saving" || state === "queued") return Promise.resolve("");
-  const run = saveSingle(s, file, id).finally(() => singles.delete(k));
-  singles.set(k, run);
-  return run;
+  setFile(s, id, { state: "queued", path: "" });
+  return inLane(s, () => saveSingle(s, file, id));
 }
 
 async function saveSingle(s: Source, file: Images.Attachment, id: string): Promise<string> {
-  // A file of a finished Download all goes, on its retry, to that batch's
+  // Its turn come, the state is read afresh. A file of a finished Download all goes, on its retry, to that batch's
   // folder (made now if none of its files got there) and counts toward it,
   // so its "the other N" and its counts stay true.
   const owner = untracked(batches)[messageKey(s)];
@@ -159,7 +170,12 @@ async function saveSingle(s: Source, file: Images.Attachment, id: string): Promi
  * another. Files already saved by this batch are skipped, so pressing again
  * after a cancel or a failure fills the gaps in the same folder.
  */
-async function saveAll(s: Source, all: readonly Images.Attachment[], folderName: string): Promise<void> {
+function saveAll(s: Source, all: readonly Images.Attachment[], folderName: string): Promise<void> {
+  if (untracked(batches)[messageKey(s)]?.running) return Promise.resolve();
+  return inLane(s, () => saveAllNow(s, all, folderName));
+}
+
+async function saveAllNow(s: Source, all: readonly Images.Attachment[], folderName: string): Promise<void> {
   const key = messageKey(s);
   const before = untracked(batches)[key];
   if (before?.running) return;
@@ -176,8 +192,6 @@ async function saveAll(s: Source, all: readonly Images.Attachment[], folderName:
     const id = String(f.attachmentId ?? "");
     return id !== "" && all.findIndex((g) => String(g.attachmentId ?? "") === id) === i && !batch.done.includes(id);
   });
-  // A card's own save still going finishes first: the file is never written twice at once.
-  await Promise.all(todo.map((f) => singles.get(fileKey(s, String(f.attachmentId))) ?? null));
   for (const f of todo) setFile(s, String(f.attachmentId), { state: "queued", path: "" });
   let folder = { name: batch.folderName, fresh: batch.folderPath === "" };
   let failed = 0;
@@ -208,6 +222,18 @@ async function saveAll(s: Source, all: readonly Images.Attachment[], folderName:
   forgetOldBatches();
   void announceIfAway(end, end.saved, failed);
 }
+
+// A forgotten account's ticks and summaries go with it (a batch still
+// saving finishes, then goes).
+accountEvents.onForget((accountId) => {
+  const prefix = accountId + "\u0000";
+  const nextFiles = { ...untracked(files) };
+  for (const key of Object.keys(nextFiles)) if (key.startsWith(prefix) && nextFiles[key].state !== "saving") delete nextFiles[key];
+  files.set(nextFiles);
+  const nextBatches = { ...untracked(batches) };
+  for (const [key, b] of Object.entries(nextBatches)) if (key.startsWith(prefix) && !b.running) delete nextBatches[key];
+  batches.set(nextBatches);
+});
 
 /** Finished batches remembered for their summary lines; the oldest go first. */
 const KEEP_BATCHES = 50;

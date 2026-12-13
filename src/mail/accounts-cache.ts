@@ -12,6 +12,7 @@ import { app, type AccountRef } from "../app/store";
 import { call } from "../backend/client";
 import { isValidEmail } from "./accounts";
 import * as ListCache from "./listCache";
+import { accountEvents } from "../app/accountEvents";
 
 /** The address each id is bound to ("" while its profile is in flight). */
 const bound = new Map<string, string>();
@@ -95,6 +96,7 @@ export function forget(id: string): void {
   if (!id) return;
   bound.delete(id);
   void ListCache.clear(id);
+  accountEvents.forget(id);
 }
 
 // Every saved mailbox once it can say who it is (load, reload, add, sign-in);

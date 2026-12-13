@@ -989,6 +989,8 @@ const menuTargetSignal = signal<string>("");
 
 /** What other features read and trigger. */
 export const listStore = {
+  /** The list's view: accounts, mailbox, search and the Unread filter. */
+  viewKey: () => viewKey(),
   unreadOnly: () => unreadOnly(),
   unreadFilterable: () => unreadFilterable(),
   setUnreadOnly,

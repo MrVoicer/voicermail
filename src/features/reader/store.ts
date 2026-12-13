@@ -9,6 +9,7 @@
 // pictures, and everything that reaches the body is data the backend prepared.
 import { batch, cleanup, computed, effect, openUrl, signal, untracked } from "nsh";
 import { dock } from "../../app/dock";
+import { accountEvents } from "../../app/accountEvents";
 import { Backend } from "omamail-native";
 import { app } from "../../app/store";
 import { call } from "../../backend/client";
@@ -257,9 +258,18 @@ function reset() {
  * where the id carries it). */
 let openedIn = "";
 
+/** Bumps on every opening, the same id in another account included. */
+const opening = signal(0);
+
 function open(id: string) {
   serial++;
   openedIn = untracked(() => app.accountId());
+  // Each opening has its own mark-read wait and its own neighbours.
+  stopReadTimer();
+  if (neighbourTimer) clearTimeout(neighbourTimer);
+  neighbourTimer = null;
+  preparing++;
+  opening.set(serial);
   live = false;
   markedRead = false;
   if (cancelCurrent) cancelCurrent();
@@ -342,6 +352,12 @@ function recall(at: { accountId: string; sourceId: string }, remote: boolean): a
   kept.set(key, found);
   return found;
 }
+
+// A forgotten account's kept messages go with it.
+accountEvents.onForget((accountId) => {
+  for (const key of [...kept.keys()]) if (key.startsWith(accountId + "\u0000")) kept.delete(key);
+  preparing++;
+});
 
 let neighbourTimer: ReturnType<typeof setTimeout> | null = null;
 let preparing = 0;
@@ -448,7 +464,7 @@ function apply(resource: any, cached: boolean, allowedAtRead: boolean, mine: num
 let readTimer: ReturnType<typeof setTimeout> | null = null;
 /** The message the timer runs for: one timer per opening, not per answer
  * (the cache's and then the server's each call in). */
-let readTimerFor = "";
+let readTimerFor = 0;
 
 function markOpenRead() {
   if (markedRead) return;
@@ -458,11 +474,12 @@ function markOpenRead() {
     stopReadTimer();
     return;
   }
+  const mine = serial;
   const mark = () => {
     readTimer = null;
-    readTimerFor = "";
+    readTimerFor = 0;
     // Checked again when it fires: still this message, still wanted.
-    if (!started || markedRead || untracked(() => openId()) !== id || untracked(() => prefs.markRead()) === "manual") return;
+    if (!started || mine !== serial || markedRead || untracked(() => openId()) !== id || untracked(() => prefs.markRead()) === "manual") return;
     const row = untracked(() => listStore.rowFor(id));
     if (row && row.unread) markedRead = listStore.act("markRead", [id], { quiet: true, stay: true });
   };
@@ -471,24 +488,23 @@ function markOpenRead() {
     mark();
     return;
   }
-  if (readTimer && readTimerFor === id) return;
+  if (readTimer && readTimerFor === mine) return;
   stopReadTimer();
-  readTimerFor = id;
+  readTimerFor = mine;
   readTimer = setTimeout(mark, 2000);
 }
 
 function stopReadTimer() {
   if (readTimer) clearTimeout(readTimer);
   readTimer = null;
-  readTimerFor = "";
+  readTimerFor = 0;
 }
 
-// Another message, or the setting turned to Manual, ends a waiting mark.
+// The setting turned to Manual ends a waiting mark (another opening ends it in open()).
 effect(() => {
-  const id = openId();
   const when = prefs.markRead();
   untracked(() => {
-    if (readTimerFor !== "" && (readTimerFor !== id || when === "manual")) stopReadTimer();
+    if (readTimerFor !== 0 && when === "manual") stopReadTimer();
   });
 });
 
@@ -578,13 +594,14 @@ function renderSource() {
 }
 
 function reopenFresh(at: { accountId: string; sourceId: string }, mine: number) {
+  const rendering = renderSerial;
   kept.delete(keptKey(at, true));
   kept.delete(keptKey(at, false));
   const options = readerOptions();
   call<any>("reader.open", {
     accountId: at.accountId, id: at.sourceId, requestId: requestPrefix + "-" + ++requestSerial, cacheOnly: false, now: Date.now(), options,
   }).then((resource) => {
-    if (mine !== serial || untracked(() => openId()) === "") return;
+    if (mine !== serial || rendering !== renderSerial || untracked(() => openId()) === "") return;
     if (!resource || !resource.nativeContent) {
       note("Could not prepare this message for display");
       return;
@@ -1531,7 +1548,7 @@ export const reader = {
   // Attachments
   /** The open message, as the downloads store keys it. */
   source: computed(() => {
-    openId();
+    opening();
     return untracked(source);
   }),
   saveAttachment,
