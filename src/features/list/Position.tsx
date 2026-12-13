@@ -1,10 +1,28 @@
 // "3 of 4,417" with the previous and next message, in the header while a
 // message is read in the list's place (no reading pane, or a narrow window).
-import { Text, View } from "nsh";
+import { Text, untracked, View } from "nsh";
 import { app } from "../../app/store";
 import { listSlots } from "../../app/listSlots";
 import { cx, TEXT, ToolButton } from "../../ui";
 import { listStore } from "./store";
+
+/** Next at the end of what is loaded: the next page, then its first message,
+ * if the person is still on the same one by then (one press, not two). */
+function nextAfterMore() {
+  const from = untracked(() => app.selectedId());
+  const length = untracked(() => listStore.messages().length);
+  listStore.loadMore();
+  let waited = 0;
+  const check = () => {
+    if (untracked(() => app.selectedId()) !== from) return;
+    if (untracked(() => listStore.messages().length) > length) {
+      listStore.moveCursor(1);
+      return;
+    }
+    if ((waited += 100) < 15000) setTimeout(check, 100);
+  };
+  setTimeout(check, 100);
+}
 
 /** "3 of 4,417" and the previous and next message, for a message read in the list's place. */
 export function ListPosition() {
@@ -19,10 +37,7 @@ export function ListPosition() {
         <ToolButton testID="list-previous" label="Previous message" icon="chevronLeft" iconOnly shortcut="k" disabled={at() <= 0} onPress={() => listStore.moveCursor(-1)} />
         <ToolButton testID="list-next" label="Next message" icon="chevronRight" iconOnly shortcut="j"
           disabled={at() >= list().length - 1 && !listStore.hasMore()}
-          onPress={() => {
-            if (at() >= list().length - 1) listStore.loadMore();
-            else listStore.moveCursor(1);
-          }} />
+          onPress={() => (at() >= list().length - 1 ? nextAfterMore() : listStore.moveCursor(1))} />
       </View>
     </If>
   );

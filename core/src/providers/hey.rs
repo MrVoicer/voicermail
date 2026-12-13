@@ -48,13 +48,23 @@ struct Query {
 }
 fn query(raw: &str) -> Result<Query, &'static str> {
     let raw = raw.trim();
-    let (kind, argument, unseen) = if raw == "drafts:" {
+    // The list's Unread filter appends "unseen" to any mailbox or label query.
+    let (kind, argument, unseen) = if raw == "drafts:" || raw.strip_prefix("drafts:").is_some_and(|rest| rest.trim().eq_ignore_ascii_case("unseen")) {
         ("drafts", "".into(), false)
     } else if let Some(label) = raw.strip_prefix("label:") {
-        if !number(label.trim()) {
+        let mut words = label.split_whitespace();
+        let id = words.next().unwrap_or("");
+        if !number(id) {
             return Err("Invalid HEY label");
         }
-        ("label", label.trim().into(), false)
+        let mut unseen = false;
+        for word in words {
+            if !word.eq_ignore_ascii_case("unseen") {
+                return Err("Invalid HEY label");
+            }
+            unseen = true;
+        }
+        ("label", id.into(), unseen)
     } else if let Some(search) = raw.strip_prefix("search:") {
         // CLI flag parsers can interpret positional strings beginning with '-'.
         if search.trim().starts_with('-') {
@@ -105,7 +115,7 @@ fn command(q: &Query, cursor: &str) -> Vec<String> {
         "search" => strings(&["search", &q.argument, "--json"]),
         _ => strings(&["box", &q.argument, "--json"]),
     };
-    if q.unseen && q.kind == "box" {
+    if q.unseen && (q.kind == "box" || q.kind == "label") {
         args.extend(strings(&["--limit", "100"]));
     }
     if !cursor.is_empty() {
@@ -610,6 +620,18 @@ mod tests {
         );
         assert!(read_resource("123:456", &json!({}), false).is_err());
         assert!(read_resource("draft:456", &json!([]), true).is_err());
+    }
+    #[test]
+    fn unread_filter_words_on_labels_and_drafts() {
+        let label = query("label:42 unseen").unwrap();
+        assert_eq!((label.kind.as_str(), label.argument.as_str(), label.unseen), ("label", "42", true));
+        assert_eq!(
+            command(&label, ""),
+            strings(&["label", "42", "--json", "--limit", "100"])
+        );
+        assert!(!query("label:42").unwrap().unseen);
+        assert!(query("label:42 --all").is_err());
+        assert_eq!(query("drafts: unseen").unwrap().kind, "drafts");
     }
     #[test]
     fn normal_pages_keep_cursor_and_unseen_scan_is_bounded() {

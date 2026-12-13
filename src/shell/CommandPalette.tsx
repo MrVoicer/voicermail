@@ -7,6 +7,7 @@ import { batch, effect, signal, Text, untracked, View } from "nsh";
 import type { MenuItem } from "nsh/desktop";
 import { closePalette, matchPalette, paletteItems, setPaletteSource, type PaletteItem } from "../keys/palette";
 import { runLive } from "../keys/router";
+import { app } from "../app/store";
 import { keyCaps } from "../keys/labels";
 import { PickerKeys } from "../features/mailbox/LabelMenu";
 import { cx, Dialog, FinderPanel, Input, Kbd, PickerRow, ScrollBox, TEXT } from "../ui";
@@ -29,12 +30,12 @@ export function paletteFromMenu(menu: readonly MenuItem[]): PaletteItem[] {
         continue;
       }
       const command = commandOf(item);
-      if (!command || LEFT_OUT.has(command.id)) continue;
+      if (!command || command.ids.some((id) => LEFT_OUT.has(id))) continue;
       out.push({
         label: String(action.label ?? "").replace(/…$/, ""),
         path: path.join(" › "),
         sequence: command.sequence,
-        run: () => runLive(command.id, command.sequence),
+        run: () => command.ids.some((id) => runLive(id, command.sequence)),
       });
     }
   };
@@ -42,11 +43,23 @@ export function paletteFromMenu(menu: readonly MenuItem[]): PaletteItem[] {
   return out;
 }
 
+/** The place a command was chosen for: if any of it changes before the
+ * command can run, it does not run (it would act on something else). */
+function context(): string {
+  return JSON.stringify([app.accountId(), app.mailbox(), app.query(), app.selectedId(), app.checked(), app.page()]);
+}
+
+let runToken = 0;
+
 /** Runs `item` once the finder's dialog has gone and the key is live again
- * where the person was (a frame or two). */
+ * where the person was (a frame or two); a newer choice, or a change of
+ * account, mailbox, selection or page in the meantime, drops it. */
 function runSoon(item: PaletteItem) {
+  const mine = ++runToken;
+  const at = untracked(context);
   let tries = 0;
   const attempt = () => {
+    if (mine !== runToken || untracked(context) !== at) return;
     if (item.run() || ++tries > 10) return;
     setTimeout(attempt, 30);
   };
@@ -102,6 +115,14 @@ export function CommandPalette() {
             onSubmit={() => choose(cursor())}
           />
         </FinderPanel>
+        {/* What the arrows reached, for screen readers (the field keeps the focus). */}
+        <View class="absolute w-px h-px overflow-hidden">
+          <Text testID="command-palette-announce" accessibilityLiveRegion="polite">
+            {matches().length === 0
+              ? "No command matches that"
+              : (matches()[cursor()]?.label ?? "") + ", " + (cursor() + 1) + " of " + matches().length}
+          </Text>
+        </View>
         <FinderPanel testID="command-palette-results" title="Commands" count={`${matches().length} / ${all().length}`} bodyClass="p-1">
           <ScrollBox maxHeight={340} class="gap-0.5">
             <Each of={matches()} key={(item) => item.path + "\u0000" + item.label + "\u0000" + item.sequence}>

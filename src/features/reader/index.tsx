@@ -19,6 +19,7 @@ import { openMovePicker } from "../mailbox";
 import * as Keys from "../../keys/keymap";
 import { dock } from "../../app/dock";
 import { listStore } from "../list/store";
+import { listSlots } from "../../app/listSlots";
 import { actionName } from "../../mail/listModel";
 import { mailboxes } from "../../mail/providers/registry";
 import * as Images from "../../mail/message/images";
@@ -435,7 +436,7 @@ function Message() {
                 summary={s()}
                 width={bodyWidth()}
                 note={(text) => app.setNotice(text)}
-                onStar={() => listStore.actSlot("star", [reader.id()])}
+                onStar={() => starOpen()}
                 onContinueDraft={() => reader.compose("draft")}
               />
             )}
@@ -493,6 +494,16 @@ function Message() {
     </View>
   );
 }
+
+/** Star or unstar the message on screen, from its own flags: along a
+ * conversation it can be a message the list has no row for. */
+function starOpen(): boolean {
+  const s = untracked(() => reader.summary());
+  const id = untracked(() => reader.id());
+  if (!s || id === "") return false;
+  return listStore.act(s.starred === true ? "unstar" : "star", [id]);
+}
+listSlots.setReaderStar(starOpen);
 
 export interface ReaderProps {
   /** Set when the reader stands alone in a one-column window (the shell's

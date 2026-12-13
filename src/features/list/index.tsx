@@ -12,6 +12,8 @@ import {
 import { hoveredId, listNow, listWidth, MessageRow, rowHeight, rowHeightOf } from "./Row";
 import { listStore } from "./store";
 import "./Position";
+import { listSlots } from "../../app/listSlots";
+import { keyContext } from "../../keys/router";
 
 const FILTERS: readonly SegmentOption<"all" | "unread">[] = [
   { value: "all", label: "All", tooltip: "Every message here · u" },
@@ -75,7 +77,7 @@ export function MessageList() {
   registerCommand("openReader", () => listStore.openCursor());
   registerCommand("archive", () => listStore.actSlot("archive"));
   registerCommand("trash", () => listStore.actSlot("trash"));
-  registerCommand("star", () => listStore.actSlot("star"));
+  registerCommand("star", () => (keyContext() === "reader" && listSlots.readerStar()) || listStore.actSlot("star"));
   registerCommand("markRead", () => listStore.act("markRead"));
   registerCommand("markUnread", () => listStore.act("markUnread"));
   registerCommand("toggleCheck", () => listStore.toggleCheck());

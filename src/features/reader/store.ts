@@ -8,6 +8,7 @@
 // `public.image` (the backend's public-host worker); every message shows its
 // pictures, and everything that reaches the body is data the backend prepared.
 import { batch, cleanup, computed, effect, openUrl, signal, untracked } from "nsh";
+import { dock } from "../../app/dock";
 import { Backend } from "omamail-native";
 import { app } from "../../app/store";
 import { call } from "../../backend/client";
@@ -25,7 +26,6 @@ import { sendMail, UnwritableAddress } from "../../mail/message/send";
 import { parse as parseMailto } from "../../mail/compose/mailto";
 import type { Summary } from "../../mail/listModel";
 import * as M from "../../mail/listModel";
-import { unifiedId } from "../../mail/unified";
 import type { EventSuggestion } from "../../mail/agent/events";
 import * as Html from "../../mail/message/html";
 import * as Images from "../../mail/message/images";
@@ -179,6 +179,14 @@ const summaryOf = computed<ReaderSummary | null>(() => {
   }
   merged.id = id;
   return merged as ReaderSummary;
+});
+
+// The dock's note of what the pane shows (compose docks an answer only under
+// its own message).
+effect(() => {
+  const id = openId();
+  const found = id === "" ? null : listStore.ownerOf(id);
+  untracked(() => dock.setShowing(found ? dock.key(found.accountId, found.sourceId) : ""));
 });
 
 /** Where the open message lives: the account and the id its provider uses. */
@@ -350,8 +358,19 @@ function prefetchEnabled(): boolean {
   return started;
 }
 
-async function prepareNeighbours(id: string) {
+/** The read being prepared now: one at a time across rounds, so a pause on
+ * each of several messages never stacks reads on a slow connection. */
+let preparingNow: Promise<void> = Promise.resolve();
+
+function prepareNeighbours(id: string): Promise<void> {
   const round = ++preparing;
+  const waitFor = preparingNow;
+  const run = waitFor.then(() => prepareRound(id, round));
+  preparingNow = run.catch(() => undefined);
+  return run;
+}
+
+async function prepareRound(id: string, round: number) {
   const list = untracked(() => listStore.messages());
   for (const delta of [1, -1]) {
     if (round !== preparing || untracked(() => openId()) !== id) return;
@@ -369,11 +388,13 @@ async function prepareNeighbours(id: string) {
       const resource = await call<any>("reader.open", {
         accountId: at.accountId, id: at.sourceId, requestId: requestPrefix + "-ahead-" + ++requestSerial, cacheOnly, now: Date.now(), options,
       }).catch(() => null);
+      // A read that ends after the person moved on is still a good copy to
+      // keep; the round itself stops here.
       if (resource && resource.nativeContent) {
         remember(at, true, resource);
         break;
       }
-      if (round !== preparing) return;
+      if (round !== preparing || untracked(() => openId()) !== id) return;
     }
   }
 }
@@ -421,25 +442,51 @@ function apply(resource: any, cached: boolean, allowedAtRead: boolean, mine: num
 /** Opening is reading: the open row goes read at once, on the click rather than
  * when the body arrives, and once, quietly (its own Undo is noise). */
 let readTimer: ReturnType<typeof setTimeout> | null = null;
+/** The message the timer runs for: one timer per opening, not per answer
+ * (the cache's and then the server's each call in). */
+let readTimerFor = "";
 
-/** Marks the open message read as Settings › Mark as read says: at once,
- * after two seconds still open, or never by itself. */
 function markOpenRead() {
-  if (readTimer) clearTimeout(readTimer);
-  readTimer = null;
   if (markedRead) return;
   const when = untracked(() => prefs.markRead());
-  if (when === "manual") return;
   const id = untracked(() => openId());
+  if (when === "manual" || id === "") {
+    stopReadTimer();
+    return;
+  }
   const mark = () => {
     readTimer = null;
-    if (markedRead || untracked(() => openId()) !== id) return;
+    readTimerFor = "";
+    // Checked again when it fires: still this message, still wanted.
+    if (markedRead || untracked(() => openId()) !== id || untracked(() => prefs.markRead()) === "manual") return;
     const row = untracked(() => listStore.rowFor(id));
     if (row && row.unread) markedRead = listStore.act("markRead", [id], { quiet: true, stay: true });
   };
-  if (when === "delay") readTimer = setTimeout(mark, 2000);
-  else mark();
+  if (when !== "delay") {
+    stopReadTimer();
+    mark();
+    return;
+  }
+  if (readTimer && readTimerFor === id) return;
+  stopReadTimer();
+  readTimerFor = id;
+  readTimer = setTimeout(mark, 2000);
 }
+
+function stopReadTimer() {
+  if (readTimer) clearTimeout(readTimer);
+  readTimer = null;
+  readTimerFor = "";
+}
+
+// Another message, or the setting turned to Manual, ends a waiting mark.
+effect(() => {
+  const id = openId();
+  const when = prefs.markRead();
+  untracked(() => {
+    if (readTimerFor !== "" && (readTimerFor !== id || when === "manual")) stopReadTimer();
+  });
+});
 
 /** Gmail describes the calendar part rather than sending it: one more read. */
 let draftsAskedFor = -1;
@@ -517,10 +564,32 @@ function renderSource() {
         return;
       }
       applyRendered(rendered(result.nativeRender));
-    }, () => {
+    }, (e) => {
       if (mine !== serial || rendering !== renderSerial) return;
-      note("Could not prepare this message for display");
+      // A copy kept here can outlive the backend's prepared entry (it keeps
+      // fewer): open the message again for a fresh one, with the same choices.
+      if (String((e as Error)?.message ?? e).includes("reader_source_expired")) reopenFresh(at, mine);
+      else note("Could not prepare this message for display");
     });
+}
+
+function reopenFresh(at: { accountId: string; sourceId: string }, mine: number) {
+  kept.delete(keptKey(at, true));
+  kept.delete(keptKey(at, false));
+  const options = readerOptions();
+  call<any>("reader.open", {
+    accountId: at.accountId, id: at.sourceId, requestId: requestPrefix + "-" + ++requestSerial, now: Date.now(), options,
+  }).then((resource) => {
+    if (mine !== serial) return;
+    if (!resource || !resource.nativeContent) {
+      note("Could not prepare this message for display");
+      return;
+    }
+    remember(at, options.allowRemoteImages, resource);
+    apply(resource, false, options.allowRemoteImages, mine);
+  }, () => {
+    if (mine === serial) note("Could not prepare this message for display");
+  });
 }
 
 // ------------------------------------------------------------------ remote images
@@ -1375,8 +1444,9 @@ const members = computed<string[]>(() => {
   const row = listStore.rowFor(app.selectedId());
   const block = M.blockOf(row?.thread);
   if (!row || !block || block.count < M.MINIMUM_MEMBERS) return [];
-  const account = String(row.accountId ?? "");
-  return block.memberIds.map((m) => (app.unified() && account !== "" ? unifiedId(account, m) : m));
+  // The unified list's rows already carry their members under the account
+  // (`composeThread`), so the ids are the reader's as they stand.
+  return block.memberIds.map(String);
 });
 
 /** "2 of 3": where the open message sits in its conversation; null when it

@@ -91,7 +91,7 @@ export function StatusBar(props: StatusBarProps) {
             testID="status-downloads"
             label="Go to the message whose attachments are saving"
             text={"Saving attachments · " + downloads.running()!.saved + " of " + downloads.running()!.ids.length}
-            onPress={() => app.select(downloads.running()!.readerId)}
+            onPress={() => downloads.goTo(downloads.running()!)}
           />
         </If>
         <If when={(report().activity ?? "") !== "" && !app.showPage()}>

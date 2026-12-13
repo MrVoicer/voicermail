@@ -36,11 +36,12 @@ const commandIds = new WeakMap<MenuItem, string[]>();
 /** The key each command item runs as (the palette runs it the same way). */
 const commandKeys = new WeakMap<MenuItem, string>();
 
-/** The binding and key sequence a command item runs, or null for a role or a link. */
-export function commandOf(item: MenuItem): { id: string; sequence: string } | null {
+/** The bindings (one, or two sharing a key in different places, as zoom)
+ * and key sequence a command item runs, or null for a role or a link. */
+export function commandOf(item: MenuItem): { ids: string[]; sequence: string } | null {
   const ids = commandIds.get(item);
   const sequence = commandKeys.get(item);
-  return ids && ids.length === 1 && sequence ? { id: ids[0], sequence } : null;
+  return ids && ids.length > 0 && sequence ? { ids: [...ids], sequence } : null;
 }
 
 /** The binding ids `item` runs (none for a role or a link). */
@@ -87,6 +88,7 @@ function either(label: string, ids: [string, string], sequence: string): Action 
     onSelect: () => void (runLive(ids[0], sequence) || runLive(ids[1], sequence)),
   };
   commandIds.set(item, [...ids]);
+  commandKeys.set(item, sequence);
   return item;
 }
 

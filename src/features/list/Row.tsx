@@ -41,12 +41,12 @@ export function attachmentsOf(row: Summary): { count: number; files: { filename:
   return { count, files };
 }
 
-/** A message row's height (ListRow's `fixedHeight`, scaled with the base size):
- * one pitch for every row (a row without a preview keeps its line, empty),
- * and a chip line more for a message with attachments. Known from the row's
- * content, so the cursor's reveal needs no measuring. */
+/** A message row's height (ListRow's `fixedHeight`, scaled with the base size),
+ * from what the row draws: the preview line only when there is a preview, a
+ * chip line for a message with attachments, and its date heading. Known from
+ * the row's content, so the cursor's reveal needs no measuring. */
 export const rowHeightOf = (row: Summary, index = -1, list: readonly Summary[] = []): number =>
-  (compactRows() ? listRowHeight(true, false, true) : listRowHeight(true, attachmentsOf(row).count > 0)) +
+  (compactRows() ? listRowHeight(true, false, true) : listRowHeight(String(row.snippet || "") !== "", attachmentsOf(row).count > 0)) +
   (index >= 0 && headingAt(list, index) !== "" ? scaled(HEADING_PT) : 0);
 
 // ------------------------------------------------------------------ date headings

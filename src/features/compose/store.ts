@@ -105,8 +105,14 @@ const windowedSignal = signal(false);
  * the person asked for the whole page (`expanded`). */
 const expandedSignal = signal(false);
 const dockRoomSignal = signal(false);
-const dockedSignal = computed(() =>
-  ["reply", "replyAll", "forward"].includes(draftSignal().mode) && !windowedSignal() && !expandedSignal() && dockRoomSignal());
+// Only under the message it answers: with nothing open, or another message
+// open, the answer takes the page rather than sit under the wrong mail.
+const dockedSignal = computed(() => {
+  const d = draftSignal();
+  if (!["reply", "replyAll", "forward"].includes(d.mode) || windowedSignal() || expandedSignal() || !dockRoomSignal()) return false;
+  const source = d.mode === "forward" ? d.forwardSourceId : d.replyMessageId;
+  return dock.showing() !== "" && dock.showing() === dock.key(d.accountId, String(source ?? ""));
+});
 effect(() => {
   const on = dockedSignal();
   untracked(() => dock.setDocked(on));

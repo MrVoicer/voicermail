@@ -79,10 +79,14 @@ pub(super) fn filter(query: &str, roles: &Value) -> Result<Value, &'static str> 
         return Err("jmap_missing_mailbox");
     }
     let mut filter = json!({"inMailbox":id});
-    match words.next().unwrap_or("").to_lowercase().as_str() {
-        "unseen" => filter["notKeyword"] = json!("$seen"),
-        "flagged" => filter["hasKeyword"] = json!("$flagged"),
-        _ => {}
+    // "inbox flagged unseen": the list's Unread filter adds a word to a
+    // mailbox's own, and both apply.
+    for word in words {
+        match word.to_lowercase().as_str() {
+            "unseen" => filter["notKeyword"] = json!("$seen"),
+            "flagged" => filter["hasKeyword"] = json!("$flagged"),
+            _ => {}
+        }
     }
     Ok(filter)
 }
@@ -179,6 +183,11 @@ mod tests {
         assert_eq!(
             filter("role:inbox unseen", &roles).unwrap(),
             json!({"inMailbox":"I","notKeyword":"$seen"})
+        );
+        // Starred with the list's Unread filter: both words apply.
+        assert_eq!(
+            filter("role:inbox flagged unseen", &roles).unwrap(),
+            json!({"inMailbox":"I","hasKeyword":"$flagged","notKeyword":"$seen"})
         );
         assert!(filter("role:archive", &roles).is_err());
         assert_eq!(

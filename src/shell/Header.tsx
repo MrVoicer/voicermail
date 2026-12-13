@@ -179,7 +179,7 @@ const PANE_ICON = { right: "paneRight", below: "paneBelow", off: "paneOff" } as 
 /** Where the message reads (the Reading pane setting), from the header. */
 function ReadingPaneMenu() {
   return (
-    <MenuButton testID="reading-pane" label={"Layout: " + PANE_LABEL[prefs.readingPane()] + ", " + DENSITY_LABEL[prefs.listDensity()].split(":")[0].toLowerCase() + " list"} icon={PANE_ICON[prefs.readingPane()]} iconOnly align="end">
+    <MenuButton testID="reading-pane" label={"Layout: " + PANE_LABEL[prefs.readingPane()] + ", " + (prefs.readingPane() === "off" ? "one-line" : DENSITY_LABEL[prefs.listDensity()].split(":")[0].toLowerCase()) + " list"} icon={PANE_ICON[prefs.readingPane()]} iconOnly align="end">
       <MenuLabel label="Reading pane" />
       <Each of={[...READING_PANES]} key={(p) => p}>
         {(pane) => (
