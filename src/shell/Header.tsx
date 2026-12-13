@@ -5,7 +5,8 @@
 import { cleanup, signal, Text, View, type JSX } from "nsh";
 import { app } from "../app/store";
 import { hasCommand, keyReport, runCommand } from "../keys/commands";
-import { Button, cx, LINE, scaled, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
+import { Button, cx, LINE, MenuButton, MenuItem, MenuLabel, scaled, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
+import { prefs, READING_PANES, type ReadingPane } from "../app/prefs";
 import { AppMenu } from "./AppMenu";
 import type { Mode } from "./layout";
 import { releaseSearchFocus, SearchBar } from "./SearchBar";
@@ -96,7 +97,7 @@ export function Header(props: HeaderProps) {
           {/* One column with a message open: the way back to the list takes
               the menu's place, instead of a bar of its own over the reader. */}
           <If
-            when={props.mode === "compact" && app.readerOpen() && !app.showPage() && !app.calendarVisible()}
+            when={(props.mode === "compact" || prefs.readingPane() === "off") && app.readerOpen() && !app.showPage() && !app.calendarVisible()}
             else={
               <ReleasesSearch>
                 <AppMenu canQuit={props.canQuit} onQuit={props.onQuit} />
@@ -134,6 +135,13 @@ export function Header(props: HeaderProps) {
                 onPress={() => runCommand("refresh")}
               />
             </ReleasesSearch>
+            {/* The reading pane, as Gmail's split menu: only where there is
+                room for two panes (a narrow window is always one at a time). */}
+            <If when={wide() && !app.calendarVisible()}>
+              <ReleasesSearch>
+                <ReadingPaneMenu />
+              </ReleasesSearch>
+            </If>
             <ReleasesSearch>
               <Button
                 label="Compose"
@@ -155,5 +163,28 @@ export function Header(props: HeaderProps) {
       </View>
     </TitleBar>
     </View>
+  );
+}
+
+export const PANE_LABEL: Record<ReadingPane, string> = { right: "Reader on the right", below: "Reader below", off: "No reader pane" };
+const PANE_ICON = { right: "paneRight", below: "paneBelow", off: "paneOff" } as const;
+
+/** Where the message reads (the Reading pane setting), from the header. */
+function ReadingPaneMenu() {
+  return (
+    <MenuButton testID="reading-pane" label={"Reading pane: " + PANE_LABEL[prefs.readingPane()]} icon={PANE_ICON[prefs.readingPane()]} iconOnly align="end">
+      <MenuLabel label="Reading pane" />
+      <Each of={[...READING_PANES]} key={(p) => p}>
+        {(pane) => (
+          <MenuItem
+            testID={"reading-pane-" + pane()}
+            label={PANE_LABEL[pane()]}
+            checked={prefs.readingPane() === pane()}
+            closeOnSelect
+            onSelect={() => prefs.setReadingPane(pane())}
+          />
+        )}
+      </Each>
+    </MenuButton>
   );
 }

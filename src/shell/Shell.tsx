@@ -25,7 +25,7 @@ import { ConfirmHost, cx, DURATION, FILL, SplitPane, SplitPanel, Toaster, touchU
 import { Header } from "./Header";
 import { EdgeSwipeBack, mailboxTitle, MobileNavBar, MobileToolbar } from "./MobileNav";
 import { migrateLegacyMailClient, startLaunchLinks } from "./launch";
-import { bodyFor, LIST, listWidthFor, modeFor, SIDEBAR, sidebarVisible, sidebarWidthFor, type BodyState } from "./layout";
+import { bodyFor, LIST, listHeightFor, listWidthFor, modeFor, SIDEBAR, sidebarVisible, sidebarWidthFor, type BodyState } from "./layout";
 import { useMenuBar } from "./menuBar";
 import { animateNextLayout } from "./motion";
 import { ShortcutHelp } from "./ShortcutHelp";
@@ -226,27 +226,41 @@ export function Shell(props: ShellProps) {
 const SAFE_AREA =
   "pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]";
 
-/** The list and the reader: side by side with a stored split, or in compact
- * mode one at a time. On a phone the navigation bar holds Back and the
- * mailboxes sheet, so the list has no tabs and the reader no Back bar. */
+/** The list and the reader, as the Reading pane setting has them: side by
+ * side ("right"), the reader under the list ("below"), or one at a time
+ * ("off", as compact mode always is). Each split keeps its own dragged size.
+ * On a phone the navigation bar holds Back and the mailboxes sheet, so the
+ * list has no tabs and the reader no Back bar. */
 function MailPanes(props: { compact: boolean; phone: boolean }) {
   const width = signal(0);
-  const listShown = () => !(props.compact && app.readerOpen());
-  const readerShown = () => !props.compact || app.readerOpen();
+  const height = signal(0);
+  const single = () => props.compact || prefs.readingPane() === "off";
+  const below = () => !single() && prefs.readingPane() === "below";
+  const listShown = () => !(single() && app.readerOpen());
+  const readerShown = () => !single() || app.readerOpen();
+  const listSize = () => single() ? null
+    : below() ? listHeightFor(prefs.listHeight(), height(), uiScale())
+    : listWidthFor(prefs.listWidth(), width(), uiScale());
   return (
-    <View class="flex-1" onLayout={(e) => width.set(e.bounds.size.width)}>
+    <View class="flex-1" onLayout={(e) => {
+      width.set(e.bounds.size.width);
+      height.set(e.bounds.size.height);
+    }}>
       <SplitPane
-        label="Message list width"
-        disabled={props.compact}
+        label={below() ? "Message list height" : "Message list width"}
+        axis={below() ? "vertical" : "horizontal"}
+        disabled={single()}
         onResize={(sizes) => {
-          if (!props.compact && sizes.length > 1) prefs.setListWidth(sizes[0]);
+          if (single() || sizes.length < 2) return;
+          if (below()) prefs.setListHeight(sizes[0]);
+          else prefs.setListWidth(sizes[0]);
         }}
-        onReset={() => prefs.setListWidth(0)}
+        onReset={() => (below() ? prefs.setListHeight(0) : prefs.setListWidth(0))}
       >
         <SplitPanel
           testID="list-pane"
           visible={listShown()}
-          size={props.compact ? null : listWidthFor(prefs.listWidth(), width(), uiScale())}
+          size={listSize()}
           minSize={LIST.min * uiScale()}
         >
           <View class="flex-1">

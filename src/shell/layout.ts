@@ -41,6 +41,13 @@ export function listWidthFor(stored: number, available: number, scale = 1): numb
   return Math.max(LIST.min * scale, Math.min(available - LIST.readerMin * scale, wanted));
 }
 
+/** The list's height with the reader below it: the stored one, else 40% of
+ * the room, always leaving the reader its minimum. */
+export function listHeightFor(stored: number, available: number, scale = 1): number {
+  const wanted = stored > 0 ? stored : Math.round(available * 0.4);
+  return Math.max(LIST.min * scale, Math.min(available - LIST.readerMin * scale, wanted));
+}
+
 /** Which body the window shows. */
 export type Body = "page" | "compose" | "calendar" | "list" | "reader" | "split";
 

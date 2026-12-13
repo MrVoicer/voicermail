@@ -19,12 +19,19 @@ const WRITE_DELAY_MS = 300;
 const LEGACY_READER_KEY = "omamail.reader";
 const LEGACY_FOLDERS_KEY = "mailbox.collapsedFolders";
 
+export const READING_PANES = ["right", "below", "off"] as const;
+export type ReadingPane = (typeof READING_PANES)[number];
+
 export interface WindowPrefs {
   /** The sidebar folded to its rail. */
   sidebarCollapsed: boolean;
   /** Dragged pane widths in points; 0 is "never dragged", each pane's default. */
   sidebarWidth: number;
   listWidth: number;
+  /** The list's dragged height with the reader below it; 0 is the default. */
+  listHeight: number;
+  /** Where the message reads: beside the list, below it, or in place of it. */
+  readingPane: ReadingPane;
   /** Label paths folded shut in the rail ("Archive", "Work/Clients"). */
   collapsedFolders: string[];
   /** The message body's zoom, 1 the default. */
@@ -42,6 +49,8 @@ export const WINDOW_DEFAULTS: Readonly<WindowPrefs> = {
   sidebarCollapsed: false,
   sidebarWidth: 0,
   listWidth: 0,
+  listHeight: 0,
+  readingPane: "right",
   collapsedFolders: [],
   bodyZoom: 1,
   bodyMode: "reader",
@@ -95,6 +104,8 @@ export function windowPrefs(raw: unknown): WindowPrefs {
     sidebarCollapsed: data.sidebarCollapsed === true,
     sidebarWidth: paneWidth(data.sidebarWidth),
     listWidth: paneWidth(data.listWidth),
+    listHeight: paneWidth(data.listHeight),
+    readingPane: (READING_PANES as readonly unknown[]).includes(data.readingPane) ? (data.readingPane as ReadingPane) : "right",
     collapsedFolders: stringList(data.collapsedFolders),
     bodyZoom: clampZoom(data.bodyZoom),
     bodyMode: bodyModeOf(data.bodyMode, legacy),
@@ -273,6 +284,8 @@ export const prefs = {
   sidebarCollapsed: read("sidebarCollapsed"),
   sidebarWidth: read("sidebarWidth"),
   listWidth: read("listWidth"),
+  listHeight: read("listHeight"),
+  readingPane: read("readingPane"),
   collapsedFolders: read("collapsedFolders"),
   bodyZoom: read("bodyZoom"),
   bodyMode: read("bodyMode"),
@@ -288,9 +301,15 @@ export const prefs = {
   setListWidth(width: number) {
     patch({ listWidth: width });
   },
+  setListHeight(height: number) {
+    patch({ listHeight: height });
+  },
+  setReadingPane(pane: ReadingPane) {
+    patch({ readingPane: pane });
+  },
   /** Back to the proportional defaults. */
   resetWidths() {
-    patch({ sidebarWidth: 0, listWidth: 0 });
+    patch({ sidebarWidth: 0, listWidth: 0, listHeight: 0 });
   },
   setCollapsedFolders(paths: string[]) {
     patch({ collapsedFolders: stringList(paths) });

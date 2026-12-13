@@ -30,6 +30,8 @@ export const icons = {
   addEvent: L.CalendarPlus, week: L.CalendarDays, decline: L.CircleX, grip: L.GripVertical,
   move: L.Move, block: L.Ban, unsubscribe: L.BellOff,
   printer: L.Printer, code: L.Code, text: L.FileText,
+  // The reading pane: beside the list, below it, or none.
+  paneRight: L.Columns2, paneBelow: L.Rows2, paneOff: L.RectangleHorizontal,
   // Compose (compose agent): a draft in a window of its own.
   window: L.AppWindow,
   // List (list agent): the starred state.

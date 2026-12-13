@@ -4,6 +4,7 @@
 import { appInfo, cleanup, signal, Text, View } from "nsh";
 import { MailClient } from "omamail-native";
 import { app } from "../../app/store";
+import { prefs, type ReadingPane } from "../../app/prefs";
 import { AGENTS } from "../../mail/agent/options";
 import * as Google from "../../mail/providers/google";
 import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast, scaled, actionInset } from "../../ui";
@@ -150,6 +151,18 @@ export function ReadingSection() {
   const zoomPercent = () => Math.round(settings.bodyZoom() * 100);
   return (
     <View>
+      <SettingRow
+        title="Reading pane"
+        description="Where a message opens: beside the list, below it, or in its place."
+        testID="settings-reading-pane"
+      >
+        <SegmentedControl
+          label="Reading pane"
+          options={[{ value: "right", label: "Right" }, { value: "below", label: "Below" }, { value: "off", label: "Off" }]}
+          value={prefs.readingPane()}
+          onChange={(value) => prefs.setReadingPane(value as ReadingPane)}
+        />
+      </SettingRow>
       <SettingRow
         title="Show messages as"
         description="Reader simplifies a message; Original keeps the sender's layout."
