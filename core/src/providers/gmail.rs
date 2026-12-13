@@ -64,6 +64,9 @@ struct AccountSession {
     valid: AtomicBool,
     token: tokio::sync::Mutex<Option<Arc<Token>>>,
     quota: tokio::sync::Mutex<Quota>,
+    /// Attachments named by a full read, by message id, for list rows: a
+    /// message's files never change, so each is read once a session.
+    files: std::sync::Mutex<HashMap<String, Value>>,
     /// Every quota unit booked, so tests can check what a call was charged.
     #[cfg(test)]
     charged: std::sync::atomic::AtomicU64,
@@ -78,6 +81,7 @@ impl AccountSession {
                 units: QUOTA_BURST,
                 refilled: tokio::time::Instant::now(),
             }),
+            files: std::sync::Mutex::default(),
             #[cfg(test)]
             charged: std::sync::atomic::AtomicU64::new(0),
         }
@@ -406,10 +410,91 @@ impl Session {
                 rows.push(row);
             }
         }
+        self.name_files(&session, account, &mut rows, now).await;
         Ok(json!({
             "threads": rows,
             "nextPageToken": answer["nextPageToken"].as_str().unwrap_or(""),
             "resultSizeEstimate": answer["resultSizeEstimate"].as_u64().unwrap_or(0),
+        }))
+    }
+
+    /// Attachments for the page's conversations that have some
+    /// (`attachmentProbe`, which never leaves the core): names already read
+    /// this session, else up to `FILES_PER_PAGE` full reads; a conversation
+    /// still unnamed keeps `hasAttachments`, a bare paperclip. A failed read
+    /// leaves its row as it was: names are a nicety, never the page's error.
+    async fn name_files(&self, session: &AccountSession, account: &str, rows: &mut [Value], now: i64) {
+        use futures_util::StreamExt;
+        let mut wanted: Vec<(usize, String)> = Vec::new();
+        for (index, row) in rows.iter_mut().enumerate() {
+            let Some(probe) = row
+                .as_object_mut()
+                .and_then(|o| o.remove("attachmentProbe"))
+                .and_then(|v| v.as_str().map(str::to_owned))
+            else {
+                continue;
+            };
+            if row["attachmentCount"].as_u64().unwrap_or(0) > 0 {
+                continue;
+            }
+            let known = session.files.lock().ok().and_then(|f| f.get(&probe).cloned());
+            match known {
+                Some(files) => apply_files(row, &files),
+                None => {
+                    row["hasAttachments"] = json!(true);
+                    if wanted.len() < threads::FILES_PER_PAGE
+                        && gmail_http::validate_path_part(&probe).is_ok()
+                    {
+                        wanted.push((index, probe));
+                    }
+                }
+            }
+        }
+        let reads = wanted.into_iter().map(|(index, id)| async move {
+            (index, id.clone(), self.message_files(session, account, &id, now).await)
+        });
+        let read: Vec<_> = futures_util::stream::iter(reads)
+            .buffer_unordered(threads::CONCURRENCY)
+            .collect()
+            .await;
+        for (index, id, files) in read {
+            let Ok(files) = files else { continue };
+            if let Ok(mut cache) = session.files.lock() {
+                if cache.len() >= 5000 {
+                    cache.clear();
+                }
+                cache.insert(id, files.clone());
+            }
+            apply_files(&mut rows[index], &files);
+        }
+    }
+
+    /// One message read in full for its attachments: `{attachmentCount, attachments}`.
+    async fn message_files(
+        &self,
+        session: &AccountSession,
+        account: &str,
+        id: &str,
+        now: i64,
+    ) -> Result<Value, &'static str> {
+        session.pace(threads::FULL_GET_COST).await?;
+        let path = ["messages", id];
+        let full = [("format".to_owned(), "full".to_owned())];
+        let full = &full;
+        let message = self
+            .get_with(
+                account,
+                || refresh_grant(account.to_owned()),
+                |token| async move { gmail_http::get(&path, full, &token).await },
+            )
+            .await?;
+        if message["id"].as_str() != Some(id) {
+            return Err("gmail_invalid_response");
+        }
+        let summary = crate::message::content::summarize(&message, now)?;
+        Ok(json!({
+            "attachmentCount": summary["attachmentCount"].as_u64().unwrap_or(0),
+            "attachments": summary["attachments"].as_array().cloned().unwrap_or_default(),
         }))
     }
 
@@ -677,4 +762,12 @@ impl Session {
             json!({"ids":ids,"threadIds":threads,"nextPageToken":answer["nextPageToken"].as_str().unwrap_or(""),"estimate":answer["resultSizeEstimate"].as_u64().unwrap_or(0)}),
         )
     }
+}
+
+/// A conversation row takes the attachments a full read named.
+fn apply_files(row: &mut Value, files: &Value) {
+    let count = files["attachmentCount"].as_u64().unwrap_or(0);
+    row["attachmentCount"] = json!(count);
+    row["attachments"] = files["attachments"].clone();
+    row["hasAttachments"] = json!(count > 0);
 }

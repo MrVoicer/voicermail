@@ -684,7 +684,9 @@ export function ListRow(props: ListRowProps) {
           </View>
           <If when={props.detail}>
             <View class="flex-row items-center gap-2">
-              <Text class={cx(TYPE.sm, "flex-1 min-w-0 line-clamp-1", props.selected ? SELECTED_CAPTION : "text-text-faint")}>{props.detail}</Text>
+              {/* Inter opens up at 12pt (its small-size spacing); a hair of negative
+                  tracking keeps the preview as close-set as the subject above it. */}
+              <Text class={cx(TYPE.sm, "tracking-[-0.01em] flex-1 min-w-0 line-clamp-1", props.selected ? SELECTED_CAPTION : "text-text-faint")}>{props.detail}</Text>
               {props.detailTrail}
             </View>
           </If>

@@ -501,3 +501,28 @@ mod http {
         }
     }
 }
+
+#[test]
+fn a_mixed_member_is_the_conversations_attachment_probe() {
+    use super::{conversation, mixed};
+    let plain = serde_json::json!({"payload": {"mimeType": "multipart/alternative"}});
+    let by_type = serde_json::json!({"payload": {"mimeType": "multipart/mixed"}});
+    let by_header = serde_json::json!({"payload": {"headers": [
+        {"name": "Content-Type", "value": "Multipart/Mixed; boundary=x"}]}});
+    assert!(!mixed(&plain));
+    assert!(mixed(&by_type));
+    assert!(mixed(&by_header));
+    let member = |id: &str, date: &str, mime: &str| serde_json::json!({
+        "id": id, "threadId": "t", "internalDate": date, "labelIds": ["INBOX"],
+        "payload": {"mimeType": mime, "headers": [
+            {"name": "From", "value": "Ada <ada@example.com>"},
+            {"name": "Subject", "value": "Notes"}]}});
+    let thread = serde_json::json!({"id": "t", "messages": [
+        member("m1", "1000", "multipart/mixed"),
+        member("m2", "2000", "multipart/alternative")]});
+    let row = conversation(&thread, (false, false), 3000).unwrap().unwrap();
+    assert_eq!(row["attachmentProbe"], "m1");
+    let none = serde_json::json!({"id": "t", "messages": [member("m2", "2000", "text/plain")]});
+    let row = conversation(&none, (false, false), 3000).unwrap().unwrap();
+    assert!(row.get("attachmentProbe").is_none());
+}

@@ -21,7 +21,36 @@ pub(super) const METADATA_HEADERS: &[&str] = &[
     "Message-ID",
     "In-Reply-To",
     "References",
+    "Content-Type",
 ];
+
+/// Messages per page read in full for their attachments' names (each
+/// `messages.get` with `format=full` costs [`FULL_GET_COST`]); the rest of a
+/// page's conversations with attachments show a bare paperclip until a later
+/// page load names them. Names are kept for the session, so each message is
+/// read once.
+pub(super) const FILES_PER_PAGE: usize = 6;
+
+/// Quota units for `messages.get` with `format=full`.
+pub(super) const FULL_GET_COST: u32 = 60;
+
+/// Whether a metadata answer's message is `multipart/mixed`: what a message
+/// with attachments is (Gmail's metadata carries the top-level type, never
+/// the parts). Some mixed messages hold only inline parts; the full read
+/// that names the files settles it.
+pub(super) fn mixed(message: &Value) -> bool {
+    let payload = &message["payload"];
+    let top = text(&payload["mimeType"]);
+    let header = payload["headers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|h| text(&h["name"]).eq_ignore_ascii_case("content-type"))
+        .map_or("", |h| text(&h["value"]));
+    [top, header]
+        .iter()
+        .any(|t| t.trim().to_ascii_lowercase().starts_with("multipart/mixed"))
+}
 
 /// `threads.get` calls in flight per account for one page.
 pub(super) const CONCURRENCY: usize = 4;
@@ -143,6 +172,8 @@ pub(super) fn conversation(
     let mut representative: Option<&Value> = None;
     let mut newest_draft: Option<&Value> = None;
     let (mut unread, mut flagged) = (false, false);
+    // The newest member with attachments, for the page to name them.
+    let mut probe: Option<Value> = None;
     for (_, message) in &ordered {
         let tags = labels(message);
         if (tags.contains(&"TRASH") && !trash) || (tags.contains(&"SPAM") && !spam) {
@@ -175,6 +206,9 @@ pub(super) fn conversation(
                     .push(json!({"name": name, "email": text(&row["from"]["email"]).trim()})),
             }
         }
+        if mixed(message) {
+            probe = Some(row["id"].clone());
+        }
         member_ids.push(row["id"].clone());
         members.push(row);
         representative = Some(message);
@@ -202,6 +236,9 @@ pub(super) fn conversation(
     summary["unread"] = json!(summary["unread"] == true || unread);
     summary["starred"] = json!(summary["starred"] == true || flagged);
     summary["thread"] = block;
+    if let Some(probe) = probe {
+        summary["attachmentProbe"] = probe;
+    }
     Ok(Some(summary))
 }
 

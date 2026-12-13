@@ -30,14 +30,16 @@ export const compactRows = (): boolean => !touchUI() && (prefs.listDensity() ===
 
 /** What the core knows of a message's attachments: a count, and up to
  * three names. */
-export function attachmentsOf(row: Summary): { count: number; files: { filename: string; mimeType: string }[] } {
-  const raw = row as unknown as { attachmentCount?: unknown; attachments?: unknown };
+export function attachmentsOf(row: Summary): { count: number; files: { filename: string; mimeType: string }[]; unnamed?: boolean } {
+  const raw = row as unknown as { attachmentCount?: unknown; attachments?: unknown; hasAttachments?: unknown };
   const files = Array.isArray(raw.attachments)
     ? raw.attachments
         .map((f: any) => ({ filename: String(f?.filename ?? "").trim(), mimeType: String(f?.mimeType ?? "") }))
         .filter((f) => f.filename !== "")
     : [];
   const count = Math.max(files.length, Math.floor(Number(raw.attachmentCount ?? 0)) || 0);
+  // Gmail: known to have attachments, not yet how many (a bare paperclip).
+  if (count === 0 && raw.hasAttachments === true) return { count: 1, files, unnamed: true };
   return { count, files };
 }
 
@@ -162,8 +164,8 @@ function MessageRowBody(props: MessageRowProps) {
   // counts them.
   const chips = () => (
     <View testID={"message-row-" + props.index() + "-attachments"} class="flex-row items-center gap-1.5 flex-1 min-w-0"
-      accessibilityLabel={files().count === 1 ? "1 attachment" : files().count + " attachments"}>
-      <If when={files().files.length > 0} else={<Chip icon="attachment" text={files().count === 1 ? "1 attachment" : files().count + " attachments"} />}>
+      accessibilityLabel={files().unnamed ? "Attachments" : files().count === 1 ? "1 attachment" : files().count + " attachments"}>
+      <If when={files().files.length > 0} else={<Chip icon="attachment" text={files().unnamed ? "Attachments" : files().count === 1 ? "1 attachment" : files().count + " attachments"} />}>
         {files().files.slice(0, 2).map((f) => <Chip icon={fileIcon(f.mimeType)} text={M.middleEllipsis(f.filename, 22)} maxWidth={scaled(180)} />)}
         <If when={files().count > Math.min(2, files().files.length)}>
           <Chip fixed text={"+" + (files().count - Math.min(2, files().files.length))} />
