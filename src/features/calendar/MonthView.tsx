@@ -280,7 +280,7 @@ function MonthChip(props: { event: CalendarEvent; narrow: boolean; onDragStart: 
         "border-transparent", selected() ? tone().fillSelected : tone().fill,
         "focus-visible:border-primary")}
     >
-      <View class={cx("w-[3px] self-stretch", tone().bar)} />
+      <View class={cx("w-[3px] self-stretch my-[3px] ml-[3px] rounded-full", tone().bar)} />
       {/* The time in mono; narrow, after the title, which matters more there. */}
       <If when={time() !== "" && !props.narrow}>
         <Text class={cx(TYPE.sm, TEXT.figures, "text-text-secondary")}>{time()}</Text>
@@ -324,7 +324,7 @@ function SpanBar(props: {
         "border-transparent", selected() ? tone().fillSelected : tone().fill,
         "focus-visible:border-primary")}
     >
-      <View class={cx("w-[3px] self-stretch", props.segment.continuesBefore ? "" : tone().bar)} />
+      <View class={cx("w-[3px] self-stretch my-[3px] ml-[3px] rounded-full", props.segment.continuesBefore ? "" : tone().bar)} />
       <If when={props.segment.continuesBefore}>
         <Icon name="chevronLeft" size={10} label="Continues from the week before" class="text-text-secondary" />
       </If>

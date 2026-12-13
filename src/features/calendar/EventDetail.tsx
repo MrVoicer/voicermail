@@ -107,7 +107,7 @@ export function EventDetail() {
       <Scroll class="flex-1" contentClass="gap-4 p-4">
         <View selectable class="gap-5">
         <View class="flex-row gap-2.5">
-          <View class={cx("w-[3px] self-stretch", tone().bar)} />
+          <View class={cx("w-[3px] self-stretch rounded-full", tone().bar)} />
           <View class="flex-1 gap-1">
             <Text testID="event-title-text" role="header" class={cx(sizedBox("text-base", "text", 16), "text-bright font-semibold")}>
               {eventTitle(event())}

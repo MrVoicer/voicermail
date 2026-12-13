@@ -53,6 +53,10 @@ export function OverlayPanel(props: OverlayPanelProps) {
   let offset = 0;
   let viewport = 0;
   let content = 0;
+  // More below the fold: the content's foot fades out, so a cut row reads
+  // as "scrolls", not as clipped.
+  const more = signal(false);
+  const measure = () => more.set(content - viewport - offset > 2);
   const scrollKey = (e: KeyEvent) => {
     const page = Math.max(scaled(40), viewport - scaled(40));
     const line = scaled(40);
@@ -86,7 +90,7 @@ export function OverlayPanel(props: OverlayPanelProps) {
       popupStyle={{ height: height() }}
       onOpen={() => scroll?.focus()}
     >
-      <View class="flex-1 min-h-0">
+      <View class="flex-1 min-h-0 relative">
         <View class={cx("flex-row items-center gap-2 px-6 py-3 border-b", LINE.divider)}>
           <Text role="header" class={cx(TEXT.title, "flex-1 line-clamp-1")}>
             {props.title}
@@ -114,9 +118,13 @@ export function OverlayPanel(props: OverlayPanelProps) {
             offset = e.offset.y;
             viewport = e.size.height;
             content = e.contentSize.height;
+            measure();
             props.onScroll?.(e);
           }}
-          onLayout={(e) => (viewport = e.bounds.size.height)}
+          onLayout={(e) => {
+            viewport = e.bounds.size.height;
+            measure();
+          }}
           onKeyDown={scrollKey}
           focusable
           accessibilityLabel={props.title}
@@ -125,10 +133,24 @@ export function OverlayPanel(props: OverlayPanelProps) {
           // body after it opens reads as a selection.
           class="flex-1 min-h-0"
         >
-          <View class={cx("px-6 py-4")} onLayout={(e) => (content = e.bounds.size.height)}>
+          <View class={cx("px-6 py-4")} onLayout={(e) => {
+            content = e.bounds.size.height;
+            measure();
+          }}>
             {props.children}
           </View>
         </Scroll>
+        {/* The fade: stepped bands of the panel's own fill (no gradients
+            here), over the content's last line while more lies below. */}
+        <If when={more()}>
+          <View testID={props.testID ? `${props.testID}-more` : undefined}
+            class="pointer-events-none absolute left-0 right-0 bottom-0" style={{ height: scaled(40) }}>
+            <View class="flex-1 bg-surface/20" />
+            <View class="flex-1 bg-surface/40" />
+            <View class="flex-1 bg-surface/60" />
+            <View class="flex-1 bg-surface/80" />
+          </View>
+        </If>
       </View>
     </BaseSheet>
   );

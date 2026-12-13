@@ -507,14 +507,17 @@ function AllDayBar(props: { segment: SpanSegment; columnWidth: number }) {
       tooltip={eventTitle(event()) + "\n" + rangeLabel(event())}
       onPress={() => view.activateEvent(event())}
       style={{ position: "absolute", top: 4 + props.segment.lane * ALL_DAY_ROW(), height: ALL_DAY_ROW() - 3,
-        left: props.segment.startColumn * props.columnWidth + 2,
+        // On the timed cards' edge (their column's rule takes a point).
+        left: props.segment.startColumn * props.columnWidth + 3,
         width: Math.max(0, (props.segment.endColumn - props.segment.startColumn + 1) * props.columnWidth - 6),
         cursor: "pointer" }}
       class={cx("flex-row items-center gap-1 rounded-(--radius) overflow-hidden border", CLASS.wash,
         "border-transparent", selected() ? tone().fillSelected : tone().fill,
         "focus-visible:border-primary")}
     >
-      <View class={cx("w-[3px] self-stretch", props.segment.continuesBefore ? "" : tone().bar)} />
+      {/* The stripe is a pill inset from the card's edge, not its square
+          left side: it sits clear of the rounded corner, on every chip. */}
+      <View class={cx("w-[3px] self-stretch my-[3px] ml-[3px] rounded-full", props.segment.continuesBefore ? "" : tone().bar)} />
       <If when={props.segment.continuesBefore}>
         <Icon name="chevronLeft" size={10} label="Continues from before" class="text-text-secondary" />
       </If>
@@ -682,8 +685,9 @@ function EventCard(props: {
         // A cascaded card is cut from the one under it by the page color.
         props.item.indent ? "border-background" : "border-transparent", "hover:border-rule-strong focus-visible:border-primary")}
     >
-      <View class={cx("absolute inset-0", selected() ? tone().fillSelected : tone().fill)} />
-      <View class={cx("w-[3px]", tone().bar)} />
+      {/* Rounded as the card is, so the tint never squares its corners. */}
+      <View class={cx("absolute inset-0 rounded-(--radius)", selected() ? tone().fillSelected : tone().fill)} />
+      <View class={cx("w-[3px] my-[3px] ml-[3px] rounded-full", tone().bar)} />
       {/* A card shorter than a caption line (a half hour at a small hour
           height, or a large base size) centres one tight line, so neither
           Latin descenders nor CJK glyphs are cut. */}
