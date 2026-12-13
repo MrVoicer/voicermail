@@ -175,18 +175,15 @@ export function AccountFooter(props: { collapsed: boolean }) {
     if (app.unified()) return UNIFIED_LABEL;
     const a = account();
     if (!a) return "";
-    // No name of its own: the address over both lines ("prem" / "@example.com"),
-    // so a long one is read whole instead of cut on one line.
-    if (!chosenName(a) && !accountDetail(a).text && a.email.includes("@")) return a.email.split("@")[0];
+    // No name of its own: the whole address on one line (split over two,
+    // "prem" / "@example.com" read as a name and a broken address).
     return chosenName(a) || a.email || a.label;
   };
   const detail = () => {
     if (app.unified()) return `${app.accounts().length} mailboxes in one list`;
     const a = account();
     if (!a) return "";
-    const text = accountDetail(a).text;
-    if (!text && !chosenName(a) && a.email.includes("@")) return "@" + a.email.split("@").slice(1).join("@");
-    return text;
+    return accountDetail(a).text;
   };
   return (
     <PickerRow
