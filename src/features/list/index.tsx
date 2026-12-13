@@ -7,13 +7,52 @@ import { app } from "../../app/store";
 import * as M from "../../mail/listModel";
 import { registerCommand, reportKeyState } from "../../keys/commands";
 import {
-  ActionBar, ActionBarGroup, ActionBarSpacer, Button, EmptyPane, LINE, ListSkeleton, LoadingRow, Notice, TEXT, ToolButton, cx, scaled, sizedBox, touchUI, SegmentedControl, type SegmentOption,
+  Icon, type IconKey, ActionBar, ActionBarGroup, ActionBarSpacer, Button, EmptyPane, LINE, ListSkeleton, LoadingRow, Notice, TEXT, ToolButton, cx, scaled, sizedBox, touchUI, SegmentedControl, type SegmentOption,
 } from "../../ui";
 import { hoveredId, listNow, listWidth, MessageRow, rowHeight, rowHeightOf } from "./Row";
-import { listStore } from "./store";
+import { listStore, type InboxCategory } from "./store";
 import "./Position";
 import { listSlots } from "../../app/listSlots";
 import { keyContext } from "../../keys/router";
+
+/** Gmail's inbox tabs, as its web inbox draws them. */
+const CATEGORY_TABS: readonly { value: InboxCategory; label: string; icon: IconKey }[] = [
+  { value: "primary", label: "Primary", icon: "inbox" },
+  { value: "promotions", label: "Promotions", icon: "label" },
+  { value: "social", label: "Social", icon: "people" },
+  { value: "updates", label: "Updates", icon: "info" },
+];
+
+/** Primary, Promotions, Social and Updates over a Gmail inbox: the open one
+ * in the accent, underlined. */
+function CategoryTabs() {
+  return (
+    <View testID="list-category-tabs" role="tablist" class={cx("flex-row border-b", LINE.divider, sizedBox("px-2", "px", 8))}>
+      {CATEGORY_TABS.map((tab) => {
+        const on = () => listStore.inboxCategory() === tab.value;
+        return (
+          <View
+            testID={"list-category-" + tab.value}
+            role="tab"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: on() }}
+            focusable
+            onPress={() => listStore.setInboxCategory(tab.value)}
+            class={cx("flex-auto min-w-0 px-1 flex-row items-center justify-center gap-1.5 hover:bg-foreground/5 border-b-2",
+              on() ? "border-primary" : "border-transparent")}
+            style={{ height: scaled(40) }}
+          >
+            {/* Icons only where the four labels fit beside them. */}
+            <If when={listWidth() >= scaled(460)}>
+              <Icon name={tab.icon} size={14} class={on() ? "text-primary" : "text-text-secondary"} />
+            </If>
+            <Text class={cx(TEXT.caption, "shrink min-w-0 line-clamp-1", on() ? "text-primary font-semibold" : "text-text-secondary")}>{tab.label}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 const FILTERS: readonly SegmentOption<"all" | "unread">[] = [
   { value: "all", label: "All", tooltip: "Every message here · u" },
@@ -136,6 +175,9 @@ export function MessageList() {
             <ToolButton label="Clear" icon="close" onPress={() => listStore.clearChecks()} />
           </ActionBarGroup>
         </ActionBar>
+      </If>
+      <If when={listStore.inboxCategory() !== null && checkedCount() === 0}>
+        <CategoryTabs />
       </If>
       {/* All / Unread, for the open mailbox or label (u). */}
       <If when={listStore.unreadFilterable() && checkedCount() === 0}>

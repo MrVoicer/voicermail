@@ -243,7 +243,7 @@ function MessageRowBody(props: MessageRowProps) {
   }
 
   const label = () => {
-    const parts = [row().unread ? "Unread" : "", M.senderText(row()), row().subject || "(no subject)", row().time];
+    const parts = [row().unread ? "Unread" : "", M.conversationSenders(row()), row().subject || "(no subject)", row().time];
     if (row().starred) parts.push("starred");
     if (count() > 1) parts.push(count() + " messages");
     if (app.unified() && row().sourceLabel) parts.push(String(row().sourceLabel));
@@ -286,7 +286,7 @@ function MessageRowBody(props: MessageRowProps) {
       // Ticking rows (Qt's selection mode): the checkbox ends the title line on
       // every row, always shown; otherwise `quickActions` overlay the metadata.
       accessibilityLabel={label()}
-      overline={M.senderText(row())}
+      overline={M.conversationSenders(row())}
       meta={
         <>
           <If when={app.unified() && !!row().sourceLabel}>

@@ -229,3 +229,22 @@ test("groupHeadingAt names the first row of each group only", () => {
   const list = [dated(new Date(2026, 11, 16, 9)), dated(new Date(2026, 11, 16, 8)), dated(new Date(2026, 11, 15, 9)), dated(new Date(2026, 10, 2))];
   expect(list.map((_, i) => m.groupHeadingAt(list, i, now))).toEqual(["Today", "", "Yesterday", "November"]);
 });
+
+test("a conversation's sender line names everyone who wrote, by first name, with me", () => {
+  const mm = (id: string, name: string, email: string, isSent = false) => ({
+    id, from: { name, email }, subject: "", snippet: "", dateMs: 1, unread: false, starred: false, isSent, isDraft: false,
+  });
+  const row = (members: ReturnType<typeof mm>[], from = { name: "Last Sender", email: "last@example.com" }) =>
+    m.hydrateSummary({ id: members[members.length - 1].id, from, subject: "s",
+      thread: { id: "t", count: members.length, unread: false, flagged: false, memberIds: members.map((x) => x.id), members } });
+  expect(m.conversationSenders(row([mm("1", "Dhruv Batra", "d@example.com"), mm("2", "Prem D", "p@example.com", true), mm("3", "Dhruv Batra", "d@example.com")])))
+    .toBe("Dhruv, me");
+  // One person wrote it all: their full name, as a message alone.
+  expect(m.conversationSenders(row([mm("1", "Ada L", "a@example.com"), mm("2", "Ada L", "a@example.com")], { name: "Ada Lovelace", email: "a@example.com" })))
+    .toBe("Ada Lovelace");
+  expect(m.conversationSenders(row([mm("1", "", "grace@example.com"), mm("2", "\"Ada\" L", "a@example.com")]))).toBe("grace, Ada");
+  expect(m.conversationSenders(row([mm("1", "Ada", "a@x.com"), mm("2", "Bo", "b@x.com"), mm("3", "Cy", "c@x.com"), mm("4", "Me", "m@x.com", true)])))
+    .toBe("Ada .. Cy, me");
+  // No members (a provider that sends none): the sender, as before.
+  expect(m.conversationSenders(m.hydrateSummary({ id: "x", from: { name: "Solo", email: "s@example.com" }, subject: "s" }))).toBe("Solo");
+});

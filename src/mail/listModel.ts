@@ -717,6 +717,34 @@ export function senderText(summary: Summary | null | undefined): string {
   return String(from.display || from.name || from.email || "");
 }
 
+/** A person's first name, as a conversation's sender line shortens it. */
+function firstName(from: { name?: string; email?: string } | null): string {
+  const name = String(from?.name ?? "").replace(/["']/g, "").trim();
+  if (name !== "") return name.split(/[\s,]+/)[0];
+  return String(from?.email ?? "").split("@")[0];
+}
+
+/** The row's sender line: for a conversation, everyone who wrote in it, in
+ * order and by first name, with "me" for the mailbox's own messages
+ * ("Dhruv, me"); more than three keep the first and the last two
+ * ("Ada .. Grace, me"). A message alone, or a conversation one person
+ * wrote, names its sender in full. */
+export function conversationSenders(summary: Summary | null | undefined): string {
+  const members = blockOf(summary?.thread)?.members ?? [];
+  if (members.length < 2) return senderText(summary);
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const m of members) {
+    const key = m.isSent ? "\u0000me" : String(m.from?.email || m.from?.name || "").toLowerCase();
+    if (key === "" || seen.has(key)) continue;
+    seen.add(key);
+    names.push(m.isSent ? "me" : firstName(m.from));
+  }
+  if (names.length <= 1) return names[0] === "me" ? "me" : senderText(summary) || names[0] || "";
+  if (names.length > 3) return names[0] + " .. " + names.slice(-2).join(", ");
+  return names.join(", ");
+}
+
 // ------------------------------------------------------------------ date groups
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

@@ -99,7 +99,19 @@ function setUnreadOnly(on: boolean): void {
   unreadOnlyIn.set(on ? untracked(() => app.mailbox()) : null);
 }
 
-const viewKey = computed(() => JSON.stringify([viewAccounts().map((a) => a.id + ":" + a.provider), app.mailbox(), app.query(), unreadOnly()]));
+/** Gmail's inbox tabs: Primary, Promotions, Social and Updates, each its own
+ * `category:` listing, as Gmail on the web splits the Inbox. */
+export const INBOX_CATEGORIES = ["primary", "promotions", "social", "updates"] as const;
+export type InboxCategory = (typeof INBOX_CATEGORIES)[number];
+const categorySignal = signal<InboxCategory>("primary");
+/** The tabs show for one Gmail mailbox's Inbox, not over a search. */
+const categoryTabs = computed(() => {
+  const accounts = viewAccounts();
+  return app.mailbox() === "inbox" && app.query().trim() === "" && accounts.length === 1 && accounts[0].provider === "gmail";
+});
+const inboxCategory = computed<InboxCategory | null>(() => (categoryTabs() ? categorySignal() : null));
+
+const viewKey = computed(() => JSON.stringify([viewAccounts().map((a) => a.id + ":" + a.provider), app.mailbox(), app.query(), unreadOnly(), inboxCategory()]));
 
 function sourceOf(accountId: string): Source {
   return sourcesSignal()[accountId] ?? {
@@ -170,7 +182,9 @@ function rowsOf(ids: readonly string[]): Summary[] {
 // ------------------------------------------------------------------ queries
 
 async function resolveQuery(account: AccountRef): Promise<string> {
-  const query = await resolveViewQuery(account);
+  const base = await resolveViewQuery(account);
+  const category = untracked(inboxCategory);
+  const query = category && base !== "" ? base + " category:" + category : base;
   return untracked(unreadOnly) ? unreadOnlyQuery(account.provider, query) : query;
 }
 
@@ -1053,6 +1067,9 @@ export const listStore = {
   unreadOnly: () => unreadOnly(),
   unreadFilterable: () => unreadFilterable(),
   setUnreadOnly,
+  /** The open Gmail inbox tab, or null where there are no tabs. */
+  inboxCategory: () => inboxCategory(),
+  setInboxCategory: (category: InboxCategory) => categorySignal.set(category),
   toggleUnreadOnly: () => {
     if (untracked(unreadFilterable)) setUnreadOnly(!untracked(unreadOnly));
   },
