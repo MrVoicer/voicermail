@@ -861,6 +861,22 @@ async fn a_server_that_refuses_the_preview_fetch_still_lists_headers() {
 }
 
 // ---- reading large messages part by part
+/// `params` under a credential no earlier test on the same port used: the
+/// account's folders and connections are cached by settings and credential,
+/// and a port can be reused. Each scripted server gives its port a new one.
+fn fresh(port: u16) -> Value {
+    let mut p = params(port);
+    let n = NONCES.lock().unwrap().get(&port).copied().unwrap_or(0);
+    p["credential"] = json!(format!("synthetic:secret-{n}"));
+    p
+}
+static NONCES: std::sync::Mutex<std::collections::BTreeMap<u16, u64>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+fn renew(port: u16) {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    NONCES.lock().unwrap().insert(port, n);
+}
 
 fn literal(bytes: &[u8]) -> Vec<u8> {
     [format!("{{{}}}\r\n", bytes.len()).as_bytes(), bytes].concat()
@@ -880,6 +896,7 @@ fn sections_reply(uid: u32, sections: &[(&str, &[u8])]) -> Vec<u8> {
 async fn scripted(steps: Vec<(String, Vec<u8>)>) -> (u16, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
+    renew(port);
     let peer = tokio::spawn(async move {
         let (stream, _) = listener.accept().await.unwrap();
         let mut w: Wire = BufReader::new(Box::new(stream));
@@ -995,7 +1012,7 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
         ),
     ];
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     p["full"] = json!(true);
     p["parts"] = json!(true);
@@ -1025,7 +1042,7 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
     );
     // The session hands over the locators of the reader's copy.
     let locators = super::locators(resource);
-    let mut one = params(port);
+    let mut one = fresh(port);
     one["messageId"] = json!("1.7:INBOX");
     one["attachmentId"] = json!("part:3");
     let data = LOCATORS
@@ -1036,7 +1053,7 @@ async fn a_large_message_reads_its_text_and_lists_attachments_without_their_byte
         .await
         .unwrap();
     assert_eq!(data, json!({"data":"_9j_AAAA"}));
-    let mut all = params(port);
+    let mut all = fresh(port);
     all["messageId"] = json!("1.7:INBOX");
     all["attachmentIds"] = json!(["part:2", "part:4"]);
     let data = LOCATORS
@@ -1098,7 +1115,7 @@ async fn a_text_section_the_server_leaves_out_reads_the_message_whole() {
         ("UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[])".into(), whole),
     ];
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     p["full"] = json!(true);
     p["parts"] = json!(true);
@@ -1136,7 +1153,7 @@ async fn a_large_message_fetches_only_the_pictures_its_html_names() {
         ),
     ];
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     p["full"] = json!(true);
     p["parts"] = json!(true);
@@ -1181,7 +1198,7 @@ async fn a_small_message_is_still_read_whole() {
         ),
     ];
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     p["full"] = json!(true);
     p["parts"] = json!(true);
@@ -1280,6 +1297,7 @@ async fn scripted_sessions(
 ) -> (u16, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
+    renew(port);
     let peer = tokio::spawn(async move {
         for (n, steps) in sessions.into_iter().enumerate() {
             let (stream, _) = listener.accept().await.unwrap();
@@ -1321,17 +1339,30 @@ fn one_photo_structure(size: usize) -> String {
         "({PLAIN}(\"IMAGE\" \"JPEG\" (\"NAME\" \"a.jpg\") NIL NIL \"BASE64\" {size} NIL (\"ATTACHMENT\" (\"FILENAME\" \"a.jpg\")) NIL NIL) \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)"
     )
 }
-fn a_jpg() -> std::collections::HashMap<String, Locator> {
+/// The reader's locator of a.jpg: from a part-by-part read (section 2, six
+/// base64 octets) or, with `placement` `None`, from a whole read.
+fn a_jpg_from(placement: Option<Placement>) -> std::collections::HashMap<String, Locator> {
     [(
         "part:2".to_owned(),
         Locator {
             filename: "a.jpg".into(),
             mime: "image/jpeg".into(),
             size: 3,
+            placement,
         },
     )]
     .into_iter()
     .collect()
+}
+fn section_two() -> Option<Placement> {
+    Some(Placement {
+        section: "2".into(),
+        encoding: "base64".into(),
+        octets: 6,
+    })
+}
+fn a_jpg() -> std::collections::HashMap<String, Locator> {
+    a_jpg_from(section_two())
 }
 #[tokio::test]
 async fn a_section_that_is_not_the_file_its_locator_names_is_never_served() {
@@ -1360,9 +1391,8 @@ async fn a_section_that_is_not_the_file_its_locator_names_is_never_served() {
         ),
         select_step(),
         whole_reply(ONE_PHOTO, 2_000_000),
-        // A message small enough to have been read whole is read whole.
-        select_step(),
-        probe(4000, &one_photo_structure(6)),
+        // A copy the whole-message parser numbered is never fetched by
+        // section: read whole, and checked by name, type and exact size.
         select_step(),
         whole_reply(ONE_PHOTO, 4000),
         // Without the reader's locators nothing is fetched by section.
@@ -1370,12 +1400,12 @@ async fn a_section_that_is_not_the_file_its_locator_names_is_never_served() {
         whole_reply(ONE_PHOTO, 2_000_000),
     ];
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["messageId"] = json!("1.7:INBOX");
     p["attachmentId"] = json!("part:2");
-    for _ in 0..3 {
+    for locators in [a_jpg(), a_jpg(), a_jpg_from(None)] {
         let data = LOCATORS
-            .scope(a_jpg(), super::super::call("imap.attachment", &p))
+            .scope(locators, super::super::call("imap.attachment", &p))
             .await
             .unwrap();
         assert_eq!(data, json!({"data":"AAEC"}), "a.jpg, from the whole read");
@@ -1403,7 +1433,7 @@ async fn an_attachment_cut_short_is_never_served_as_the_file() {
         whole_reply(ONE_PHOTO, 2_000_000),
     ];
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["messageId"] = json!("1.7:INBOX");
     p["attachmentId"] = json!("part:2");
     let data = LOCATORS
@@ -1428,7 +1458,7 @@ async fn download_all_refuses_repeats_and_requests_past_its_bound() {
         .collect();
     let structure = format!("({PLAIN}{files} \"MIXED\" (\"BOUNDARY\" \"m\") NIL NIL NIL)");
     let (port, peer) = scripted(vec![select_step(), probe(32 * 1024 * 1024, &structure)]).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["messageId"] = json!("1.7:INBOX");
     p["attachmentIds"] = json!(["part:2", "part:3", "part:4"]);
     let locators = (2..=4)
@@ -1439,6 +1469,11 @@ async fn download_all_refuses_repeats_and_requests_past_its_bound() {
                     filename: format!("{n}.pdf"),
                     mime: "application/pdf".into(),
                     size: ten_mb / 4 * 3,
+                    placement: Some(Placement {
+                        section: n.to_string(),
+                        encoding: "base64".into(),
+                        octets: ten_mb,
+                    }),
                 },
             )
         })
@@ -1491,7 +1526,7 @@ async fn a_text_part_cut_short_reads_the_message_whole() {
         whole_reply(raw, 3_000_000),
     ];
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     p["full"] = json!(true);
     p["parts"] = json!(true);
@@ -1501,7 +1536,7 @@ async fn a_text_part_cut_short_reads_the_message_whole() {
 }
 /// HTML naming two pictures: `big@x` over the inline bound, and `cut@x`,
 /// which the server returns short.
-fn pictures_steps(size: u64) -> (Vec<(String, Vec<u8>)>, &'static [u8]) {
+fn pictures_steps(size: u64) -> (Vec<(String, Vec<u8>)>, String) {
     let html: &'static [u8] = b"<img src=\"cid:big@x\"><img src=\"cid:cut@x\">";
     let structure = format!(
         "((\"TEXT\" \"HTML\" (\"CHARSET\" \"utf-8\") NIL NIL \"7BIT\" {} 1 NIL NIL NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<big@x>\" NIL \"BASE64\" 6000000 NIL (\"INLINE\" NIL) NIL NIL)(\"IMAGE\" \"PNG\" NIL \"<cut@x>\" NIL \"BASE64\" 100 NIL (\"INLINE\" NIL) NIL NIL) \"RELATED\" (\"BOUNDARY\" \"r\") NIL NIL NIL)",
@@ -1528,7 +1563,7 @@ fn pictures_steps(size: u64) -> (Vec<(String, Vec<u8>)>, &'static [u8]) {
             sections_reply(7, &[("3", b"iVBORw==")]),
         ),
     ];
-    (steps, html)
+    (steps, structure)
 }
 #[tokio::test]
 async fn named_pictures_a_part_read_cannot_carry_are_read_whole_or_offered_as_files() {
@@ -1539,7 +1574,7 @@ async fn named_pictures_a_part_read_cannot_carry_are_read_whole_or_offered_as_fi
         5_000_000,
     ));
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     p["full"] = json!(true);
     p["parts"] = json!(true);
@@ -1549,7 +1584,7 @@ async fn named_pictures_a_part_read_cannot_carry_are_read_whole_or_offered_as_fi
     // Past that, each is a file to open, never a silent gap.
     let (steps, _) = pictures_steps(30_000_000);
     let (port, peer) = scripted(steps).await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     p["full"] = json!(true);
     p["parts"] = json!(true);
@@ -1610,7 +1645,7 @@ async fn a_listing_whose_structures_cannot_be_read_lists_headers() {
         ],
     ])
     .await;
-    let mut p = params(port);
+    let mut p = fresh(port);
     p["ids"] = json!(["1.7:INBOX"]);
     for _ in 0..2 {
         let result = super::super::call("imap.messages", &p).await.unwrap();
@@ -1620,5 +1655,256 @@ async fn a_listing_whose_structures_cannot_be_read_lists_headers() {
         );
         assert_eq!(result["messages"][0]["snippet"], "");
     }
+    peer.await.unwrap();
+}
+
+// ---- review 3: provenance, inline pictures, whole bodies, budgets, framing
+
+fn picture_head(id: &str) -> Vec<u8> {
+    format!("Content-Type: image/png\r\nContent-ID: <{id}>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\n").into_bytes()
+}
+#[tokio::test]
+async fn a_picture_the_reader_could_not_show_downloads_by_its_section() {
+    let (mut steps, structure) = pictures_steps(30_000_000);
+    let picture = "A".repeat(100);
+    steps.extend([
+        select_step(),
+        probe(30_000_000, &structure),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[3.MIME] BODY.PEEK[3])".into(),
+            sections_reply(
+                7,
+                &[
+                    ("3.MIME", &picture_head("cut@x")),
+                    ("3", picture.as_bytes()),
+                ],
+            ),
+        ),
+    ]);
+    let (port, peer) = scripted(steps).await;
+    let mut p = fresh(port);
+    p["ids"] = json!(["1.7:INBOX"]);
+    p["full"] = json!(true);
+    p["parts"] = json!(true);
+    let result = super::super::call("imap.messages", &p).await.unwrap();
+    let resource = &result["messages"][0];
+    assert_eq!(resource["numbering"], "sections");
+    let locators = super::locators(resource);
+    assert_eq!(
+        locators["part:3"].placement,
+        Some(Placement {
+            section: "3".into(),
+            encoding: "base64".into(),
+            octets: 100
+        })
+    );
+    let mut one = fresh(port);
+    one["messageId"] = json!("1.7:INBOX");
+    one["attachmentId"] = json!("part:3");
+    let data = LOCATORS
+        .scope(locators, super::super::call("imap.attachment", &one))
+        .await
+        .unwrap();
+    // 75 zero bytes, exactly what the section holds.
+    assert_eq!(data, json!({ "data": "A".repeat(100) }));
+    peer.await.unwrap();
+}
+#[test]
+fn the_whole_read_serves_a_section_numbered_file_only_when_one_part_fits() {
+    let part = |name: &str, data: &str, size: u64| json!({"filename":name,"mimeType":"image/jpeg","headers":[{"name":"Content-Transfer-Encoding","value":"base64"}],"body":{"size":size,"data":data,"attachmentId":"part:9"},"parts":[]});
+    let section = a_jpg();
+    let locator = section.get("part:2");
+    // Found by name, type and size, whatever the whole parser numbered it.
+    let payload = json!({"parts":[part("b.jpg","Ymo",2), part("a.jpg","AAEC",3)]});
+    assert_eq!(super::whole_part(&payload, "part:2", locator), Some("AAEC"));
+    // Two parts that both fit: neither is served.
+    let payload = json!({"parts":[part("a.jpg","AwQF",3), part("a.jpg","AAEC",3)]});
+    assert_eq!(super::whole_part(&payload, "part:2", locator), None);
+    // A whole-parser locator needs its own id and the exact size.
+    let whole = a_jpg_from(None);
+    let mut exact = part("a.jpg", "AAEC", 3);
+    exact["body"]["attachmentId"] = json!("part:2");
+    let payload = json!({"parts":[exact.clone()]});
+    assert_eq!(
+        super::whole_part(&payload, "part:2", whole.get("part:2")),
+        Some("AAEC")
+    );
+    let mut bigger = exact.clone();
+    bigger["body"]["size"] = json!(4);
+    let payload = json!({"parts":[bigger]});
+    assert_eq!(
+        super::whole_part(&payload, "part:2", whole.get("part:2")),
+        None
+    );
+    // Two transfer encodings: never served.
+    let mut twice = exact;
+    twice["headers"] = json!([
+        {"name":"Content-Transfer-Encoding","value":"base64"},
+        {"name":"Content-Transfer-Encoding","value":"quoted-printable"}
+    ]);
+    let payload = json!({"parts":[twice]});
+    assert_eq!(
+        super::whole_part(&payload, "part:2", whole.get("part:2")),
+        None
+    );
+    assert_eq!(super::single_encoding(&[]), Some("7bit".into()));
+}
+#[test]
+fn only_a_section_numbered_copy_with_its_placement_gives_placements() {
+    let file = json!({"filename":"a.pdf","mimeType":"application/pdf","body":{"attachmentId":"part:2","size":9,"wire":{"section":"2","encoding":"base64","octets":12}}});
+    let bare = json!({"filename":"b.pdf","mimeType":"application/pdf","body":{"attachmentId":"part:3","size":9}});
+    let sections =
+        super::locators(&json!({"numbering":"sections","payload":{"parts":[file, bare]}}));
+    assert_eq!(sections["part:2"].placement.as_ref().unwrap().octets, 12);
+    // A section-numbered part without its placement is trusted for nothing.
+    assert!(!sections.contains_key("part:3"));
+    // A whole read's copy (or an older one) has no placements at all.
+    let whole = super::locators(&json!({"payload":{"parts":[file]}}));
+    assert_eq!(whole["part:2"].placement, None);
+}
+#[tokio::test]
+async fn a_section_with_two_transfer_encodings_is_never_served() {
+    let steps = vec![
+        select_step(),
+        probe(2_000_000, &one_photo_structure(6)),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[2.MIME] BODY.PEEK[2])".into(),
+            sections_reply(
+                7,
+                &[
+                    ("2.MIME", b"Content-Type: image/jpeg; name=a.jpg\r\nContent-Disposition: attachment; filename=a.jpg\r\nContent-Transfer-Encoding: quoted-printable\r\nContent-Transfer-Encoding: base64\r\n\r\n"),
+                    ("2", b"AwQF\r\n"),
+                ],
+            ),
+        ),
+        select_step(),
+        whole_reply(ONE_PHOTO, 2_000_000),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = fresh(port);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentId"] = json!("part:2");
+    let data = LOCATORS
+        .scope(a_jpg(), super::super::call("imap.attachment", &p))
+        .await
+        .unwrap();
+    assert_eq!(data, json!({"data":"AAEC"}), "a.jpg from the whole read");
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn a_whole_message_cut_short_or_partial_serves_no_file() {
+    let cut = &ONE_PHOTO[..ONE_PHOTO.len() - 8];
+    let mut partial = b"* 1 FETCH (UID 7 FLAGS () RFC822.SIZE 4000 BODY[]<0> ".to_vec();
+    partial.extend(literal(ONE_PHOTO));
+    partial.extend_from_slice(b")\r\nO1 OK fetched\r\n");
+    let steps = vec![
+        // Shorter than RFC822.SIZE, and its closing delimiter is missing.
+        select_step(),
+        whole_reply(cut, 4000),
+        // Answered as a part of the message.
+        select_step(),
+        (
+            "UID FETCH 7 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[])".into(),
+            partial,
+        ),
+        // Exactly RFC822.SIZE octets: served.
+        select_step(),
+        whole_reply(ONE_PHOTO, ONE_PHOTO.len() as u64),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let mut p = fresh(port);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentId"] = json!("part:2");
+    let whole = || a_jpg_from(None);
+    assert_eq!(
+        LOCATORS
+            .scope(whole(), super::super::call("imap.attachment", &p))
+            .await,
+        Err("imap_message_incomplete")
+    );
+    assert!(
+        LOCATORS
+            .scope(whole(), super::super::call("imap.attachment", &p))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        LOCATORS
+            .scope(whole(), super::super::call("imap.attachment", &p))
+            .await
+            .unwrap(),
+        json!({"data":"AAEC"})
+    );
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn one_large_file_fits_its_own_budget_but_not_a_batchs() {
+    // About 21 MiB decoded: 28 MiB of base64 on the wire.
+    let octets = 28 * 1024 * 1024;
+    let body = vec![b'A'; octets];
+    let structure = one_photo_structure(octets);
+    let steps = vec![
+        select_step(),
+        probe(30 * 1024 * 1024, &structure),
+        (
+            "UID FETCH 7 (UID BODY.PEEK[2.MIME] BODY.PEEK[2])".into(),
+            sections_reply(
+                7,
+                &[
+                    ("2.MIME", b"Content-Type: image/jpeg; name=a.jpg\r\nContent-Disposition: attachment; filename=a.jpg\r\nContent-Transfer-Encoding: base64\r\n\r\n"),
+                    ("2", &body),
+                ],
+            ),
+        ),
+    ];
+    let (port, peer) = scripted(steps).await;
+    let locators: std::collections::HashMap<String, Locator> = [(
+        "part:2".to_owned(),
+        Locator {
+            filename: "a.jpg".into(),
+            mime: "image/jpeg".into(),
+            size: octets as u64 / 4 * 3,
+            placement: Some(Placement {
+                section: "2".into(),
+                encoding: "base64".into(),
+                octets: octets as u64,
+            }),
+        },
+    )]
+    .into_iter()
+    .collect();
+    let mut p = fresh(port);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentId"] = json!("part:2");
+    let data = LOCATORS
+        .scope(locators, super::super::call("imap.attachment", &p))
+        .await
+        .unwrap();
+    assert_eq!(data["data"].as_str().unwrap().len(), octets);
+    peer.await.unwrap();
+}
+#[tokio::test]
+async fn a_reply_that_breaks_off_is_never_reused() {
+    let (port, peer) = scripted_sessions(vec![
+        vec![
+            select_step(),
+            probe(2_000_000, &one_photo_structure(6)),
+            (
+                "UID FETCH 7 (UID BODY.PEEK[2.MIME] BODY.PEEK[2])".into(),
+                b"* 1 FETCH (UID 7 BODY[2.MIME] {1x}\r\n".to_vec(),
+            ),
+        ],
+        // The whole read runs on a fresh connection, not the broken one.
+        vec![select_step(), whole_reply(ONE_PHOTO, 2_000_000)],
+    ])
+    .await;
+    let mut p = fresh(port);
+    p["messageId"] = json!("1.7:INBOX");
+    p["attachmentId"] = json!("part:2");
+    let data = LOCATORS
+        .scope(a_jpg(), super::super::call("imap.attachment", &p))
+        .await
+        .unwrap();
+    assert_eq!(data, json!({"data":"AAEC"}));
     peer.await.unwrap();
 }

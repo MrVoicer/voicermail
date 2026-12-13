@@ -780,16 +780,6 @@ pub(crate) fn attachment_bytes(message: &Value, attachment_id: &str) -> Option<V
     let data = find(&message["payload"], attachment_id, 0, &mut 4096)?;
     (data.len() <= MAX_PART_BYTES * 4 / 3 + 4).then(|| bytes64(data))
 }
-/// The base64url bytes a payload carries for one attachment locator, bounded
-/// in depth and parts.
-pub(crate) fn attachment_locator_data<'a>(payload: &'a Value, id: &str) -> Option<&'a str> {
-    let mut parts = Vec::new();
-    leaves(payload, 0, &mut 4096, &mut parts);
-    parts
-        .into_iter()
-        .find(|part| part["body"]["attachmentId"] == id)
-        .and_then(|part| part["body"]["data"].as_str())
-}
 /// A Content-ID header or a `cid:` reference reduced to the form both share.
 /// RFC 2392 percent-encodes the URL form; the header has angle brackets.
 pub(crate) fn content_id(value: &str) -> String {

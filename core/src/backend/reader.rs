@@ -32,6 +32,25 @@ struct Entry {
     /// live read; `None` for one prepared from the disk cache, which never
     /// stands in for a live read (its copy may be days old).
     fetched: Option<Instant>,
+    /// The account's cache generation the message was read under: an entry
+    /// from before the account's caches were cleared is never served.
+    generation: u64,
+}
+/// Whether what was read or prepared under `generation` may still be shown:
+/// not once the account's caches were cleared (signed out, removed, bound to
+/// another mailbox). A render made meanwhile is dropped from the render cache.
+fn current_generation(
+    account: &str,
+    generation: u64,
+    renders: &Arc<Mutex<cache::render::RenderCache>>,
+) -> Result<(), &'static str> {
+    if cache::generation(account) == generation {
+        return Ok(());
+    }
+    if let Ok(mut renders) = renders.lock() {
+        renders.invalidate(account, None);
+    }
+    Err("reader_cancelled")
 }
 /// How long a prepared message is shown again on reopen without reading it
 /// from the provider: its body never changes, but its flags may.
@@ -115,7 +134,11 @@ impl ReaderStore {
         id: &str,
         prepared: Arc<Prepared>,
         fetched: Option<Instant>,
+        generation: u64,
     ) -> Result<String, &'static str> {
+        if cache::generation(account) != generation {
+            return Err("reader_cancelled");
+        }
         let bytes = prepared.bytes()?;
         if bytes > MAX_BYTES {
             return Err("reader_resource_too_large");
@@ -145,20 +168,41 @@ impl ReaderStore {
             prepared,
             bytes,
             fetched,
+            generation,
         });
         Ok(key)
     }
-    /// The newest prepared entry of a message read from its provider in the
-    /// last `REUSE_FOR`, with its key: a reopen renders it again instead of
-    /// reading the message. An entry prepared from the disk cache never counts.
-    fn reusable(&mut self, account: &str, id: &str) -> Option<(Arc<Prepared>, String)> {
-        let at = self.entries.iter().rposition(|v| {
-            v.account == account
-                && v.id == id
-                && v.fetched.is_some_and(|at| at.elapsed() < REUSE_FOR)
-        })?;
+    #[cfg(test)]
+    fn put_now(
+        &mut self,
+        account: &str,
+        id: &str,
+        prepared: Arc<Prepared>,
+        fetched: Option<Instant>,
+    ) -> Result<String, &'static str> {
+        self.put(account, id, prepared, fetched, cache::generation(account))
+    }
+    /// The prepared entry of a message most recently read from its provider,
+    /// within `REUSE_FOR` and the account's current cache generation, with its
+    /// key and generation: a reopen renders it again instead of reading the
+    /// message. An entry prepared from the disk cache never counts, and the
+    /// latest fetch wins however recently an older one was rendered.
+    fn reusable(&mut self, account: &str, id: &str) -> Option<(Arc<Prepared>, String, u64)> {
+        let generation = cache::generation(account);
+        let at = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| {
+                v.account == account
+                    && v.id == id
+                    && v.generation == generation
+                    && v.fetched.is_some_and(|at| at.elapsed() < REUSE_FOR)
+            })
+            .max_by_key(|(_, v)| v.fetched)
+            .map(|(at, _)| at)?;
         let entry = self.entries.remove(at)?;
-        let found = (entry.prepared.clone(), entry.key.clone());
+        let found = (entry.prepared.clone(), entry.key.clone(), entry.generation);
         self.entries.push_back(entry);
         Some(found)
     }
@@ -184,14 +228,22 @@ impl ReaderStore {
         self.entries.retain(|v| v.account != account);
         self.bytes -= bytes;
     }
-    fn get(&mut self, account: &str, id: &str, key: &str) -> Result<Arc<Prepared>, &'static str> {
+    fn get(
+        &mut self,
+        account: &str,
+        id: &str,
+        key: &str,
+    ) -> Result<(Arc<Prepared>, u64), &'static str> {
+        let generation = cache::generation(account);
         let at = self
             .entries
             .iter()
-            .position(|v| v.account == account && v.id == id && v.key == key)
+            .position(|v| {
+                v.account == account && v.id == id && v.key == key && v.generation == generation
+            })
             .ok_or("reader_source_expired")?;
         let entry = self.entries.remove(at).ok_or("reader_source_expired")?;
-        let value = entry.prepared.clone();
+        let value = (entry.prepared.clone(), entry.generation);
         self.entries.push_back(entry);
         Ok(value)
     }
@@ -241,13 +293,14 @@ impl Session {
             .lock()
             .map_err(|_| "session_failed")?
             .forget(account);
-        // A refused or missing cache leaves nothing to show.
-        let _ = self.queries.clear_messages(account).await;
+        let cleared = self.queries.clear_messages(account).await;
         self.reader
             .lock()
             .map_err(|_| "session_failed")?
             .forget(account);
-        Ok(())
+        // A file that could not be deleted is reported: its generation is
+        // already stale, so it is never served, but the caller should know.
+        cleared
     }
     /// The attachment locators of the reader's cached copy of the message an
     /// `imap.attachment(s)` call names; none when nothing is cached.
@@ -374,10 +427,11 @@ impl Session {
                 .lock()
                 .map_err(|_| "session_failed")?
                 .get(&account, &id, key)?;
+            let (prepared, generation) = prepared;
             let key = key.to_owned();
             let renders = self.renders.clone();
             return tokio::task::spawn_blocking(move || {
-                render_prepared(
+                let result = render_prepared(
                     prepared.as_ref(),
                     &account,
                     &id,
@@ -385,7 +439,10 @@ impl Session {
                     options,
                     &renders,
                     None,
-                )
+                )?;
+                // Cleared while it rendered: the render is not shown.
+                current_generation(&account, generation, &renders)?;
+                Ok(result)
             })
             .await
             .map_err(|_| "worker_failed")?;
@@ -428,6 +485,9 @@ impl Session {
         } else {
             Duration::from_secs(25)
         };
+        // Everything this open reads belongs to the account's current cache
+        // generation; a clear meanwhile refuses its writes and its result.
+        let generation = cache::generation(&account);
         let operation = async {
             registered(&account).await?;
             job.current()?;
@@ -441,7 +501,7 @@ impl Session {
                     .map_err(|_| "session_failed")?
                     .reusable(&account, &id)
             };
-            if let Some((prepared, key)) = reuse {
+            if let Some((prepared, key, generation)) = reuse {
                 let renders = self.renders.clone();
                 let job = job.clone();
                 let (account, id, options) = (account.clone(), id.clone(), options.clone());
@@ -459,6 +519,7 @@ impl Session {
                     message::content::retime(&mut result["nativeContent"]["summary"], now);
                     cached_invite(&mut result, &account, &id);
                     job.current()?;
+                    current_generation(&account, generation, &renders)?;
                     Ok(result)
                 })
                 .await
@@ -486,7 +547,14 @@ impl Session {
                 } else {
                     resource.clone()
                 };
-                let _ = cache::resource::put_guarded(&account, &id, &kept, job.live.clone()).await;
+                let _ = cache::resource::put_guarded(
+                    &account,
+                    &id,
+                    &kept,
+                    job.live.clone(),
+                    generation,
+                )
+                .await;
             }
             let renders = self.renders.clone();
             let store = self.reader.clone();
@@ -517,7 +585,7 @@ impl Session {
                 if !*live_guard {
                     return Err("reader_cancelled");
                 }
-                let key = store_guard.put(&account, &id, prepared.clone(), fetched)?;
+                let key = store_guard.put(&account, &id, prepared.clone(), fetched, generation)?;
                 drop(live_guard);
                 drop(store_guard);
                 let result = render_prepared(
@@ -532,6 +600,7 @@ impl Session {
                 let mut result = result;
                 cached_invite(&mut result, &account, &id);
                 job.current()?;
+                current_generation(&account, generation, &renders)?;
                 Ok(result)
             })
             .await
@@ -870,7 +939,7 @@ mod tests {
     fn opaque_sources_are_bound_to_account_and_message() {
         let mut store = ReaderStore::default();
         let key = store
-            .put(
+            .put_now(
                 "a",
                 "m",
                 Arc::new(prepare(&fixture(), "m", 0, Default::default()).unwrap()),
@@ -1013,8 +1082,11 @@ mod tests {
         assert!(prepared.fallback.is_none());
         assert!(prepared.bytes().unwrap() < 10000);
         let mut store = ReaderStore::default();
-        let key = store.put("a", "m", prepared.clone(), None).unwrap();
-        assert!(Arc::ptr_eq(&prepared, &store.get("a", "m", &key).unwrap()));
+        let key = store.put_now("a", "m", prepared.clone(), None).unwrap();
+        assert!(Arc::ptr_eq(
+            &prepared,
+            &store.get("a", "m", &key).unwrap().0
+        ));
     }
     #[test]
     fn a_reopen_reuses_the_prepared_message_until_its_account_is_cleared() {
@@ -1023,20 +1095,20 @@ mod tests {
         let mut store = ReaderStore::default();
         let live = Some(Instant::now());
         let first = store
-            .put("imap:a@example.org", "1.7:INBOX", prepared.clone(), live)
+            .put_now("imap:a@example.org", "1.7:INBOX", prepared.clone(), live)
             .unwrap();
         let second = store
-            .put("imap:a@example.org", "1.7:INBOX", prepared.clone(), live)
+            .put_now("imap:a@example.org", "1.7:INBOX", prepared.clone(), live)
             .unwrap();
         // The newest entry answers, under its own key, without a read.
-        let (found, key) = store.reusable("imap:a@example.org", "1.7:INBOX").unwrap();
+        let (found, key, _) = store.reusable("imap:a@example.org", "1.7:INBOX").unwrap();
         assert!(Arc::ptr_eq(&found, &prepared));
         assert_eq!(key, second);
         assert_ne!(key, first);
         assert!(store.reusable("imap:a@example.org", "1.8:INBOX").is_none());
         assert!(store.reusable("imap:b@example.org", "1.7:INBOX").is_none());
         store
-            .put("imap:b@example.org", "1.7:INBOX", prepared.clone(), live)
+            .put_now("imap:b@example.org", "1.7:INBOX", prepared.clone(), live)
             .unwrap();
         store.forget("IMAP:A@example.org");
         assert!(store.reusable("imap:a@example.org", "1.7:INBOX").is_none());
@@ -1058,7 +1130,7 @@ mod tests {
         let mut store = ReaderStore::default();
         // A cache-only open (the instant paint) prepares the disk copy...
         let cached = store
-            .put("gmail:a@example.org", "m", prepared.clone(), None)
+            .put_now("gmail:a@example.org", "m", prepared.clone(), None)
             .unwrap();
         // ...which renders under its key, but the live open that follows
         // still reads the provider.
@@ -1066,7 +1138,7 @@ mod tests {
         assert!(store.reusable("gmail:a@example.org", "m").is_none());
         // Once the live read is prepared, a reopen reuses that one alone.
         let live = store
-            .put(
+            .put_now(
                 "gmail:a@example.org",
                 "m",
                 prepared.clone(),
@@ -1074,7 +1146,7 @@ mod tests {
             )
             .unwrap();
         store
-            .put("gmail:a@example.org", "m", prepared.clone(), None)
+            .put_now("gmail:a@example.org", "m", prepared.clone(), None)
             .unwrap();
         assert_eq!(store.reusable("gmail:a@example.org", "m").unwrap().1, live);
     }
@@ -1097,7 +1169,7 @@ mod tests {
                 .reader
                 .lock()
                 .unwrap()
-                .put(account, "m", prepared.clone(), Some(Instant::now()))
+                .put_now(account, "m", prepared.clone(), Some(Instant::now()))
                 .unwrap();
         };
         let held = |account: &str| {
@@ -1157,6 +1229,86 @@ mod tests {
         assert!(!held(one));
         assert!(held(two));
         session.queries.shutdown().await.unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn the_latest_fetch_is_reused_however_recently_an_older_one_was_rendered() {
+        let prepared =
+            Arc::new(prepare_for_store(Arc::new(fixture()), "m", 0, Default::default()).unwrap());
+        let mut store = ReaderStore::default();
+        let account = "imap:fresh@example.org";
+        let earlier = Instant::now() - Duration::from_secs(60);
+        let old = store
+            .put_now(account, "m", prepared.clone(), Some(earlier))
+            .unwrap();
+        let new = store
+            .put_now(account, "m", prepared.clone(), Some(Instant::now()))
+            .unwrap();
+        // Rendering the older key moves it to the back of the queue...
+        store.get(account, "m", &old).unwrap();
+        // ...but a reopen still takes the newer fetch.
+        assert_eq!(store.reusable(account, "m").unwrap().1, new);
+    }
+    #[tokio::test]
+    async fn nothing_read_before_an_accounts_caches_were_cleared_is_stored_or_served() {
+        let root = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("omamail-reader-generation-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let queries = crate::cache::query::QueryCache::at(root.clone());
+        let account = "imap:generation@example.org";
+        let prepared =
+            Arc::new(prepare_for_store(Arc::new(fixture()), "m", 0, Default::default()).unwrap());
+        let mut store = ReaderStore::default();
+        let before = cache::generation(account);
+        let key = store
+            .put(account, "m", prepared.clone(), Some(Instant::now()), before)
+            .unwrap();
+        // An open (or preload) reads under `before`; the account is cleared.
+        queries.clear_messages(account).await.unwrap();
+        assert_ne!(cache::generation(account), before);
+        // What it prepared is refused, in memory and on disk...
+        assert_eq!(
+            store.put(account, "m", prepared.clone(), Some(Instant::now()), before),
+            Err("reader_cancelled")
+        );
+        assert_eq!(
+            cache::resource::put_guarded(
+                account,
+                "m",
+                &fixture(),
+                Arc::new(Mutex::new(true)),
+                before
+            )
+            .await,
+            Err("cache_stale_generation")
+        );
+        // ...and nothing prepared before is served by a render or a reopen.
+        assert_eq!(
+            store.get(account, "m", &key).err(),
+            Some("reader_source_expired")
+        );
+        assert!(store.reusable(account, "m").is_none());
+        // A render that finished after the clear is not shown, nor kept.
+        let renders: Arc<Mutex<cache::render::RenderCache>> = Default::default();
+        renders
+            .lock()
+            .unwrap()
+            .put(account, "m", "html", &json!({}), json!({"html":"old"}))
+            .unwrap();
+        assert_eq!(
+            current_generation(account, before, &renders),
+            Err("reader_cancelled")
+        );
+        assert!(
+            renders
+                .lock()
+                .unwrap()
+                .get(account, "m", "html", &json!({}))
+                .is_none()
+        );
+        assert!(current_generation(account, cache::generation(account), &renders).is_ok());
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]

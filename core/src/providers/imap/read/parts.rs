@@ -283,6 +283,13 @@ pub(super) fn payload(root: &Part, sections: &HashMap<String, Vec<u8>>) -> Resul
                 body.remove("data");
             }
         }
+        // Where the part is on the wire, kept with the cached copy: a later
+        // download fetches this section only if it is still exactly this.
+        value["body"]["wire"] = json!({
+            "section": part.section,
+            "encoding": if part.encoding.is_empty() { "7bit" } else { part.encoding.as_str() },
+            "octets": part.size,
+        });
         Ok(value)
     }
     node(root, sections, true)
@@ -441,6 +448,9 @@ pub(super) async fn read(
     Ok(Some(json!({
         "id":id,"threadId":id,"labelIds":flags_labels(&first.flags,folder,boxes),
         "internalDate":first.date,"sizeEstimate":first.size,
+        // Its attachment ids are the server's section numbers (with each
+        // part's place on the wire), not the whole-message parser's.
+        "numbering":"sections",
         "snippet":crate::message::content::preview(&built),"payload":built,
     })))
 }
@@ -468,6 +478,9 @@ const MAX_BATCH: u64 = 8 * 1024 * 1024;
 /// together: its answer (base64url, about as long) stays well under the
 /// transport's response bound.
 pub(super) const MAX_REQUEST: u64 = 24 * 1024 * 1024;
+/// The same bound for one file alone: a 20 MiB file (about 27 MiB of base64
+/// on the wire) still fits one response under the transport's 32 MiB.
+pub(super) const MAX_SINGLE: u64 = 30 * 1024 * 1024;
 
 /// Sections grouped so each group's parts together stay under `MAX_BATCH`. A
 /// part of unknown size, or one larger than a batch, goes alone.
@@ -488,74 +501,71 @@ pub(super) fn batches<'a>(sections: &[&'a str], sizes: &HashMap<String, u64>) ->
     out
 }
 
-/// What a section must agree with before its bytes are served as the file a
-/// locator names: the server's own BODYSTRUCTURE for it (type, transfer
-/// encoding, whether it is named, its size) and the reader's copy of the
-/// locator (file name, type, decoded size).
+/// Whether a section is the part a locator recorded: the locator comes from a
+/// part-by-part read (its id is this server section number) and the server's
+/// BODYSTRUCTURE still shows that section exactly as recorded: type, transfer
+/// encoding, octets, and whether it is named.
 fn agrees(leaf: &Part, locator: &Locator) -> bool {
-    leaf.mime == locator.mime.to_ascii_lowercase() && leaf.filename == !locator.filename.is_empty()
+    let Some(placement) = &locator.placement else {
+        return false;
+    };
+    let encoding = if leaf.encoding.is_empty() {
+        "7bit"
+    } else {
+        leaf.encoding.as_str()
+    };
+    placement.section == leaf.section
+        && placement.encoding == encoding
+        && placement.octets == leaf.size
+        && leaf.mime == locator.mime
+        && leaf.filename == !locator.filename.is_empty()
 }
-fn verified(
-    found: &HashMap<String, Vec<u8>>,
-    leaf: &Part,
-    id: &str,
-    locator: &Locator,
-) -> Option<String> {
+/// The decoded bytes of a fetched section, if it is whole and is the file
+/// the locator names: one transfer encoding (the one BODYSTRUCTURE gave), the
+/// same type and name, a decoded size that fits.
+fn verified(found: &HashMap<String, Vec<u8>>, leaf: &Part, locator: &Locator) -> Option<String> {
     let head = found.get(&format!("{}.MIME", leaf.section))?;
     let body = found.get(&leaf.section)?;
     if !leaf.complete(body) {
         return None;
     }
-    let encoding = crate::message::parse_headers(head)
-        .ok()?
-        .iter()
-        .rev()
-        .find(|h| {
-            h["name"]
-                .as_str()
-                .is_some_and(|n| n.eq_ignore_ascii_case("Content-Transfer-Encoding"))
-        })
-        .and_then(|h| h["value"].as_str())
-        .map(|v| v.trim().to_ascii_lowercase())
-        .unwrap_or_else(|| "7bit".into());
     let declared = if leaf.encoding.is_empty() {
         "7bit"
     } else {
         leaf.encoding.as_str()
     };
-    if encoding != declared {
+    if single_encoding(&crate::message::parse_headers(head).ok()?)? != declared {
         return None;
     }
     let part = crate::message::parse_part(&entity(head, body), &leaf.section, LIMIT).ok()?;
-    let size = part["body"]["size"].as_u64()?;
-    // The reader's size is exact (a whole read) or an estimate from the wire
-    // that is never below the decoded size (a part-by-part read).
-    let near = size == locator.size
-        || (size < locator.size && locator.size - size <= locator.size / 20 + 64);
     (part["mimeType"].as_str()? == leaf.mime
         && part["filename"].as_str()? == locator.filename
-        && part["body"]["attachmentId"] == id
-        && near)
-        .then(|| part["body"]["data"].as_str().map(str::to_owned))
-        .flatten()
+        && locator.fits(part["body"]["size"].as_u64()?))
+    .then(|| part["body"]["data"].as_str().map(str::to_owned))
+    .flatten()
 }
 
 /// Attachments of one message, each fetched once by its own section: the
 /// message's BODYSTRUCTURE first, then the sections in batches. Served only
-/// for a message whose locators the reader numbered from the server's own
-/// sections (a large one read part by part), and only where every check in
-/// `agrees`/`verified` holds; anything else is left out for the caller to read
-/// the message whole. `ids` are distinct.
+/// for locators a part-by-part read recorded (section numbers with their
+/// place on the wire), and only where `agrees` and `verified` hold; anything
+/// else is left out for the caller to read the message whole. `ids` are
+/// distinct; the sections together are refused past `budget` wire bytes.
 pub(super) async fn attachments(
     w: &mut Wire,
     uid: u32,
     ids: &[&str],
     locators: &HashMap<String, Locator>,
+    budget: u64,
 ) -> Result<HashMap<String, String>> {
     let mut out = HashMap::new();
     let wanted: Vec<(&str, &str, &Locator)> = ids
         .iter()
-        .filter_map(|id| Some((*id, attachment_section(id)?, locators.get(*id)?)))
+        .filter_map(|id| {
+            let locator = locators.get(*id)?;
+            locator.placement.as_ref()?;
+            Some((*id, attachment_section(id)?, locator))
+        })
         .collect();
     if wanted.is_empty() {
         return Ok(out);
@@ -571,9 +581,7 @@ pub(super) async fn attachments(
     let Some(root) = &shape.structure else {
         return Ok(out);
     };
-    // A small or unusual message was read whole: its locators are the
-    // whole-message parser's numbering, so it is read whole again.
-    if shape.size <= WHOLE_UP_TO || root.needs_whole() {
+    if root.needs_whole() {
         return Ok(out);
     }
     let leaves = root.leaves();
@@ -591,7 +599,7 @@ pub(super) async fn attachments(
             .ok_or("imap_attachments_too_large")?;
         chosen.push((id, leaf, locator));
     }
-    if total > MAX_REQUEST {
+    if total > budget {
         return Err("imap_attachments_too_large");
     }
     let sizes: HashMap<String, u64> = chosen
@@ -618,7 +626,7 @@ pub(super) async fn attachments(
             .iter()
             .filter(|c| batch.contains(&c.1.section.as_str()))
         {
-            if let Some(data) = verified(&found, leaf, id, locator) {
+            if let Some(data) = verified(&found, leaf, locator) {
                 out.insert((*id).to_owned(), data);
             }
         }

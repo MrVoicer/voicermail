@@ -11,18 +11,34 @@ pub async fn read(account: &str, id: &str) -> Result<Option<Value>> {
     Ok((!value.is_null()).then_some(value))
 }
 pub async fn put(account: &str, id: &str, resource: &Value) -> Result<()> {
-    put_guarded(account, id, resource, Arc::new(Mutex::new(true))).await
+    put_guarded(
+        account,
+        id,
+        resource,
+        Arc::new(Mutex::new(true)),
+        generation(account),
+    )
+    .await
 }
+/// Stores a resource read under the account's cache `generation`: refused
+/// (`cache_stale_generation`) if the account's cache was cleared since, or
+/// (`cache_cancelled`) once `live` is false.
 pub async fn put_guarded(
     account: &str,
     id: &str,
     resource: &Value,
     live: Arc<Mutex<bool>>,
+    generation: u64,
 ) -> Result<()> {
     let params = json!({"accountId":account,"id":id,"resource":resource});
+    let account = account.to_owned();
     tokio::task::spawn_blocking(move || {
         let root = cache_home()?;
         let _lock = OPERATIONS.lock().map_err(|_| "cache_unavailable")?;
+        // Checked under the lock a clear holds while it bumps the generation.
+        if super::generation(&account) != generation {
+            return Err("cache_stale_generation");
+        }
         put_at(&root, &params, &live).map(|_| ())
     })
     .await
@@ -47,6 +63,10 @@ pub(super) fn call_at(root: &Path, method: &str, params: &Value) -> Result<Value
         return Err("method_not_found");
     }
     let account = account_name(field(params, "accountId")?)?;
+    if method == "cache.resourceClear" {
+        // Every copy read before this clear is stale, deleted or not.
+        bump_generation(field(params, "accountId")?);
+    }
     let Some(dir) = directories(root, &["omamail", "resources", &account], false)? else {
         return Ok(if method == "cache.resourceClear" {
             json!({"cleared":true})

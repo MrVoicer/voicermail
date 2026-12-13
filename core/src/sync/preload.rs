@@ -313,6 +313,9 @@ pub(super) fn production(
         let provider = provider.clone();
         let queries = queries.clone();
         Box::pin(async move {
+            // Everything read from here on belongs to this generation of the
+            // account's cache: once it is cleared, none of it is stored.
+            let generation = crate::cache::generation(&account);
             let page = provider.page(&account, limit, &live).await?;
             current(&live)?;
             let ids: Vec<String> = page["ids"]
@@ -356,8 +359,14 @@ pub(super) fn production(
                             .len() as u64
                             <= MAX_AUTOMATIC_BYTES
                     {
-                        crate::cache::resource::put_guarded(&account, &id, &message, live.clone())
-                            .await?;
+                        crate::cache::resource::put_guarded(
+                            &account,
+                            &id,
+                            &message,
+                            live.clone(),
+                            generation,
+                        )
+                        .await?;
                     }
                     Ok::<_, &'static str>((summary, message["sizeEstimate"].as_u64().unwrap_or(0)))
                 });
@@ -376,6 +385,9 @@ pub(super) fn production(
             // accounts only two preload network requests may consume transport slots.
             for (id, size) in ids.into_iter().zip(sizes) {
                 current(&live)?;
+                if crate::cache::generation(&account) != generation {
+                    return Err("preload_cancelled");
+                }
                 if crate::cache::resource::read(&account, &id).await?.is_some() {
                     continue;
                 }
@@ -386,8 +398,14 @@ pub(super) fn production(
                     continue;
                 };
                 current(&live)?;
-                match crate::cache::resource::put_guarded(&account, &id, &resource, live.clone())
-                    .await
+                match crate::cache::resource::put_guarded(
+                    &account,
+                    &id,
+                    &resource,
+                    live.clone(),
+                    generation,
+                )
+                .await
                 {
                     Ok(()) | Err("cache_body_too_large") => (),
                     Err(error) => return Err(error),

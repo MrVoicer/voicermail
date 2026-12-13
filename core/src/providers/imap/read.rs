@@ -12,7 +12,30 @@ mod search;
 pub(crate) struct Locator {
     pub(crate) filename: String,
     pub(crate) mime: String,
+    /// Decoded bytes: exact from a whole read, an upper-bound estimate from a
+    /// part-by-part read.
     pub(crate) size: u64,
+    /// Where the part was on the wire, when the copy's ids are the server's
+    /// own section numbers (a part-by-part read, `"numbering":"sections"`).
+    /// `None` when the whole-message parser numbered them.
+    pub(crate) placement: Option<Placement>,
+}
+/// A part's place and shape on the wire, from the server's BODYSTRUCTURE.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Placement {
+    pub(crate) section: String,
+    pub(crate) encoding: String,
+    pub(crate) octets: u64,
+}
+impl Locator {
+    /// Whether a decoded size fits this locator's: exactly for a whole read's
+    /// copy, under the wire estimate (by at most 5% + 64 bytes) otherwise.
+    pub(crate) fn fits(&self, size: u64) -> bool {
+        if self.placement.is_none() {
+            return size == self.size;
+        }
+        size <= self.size && self.size - size <= self.size / 20 + 64
+    }
 }
 tokio::task_local! {
     /// The locators of the message an `imap.attachment(s)` call names, from
@@ -22,34 +45,65 @@ tokio::task_local! {
 }
 /// Every attachment locator of a cached message resource, by `attachmentId`.
 /// An id that names two different files is left out: neither is trusted.
+/// Placements are kept only from a copy whose ids are section numbers, and
+/// only complete ones.
 pub(crate) fn locators(resource: &Value) -> std::collections::HashMap<String, Locator> {
-    fn walk(part: &Value, depth: usize, left: &mut usize, out: &mut Vec<(String, Locator)>) {
+    fn walk(
+        part: &Value,
+        sections: bool,
+        depth: usize,
+        left: &mut usize,
+        out: &mut Vec<(String, Option<Locator>)>,
+    ) {
         if depth > 12 || *left == 0 {
             return;
         }
         *left -= 1;
         if let Some(children) = part["parts"].as_array() {
             for child in children {
-                walk(child, depth + 1, left, out);
+                walk(child, sections, depth + 1, left, out);
             }
         }
         let id = part["body"]["attachmentId"].as_str().unwrap_or("");
-        if !id.is_empty() {
-            out.push((
-                id.to_owned(),
-                Locator {
-                    filename: part["filename"].as_str().unwrap_or("").to_owned(),
-                    mime: part["mimeType"].as_str().unwrap_or("").to_ascii_lowercase(),
-                    size: part["body"]["size"].as_u64().unwrap_or(0),
-                },
-            ));
+        if id.is_empty() {
+            return;
         }
+        let wire = &part["body"]["wire"];
+        let placement = match (
+            wire["section"].as_str(),
+            wire["encoding"].as_str(),
+            wire["octets"].as_u64(),
+        ) {
+            (Some(section), Some(encoding), Some(octets)) if sections => Some(Placement {
+                section: section.to_owned(),
+                encoding: encoding.to_ascii_lowercase(),
+                octets,
+            }),
+            _ => None,
+        };
+        // A section-numbered copy whose part lacks its placement is not
+        // trusted at all: its id could be either numbering.
+        let trusted = !(sections && placement.is_none());
+        out.push((
+            id.to_owned(),
+            trusted.then(|| Locator {
+                filename: part["filename"].as_str().unwrap_or("").to_owned(),
+                mime: part["mimeType"].as_str().unwrap_or("").to_ascii_lowercase(),
+                size: part["body"]["size"].as_u64().unwrap_or(0),
+                placement,
+            }),
+        ));
     }
+    let sections = resource["numbering"] == "sections";
     let mut all = Vec::new();
-    walk(&resource["payload"], 0, &mut 4096, &mut all);
+    walk(&resource["payload"], sections, 0, &mut 4096, &mut all);
     let mut out = std::collections::HashMap::new();
     let mut ambiguous = BTreeSet::new();
     for (id, locator) in all {
+        let Some(locator) = locator else {
+            ambiguous.insert(id);
+            continue;
+        };
         if out.get(&id).is_some_and(|known| *known != locator) {
             ambiguous.insert(id.clone());
         }
@@ -988,7 +1042,9 @@ fn parse_messages(
                     && !contains(&section, b"FROM")
                 {
                     mime_head = Some(value.text())
-                } else {
+                } else if !full || section.ends_with(b"]") {
+                    // A full read never asks for part of the message:
+                    // `BODY[]<0>` is not the message.
                     raw = Some(value.text())
                 }
             }
@@ -1121,6 +1177,10 @@ async fn messages(p: &Value) -> Result<Value> {
             };
             release(w, key).await;
             if full {
+                // A file served from the whole message needs all of it.
+                if p["exactBody"] == true {
+                    complete_bodies(&data)?;
+                }
                 return rows(data, folder, validity, true, boxes).await;
             }
             // Rows whose structures cannot be parsed are listed from their
@@ -1165,6 +1225,53 @@ async fn messages(p: &Value) -> Result<Value> {
         None
     };
     Ok(json!({"messages":ordered,"warning":error,"continuation":continuation}))
+}
+/// Refuses (`imap_message_incomplete`) a whole-message reply any of whose
+/// messages is not all there: a `BODY[]` literal must be exactly
+/// RFC822.SIZE octets, or (for servers whose size is an estimate) a
+/// multipart message whose closing delimiter arrived.
+fn complete_bodies(data: &[u8]) -> Result<()> {
+    for row in nodes(data)? {
+        if row.len() < 4 || !row[0].is("*") || !row[2].is("FETCH") {
+            continue;
+        }
+        let fields = row[3].list();
+        let mut size = None;
+        let mut body = None;
+        for pair in fields.as_chunks::<2>().0 {
+            if pair[0].is("RFC822.SIZE") {
+                size = std::str::from_utf8(pair[1].text())
+                    .ok()
+                    .and_then(|s| s.parse::<usize>().ok());
+            } else if pair[0].is("BODY[]") {
+                body = Some(pair[1].text());
+            }
+        }
+        let Some(body) = body else { continue };
+        if size != Some(body.len()) && !closed_multipart(body) {
+            return Err("imap_message_incomplete");
+        }
+    }
+    Ok(())
+}
+/// Whether a message is multipart and its closing delimiter is there.
+fn closed_multipart(raw: &[u8]) -> bool {
+    let Ok((headers, _)) = mailparse::parse_headers(raw) else {
+        return false;
+    };
+    let Some(header) = headers
+        .iter()
+        .find(|h| h.get_key().eq_ignore_ascii_case("Content-Type"))
+    else {
+        return false;
+    };
+    let ctype = mailparse::parse_content_type(&header.get_value());
+    let Some(boundary) = ctype.params.get("boundary") else {
+        return false;
+    };
+    ctype.mimetype.starts_with("multipart/")
+        && !boundary.is_empty()
+        && contains(raw, format!("\n--{boundary}--").as_bytes())
 }
 /// The rows of one folder's FETCH reply, parsed off the async runtime.
 async fn rows(
@@ -1265,33 +1372,9 @@ pub(super) async fn call(method: &str, p: &Value) -> Result<Value> {
     }
     if method == "imap.attachment" {
         let wanted = string(p, "attachmentId")?;
-        if let Some(data) = attachments_by_section(p, string(p, "messageId")?, &[wanted])
-            .await?
-            .remove(wanted)
-        {
-            return Ok(json!({ "data": data }));
-        }
-        let mut request = p.clone();
-        request["ids"] = json!([string(p, "messageId")?]);
-        request["full"] = json!(true);
-        request["progressive"] = json!(false);
-        let data = messages(&request).await?;
-        let message = data["messages"]
-            .as_array()
-            .and_then(|v| v.first())
-            .ok_or("imap_message_missing")?;
-        fn part<'a>(payload: &'a Value, id: &str) -> Option<&'a str> {
-            if payload["body"]["attachmentId"] == id {
-                return payload["body"]["data"].as_str();
-            }
-            payload["parts"]
-                .as_array()?
-                .iter()
-                .find_map(|p| part(p, id))
-        }
-        return Ok(
-            json!({"data":part(&message["payload"],string(p,"attachmentId")?).ok_or("imap_attachment_missing")?}),
-        );
+        let mut found = serve(p, string(p, "messageId")?, &[wanted], parts::MAX_SINGLE).await?;
+        let data = found.remove(wanted).ok_or("imap_attachment_missing")?;
+        return Ok(json!({ "data": data }));
     }
     if method == "imap.messages" {
         return messages(p).await;
@@ -1330,46 +1413,175 @@ pub(super) async fn call(method: &str, p: &Value) -> Result<Value> {
     release(w, key).await;
     Ok(result)
 }
+/// The headers' one Content-Transfer-Encoding (lowercase; `7bit` when there
+/// is none), or `None` when they name two different ones: the checks would
+/// read one while the decoder used the other.
+pub(super) fn single_encoding(headers: &[Value]) -> Option<String> {
+    let mut found: Option<String> = None;
+    for header in headers {
+        if !header["name"]
+            .as_str()
+            .is_some_and(|n| n.eq_ignore_ascii_case("Content-Transfer-Encoding"))
+        {
+            continue;
+        }
+        let value = header["value"].as_str()?.trim().to_ascii_lowercase();
+        match &found {
+            Some(known) if *known != value => return None,
+            _ => found = Some(value),
+        }
+    }
+    Some(found.unwrap_or_else(|| "7bit".into()))
+}
+/// The decoded bytes (base64url) of one file of a whole read. With the
+/// reader's locator the part must be that file: by its id and exact name,
+/// type and size when the copy was numbered by the whole-message parser
+/// (as this read is); by name, type and size alone when it was numbered by
+/// sections, and then only if exactly one part fits. Without a locator, the
+/// id alone (nothing else is known). A part with two transfer encodings is
+/// never served.
+fn whole_part<'a>(payload: &'a Value, id: &str, locator: Option<&Locator>) -> Option<&'a str> {
+    fn leaves<'a>(part: &'a Value, depth: usize, left: &mut usize, out: &mut Vec<&'a Value>) {
+        if depth > 12 || *left == 0 {
+            return;
+        }
+        *left -= 1;
+        match part["parts"].as_array() {
+            Some(children) if !children.is_empty() => {
+                for child in children {
+                    leaves(child, depth + 1, left, out);
+                }
+            }
+            _ => out.push(part),
+        }
+    }
+    let mut all = Vec::new();
+    leaves(payload, 0, &mut 4096, &mut all);
+    let named = |part: &Value| {
+        let Some(locator) = locator else {
+            return true;
+        };
+        part["filename"].as_str() == Some(locator.filename.as_str())
+            && part["mimeType"]
+                .as_str()
+                .is_some_and(|m| m.eq_ignore_ascii_case(&locator.mime))
+            && part["body"]["size"]
+                .as_u64()
+                .is_some_and(|size| locator.fits(size))
+    };
+    let usable = |part: &&Value| {
+        part["body"]["data"].is_string()
+            && part["headers"]
+                .as_array()
+                .is_some_and(|h| single_encoding(h).is_some())
+            && named(part)
+    };
+    let candidates: Vec<&Value> = if locator.is_some_and(|l| l.placement.is_some()) {
+        all.into_iter().filter(usable).collect()
+    } else {
+        all.into_iter()
+            .filter(|part| part["body"]["attachmentId"] == id)
+            .filter(usable)
+            .collect()
+    };
+    match candidates[..] {
+        [part] => part["body"]["data"].as_str(),
+        _ => None,
+    }
+}
+/// The files `ids` of one message: by their own sections where the reader's
+/// copy allows (`attachments_by_section`), the rest from one whole read
+/// checked by `whole_part`. The answer is bounded before any byte is copied
+/// into it.
+async fn serve(
+    p: &Value,
+    message: &str,
+    ids: &[&str],
+    budget: u64,
+) -> Result<BTreeMap<String, String>> {
+    let locators = LOCATORS.try_with(Clone::clone).unwrap_or_default();
+    let mut found = attachments_by_section(p, message, ids, &locators, budget).await?;
+    let mut total = found.values().try_fold(0usize, |sum, data| {
+        sum.checked_add(data.len())
+            .filter(|sum| *sum <= MAX_ATTACHMENTS_ANSWER)
+            .ok_or("imap_attachments_too_large")
+    })?;
+    if ids.iter().all(|id| found.contains_key(*id)) {
+        return Ok(found);
+    }
+    let mut request = p.clone();
+    request["ids"] = json!([message]);
+    request["full"] = json!(true);
+    request["progressive"] = json!(false);
+    request["exactBody"] = json!(true);
+    let data = messages(&request).await?;
+    let resource = data["messages"]
+        .as_array()
+        .and_then(|v| v.first())
+        .ok_or("imap_message_missing")?;
+    let mut picked = Vec::new();
+    for id in ids {
+        if found.contains_key(*id) {
+            continue;
+        }
+        let data = whole_part(&resource["payload"], id, locators.get(*id))
+            .ok_or("imap_attachment_missing")?;
+        total = total
+            .checked_add(data.len())
+            .filter(|total| *total <= MAX_ATTACHMENTS_ANSWER)
+            .ok_or("imap_attachments_too_large")?;
+        picked.push((*id, data));
+    }
+    for (id, data) in picked {
+        found.insert(id.to_owned(), data.to_owned());
+    }
+    Ok(found)
+}
 /// Attachments of one message fetched by their sections alone, never the whole
-/// message. Only ids the reader's copy of the message describes (`LOCATORS`)
-/// are fetched so; a refused fetch, or a section that is not the file its
-/// locator names, is left out for the caller to read whole.
+/// message. Only ids a part-by-part read numbered (`Locator::placement`) are
+/// fetched so; a refused fetch, or a section that is not the file its locator
+/// names, is left out for the caller to read whole.
 async fn attachments_by_section(
     p: &Value,
     message: &str,
     ids: &[&str],
+    locators: &std::collections::HashMap<String, Locator>,
+    budget: u64,
 ) -> Result<BTreeMap<String, String>> {
     let id = message_id(message)?;
-    let locators = LOCATORS.try_with(Clone::clone).unwrap_or_default();
-    if !ids
-        .iter()
-        .any(|a| parts::attachment_section(a).is_some() && locators.contains_key(*a))
-    {
+    if !ids.iter().any(|a| {
+        parts::attachment_section(a).is_some()
+            && locators.get(*a).is_some_and(|l| l.placement.is_some())
+    }) {
         return Ok(BTreeMap::new());
     }
     let (mut w, key) = acquire(p).await?;
     mailboxes(&mut w, p).await?;
     select_current(&mut w, id.folder, id.validity).await?;
-    match parts::attachments(&mut w, id.uid, ids, &locators).await {
+    match parts::attachments(&mut w, id.uid, ids, locators, budget).await {
         Ok(found) => {
             release(w, key).await;
             Ok(found.into_iter().collect())
         }
-        // Completed commands: the connection is still in step.
-        Err("imap_command_failed" | "imap_invalid_response") => {
+        // A refusal is a completed command: the connection is in step.
+        Err("imap_command_failed") => {
             release(w, key).await;
             Ok(BTreeMap::new())
         }
+        // A reply that could not be read may have been left mid-way: the
+        // connection is dropped, and the message is read whole.
+        Err("imap_invalid_response" | "imap_response_too_complex") => Ok(BTreeMap::new()),
         Err(error) => Err(error),
     }
 }
-/// The most base64url text one `imap.attachments` answer carries.
+/// The most base64url text one attachments answer carries.
 const MAX_ATTACHMENTS_ANSWER: usize = 32 * 1024 * 1024;
 /// `imap.attachments`: several attachments of one message (Download all),
 /// each fetched once by its section; any the sections cannot serve come from
-/// one whole read. Ids are distinct; a request whose files together exceed
-/// the answer's bound is refused (`imap_attachments_too_large`) so the caller
-/// asks for fewer at a time.
+/// one whole read. Ids are distinct. The sections fetched together are
+/// bounded (`parts::MAX_REQUEST`, or `MAX_SINGLE` for one file) and so is the
+/// answer; past either the request is refused (`imap_attachments_too_large`)
+/// so the caller asks for fewer at a time.
 async fn attachments(p: &Value) -> Result<Value> {
     let message = string(p, "messageId")?;
     let ids = p["attachmentIds"]
@@ -1386,38 +1598,19 @@ async fn attachments(p: &Value) -> Result<Value> {
     if ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
         return Err("invalid_params");
     }
-    let mut found = attachments_by_section(p, message, &ids).await?;
-    if ids.iter().any(|id| !found.contains_key(*id)) {
-        let mut request = p.clone();
-        request["ids"] = json!([message]);
-        request["full"] = json!(true);
-        request["progressive"] = json!(false);
-        let data = messages(&request).await?;
-        let resource = data["messages"]
-            .as_array()
-            .and_then(|v| v.first())
-            .ok_or("imap_message_missing")?;
-        for id in &ids {
-            if !found.contains_key(*id)
-                && let Some(bytes) =
-                    crate::message::content::attachment_locator_data(&resource["payload"], id)
-            {
-                found.insert((*id).to_owned(), bytes.to_owned());
-            }
-        }
-        // The whole message goes before the answer is built.
-        drop(data);
-    }
-    let mut total = 0usize;
-    let mut list = Vec::with_capacity(ids.len());
-    for id in &ids {
-        let data = found.remove(*id).ok_or("imap_attachment_missing")?;
-        total = total
-            .checked_add(data.len())
-            .filter(|total| *total <= MAX_ATTACHMENTS_ANSWER)
-            .ok_or("imap_attachments_too_large")?;
-        list.push(json!({"attachmentId":id,"data":data}));
-    }
+    let budget = if ids.len() == 1 {
+        parts::MAX_SINGLE
+    } else {
+        parts::MAX_REQUEST
+    };
+    let mut found = serve(p, message, &ids, budget).await?;
+    let list = ids
+        .iter()
+        .map(|id| {
+            let data = found.remove(*id).ok_or("imap_attachment_missing")?;
+            Ok(json!({"attachmentId":id,"data":data}))
+        })
+        .collect::<Result<Vec<_>>>()?;
     Ok(json!({ "attachments": list }))
 }
 #[cfg(test)]

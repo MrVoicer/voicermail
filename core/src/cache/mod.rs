@@ -22,6 +22,25 @@ const MAX_BODIES: usize = 1000;
 #[cfg(test)]
 static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static OPERATIONS: Mutex<()> = Mutex::new(());
+/// Each account's cache generation: bumped (under `OPERATIONS`) whenever its
+/// cached messages are cleared, whether or not every file could be deleted.
+/// A writer that read its message under an older generation is refused, and
+/// the reader serves nothing prepared under one.
+static GENERATIONS: Mutex<std::collections::BTreeMap<String, u64>> =
+    Mutex::new(std::collections::BTreeMap::new());
+/// The account's current cache generation.
+pub fn generation(account: &str) -> u64 {
+    GENERATIONS
+        .lock()
+        .map(|g| g.get(&account.to_lowercase()).copied().unwrap_or(0))
+        .unwrap_or(u64::MAX)
+}
+fn bump_generation(account: &str) {
+    if let Ok(mut g) = GENERATIONS.lock() {
+        let next = g.entry(account.to_lowercase()).or_insert(0);
+        *next = next.wrapping_add(1);
+    }
+}
 type Result<T> = std::result::Result<T, &'static str>;
 
 fn imap_account(account: &str) -> bool {
@@ -197,6 +216,9 @@ fn call_at(root: &Path, method: &str, params: &Value) -> Result<Value> {
     }
     let account = account_name(field(params, "accountId")?)?;
     if method == "cache.bodyClear" {
+        // Every copy read before this clear is stale, even if a file below
+        // cannot be deleted.
+        bump_generation(field(params, "accountId")?);
         // Validate both disposable stores before deleting any account data.
         let mut stores = Vec::new();
         for kind in ["bodies", "resources"] {
