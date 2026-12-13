@@ -315,6 +315,13 @@ export interface ListRowProps {
   title: string;
   /** The last line, one line at most: the snippet. */
   detail?: string;
+  /** After the detail, on its line (a label pill): the snippet gives way. */
+  detailTrail?: JSX.Element;
+  /** A line of its own under the detail (attachment chips): the row is
+   * `FOOTER_PT` taller, as `listRowHeight` says. */
+  footer?: JSX.Element;
+  /** One line per message: sender, subject and preview, then the meta and time. */
+  compact?: boolean;
   /** Unread: the lead dot, and the title and overline in bold. */
   unread?: boolean;
   /** The row the reader shows, or checked: the selected fill and bright text, weight left to `unread` (screen readers hear "selected"). */
@@ -433,9 +440,21 @@ function LaneAction(props: { action: RowQuickAction; testID?: string }) {
   );
 }
 
-/** A `fixedHeight` row's height at the current scale: 80pt with a detail line, 58pt without (no empty line is kept). */
-export function listRowHeight(hasDetail: boolean): number {
-  return scaled(hasDetail ? 80 : 58);
+/** A footer line's share of a row: a 20pt chip and its 6pt gap. */
+export const FOOTER_PT = 26;
+/** A compact (one-line) row. */
+export const COMPACT_ROW_PT = 40;
+
+/** A `fixedHeight` row's height at the current scale: 80pt with a detail line, 58pt without (no empty line is kept), and `FOOTER_PT` more with a footer; a compact row is one line. */
+export function listRowHeight(hasDetail: boolean, hasFooter = false, compact = false): number {
+  if (compact) return scaled(COMPACT_ROW_PT);
+  return scaled((hasDetail ? 80 : 58) + (hasFooter ? FOOTER_PT : 0));
+}
+
+function fixedRowClass(props: { detail?: string; footer?: JSX.Element; compact?: boolean }): string {
+  if (props.compact) return sizedBox(`h-[${COMPACT_ROW_PT}px]`, "h", COMPACT_ROW_PT);
+  const pt = (props.detail ? 80 : 58) + (props.footer ? FOOTER_PT : 0);
+  return sizedBox(`h-[${pt}px]`, "h", pt);
 }
 
 /** The lead before a row's text (ring and padding), 16 as on every side: the unread dot is centred in it. */
@@ -484,7 +503,7 @@ export function ListRow(props: ListRowProps) {
         props.inset ? cx("self-stretch", sizedBox("mx-1.5", "mx", 6)) : "w-full",
         sizedBox("px-[15px]", "px", 15),
         props.fixedHeight
-          ? cx(props.detail ? sizedBox("h-[80px]", "h", 80) : sizedBox("h-[58px]", "h", 58), "items-center")
+          ? cx(fixedRowClass(props), "items-center")
           : sizedBox("py-[15px]", "py", 15),
         props.flush ? "" : RADIUS,
         RING.rest,
@@ -497,48 +516,37 @@ export function ListRow(props: ListRowProps) {
         CLASS.wash,
       )}
     >
-      {/* Lines of one message sit close (2pt); rows are set apart by the
-          row's own padding, so the eye finds the next message at once. */}
-      <View class={cx("flex-1 min-w-0 gap-0.5")}>
-        {/* Centred, not baseline-aligned: a star's box would otherwise set the
-            baseline, and a starred row's sender sit lower than the rest. */}
-        <View class={cx("relative flex-row items-center gap-2")}>
-          {/* The dot centred in its lane before the text, on the overline's line. */}
-          <View
-            testID={props.testID ? `${props.testID}-dot` : undefined}
-            class="absolute top-0 bottom-0 justify-center"
-            style={{ left: -(scaled(LEAD) + DOT) / 2 }}
-          >
+      <If when={props.compact}>
+        {/* One line: the sender in a lane of its own, the subject and its
+            preview after it, then the meta and the time on the trailing
+            edge (quick actions over them, as in a full row). */}
+        <View class="relative flex-1 min-w-0 flex-row items-center gap-3">
+          <View class="absolute top-0 bottom-0 justify-center" style={{ left: -(scaled(LEAD) + DOT) / 2 }}>
             <UnreadDot unread={!!props.unread} size="small" />
           </View>
-          {/* The conversation's count beside its sender ("Grace Hopper 3"),
-              not among the meta, where a bare digit reads as part of the time. */}
-          <View class="flex-1 min-w-0 flex-row items-center gap-1.5">
-            <Text
-              class={cx(
-                TYPE.md,
-                "shrink min-w-0 line-clamp-1",
-                // One weight for names (v3): unread is the brighter colour and
-                // the dot; a read sender still a step above its preview.
-                props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground",
-              )}
-            >
+          <View class="flex-row items-center gap-1.5 shrink-0" style={{ width: scaled(176) }}>
+            <Text class={cx(TYPE.body, "shrink min-w-0 line-clamp-1", props.unread ? "font-medium" : "",
+              props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground")}>
               {props.overline ?? ""}
             </Text>
             <If when={(props.threadCount ?? 0) > 1}>
               <ThreadCount count={props.threadCount!} testID={props.testID ? `${props.testID}-thread` : undefined} />
             </If>
           </View>
-          {/* The trailing metadata, ending on the row's trailing edge. Quick
-              actions take its place while they show. */}
+          <Text class={cx(TYPE.body, "flex-1 min-w-0 line-clamp-1")}>
+            <Text class={cx(props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground/90")}>{props.title}</Text>
+            <If when={props.detail}>
+              <Text class={cx("text-text-secondary", props.selected ? SELECTED_CAPTION : "")}>{"  ·  " + (props.detail ?? "")}</Text>
+            </If>
+          </Text>
+          {props.detailTrail}
+          {props.actions}
           <View
             testID={props.testID ? `${props.testID}-meta` : undefined}
             class={cx("flex-row items-center gap-2", laneActions() ? metaHidden() : "", "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none")}
           >
             {props.meta}
             <If when={props.time}>
-              {/* A right-aligned lane as wide as "Dec 30": the star before it
-                  keeps one column from row to row. */}
               <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : "")}
                 style={{ minWidth: scaled(46), textAlign: "right" }}>
                 {props.time}
@@ -546,13 +554,7 @@ export function ListRow(props: ListRowProps) {
             </If>
           </View>
           <If when={laneActions()}>
-            {/* Quick actions over the sender line's trailing metadata (Folio:
-                the subject keeps its full width). Shown on hover, the keyboard
-                focus, or when the list asks; hidden, they take no press. */}
-            <View
-              class={cx("absolute right-0 top-0 bottom-0 justify-center")}
-              style={{ pointerEvents: "box-none" }}
-            >
+            <View class="absolute right-0 top-0 bottom-0 justify-center" style={{ pointerEvents: "box-none" }}>
               <View
                 testID={props.testID ? `${props.testID}-actions` : undefined}
                 class={cx(
@@ -573,25 +575,110 @@ export function ListRow(props: ListRowProps) {
             </View>
           </If>
         </View>
-        {/* The title keeps its full width: the quick actions sit on the sender line. */}
-        <View class={cx("flex-row items-center gap-1")}>
-          <Text
-            class={cx(
-              TYPE.body,
-              "flex-1 min-w-0 line-clamp-1",
-              // Unread: the subject alone carries a medium weight.
-              // A read subject a step under its sender: who, then what.
-              props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground/90",
-            )}
-          >
-            {props.title}
-          </Text>
-          {props.actions}
+      </If>
+      <If when={!props.compact}>
+      {/* Lines of one message sit close (2pt); rows are set apart by the
+            row's own padding, so the eye finds the next message at once. */}
+        <View class={cx("flex-1 min-w-0 gap-0.5")}>
+          {/* Centred, not baseline-aligned: a star's box would otherwise set the
+              baseline, and a starred row's sender sit lower than the rest. */}
+          <View class={cx("relative flex-row items-center gap-2")}>
+            {/* The dot centred in its lane before the text, on the overline's line. */}
+            <View
+              testID={props.testID ? `${props.testID}-dot` : undefined}
+              class="absolute top-0 bottom-0 justify-center"
+              style={{ left: -(scaled(LEAD) + DOT) / 2 }}
+            >
+              <UnreadDot unread={!!props.unread} size="small" />
+            </View>
+            {/* The conversation's count beside its sender ("Grace Hopper 3"),
+                not among the meta, where a bare digit reads as part of the time. */}
+            <View class="flex-1 min-w-0 flex-row items-center gap-1.5">
+              <Text
+                class={cx(
+                  TYPE.md,
+                  "shrink min-w-0 line-clamp-1",
+                  // One weight for names (v3): unread is the brighter colour and
+                  // the dot; a read sender still a step above its preview.
+                  props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground",
+                )}
+              >
+                {props.overline ?? ""}
+              </Text>
+              <If when={(props.threadCount ?? 0) > 1}>
+                <ThreadCount count={props.threadCount!} testID={props.testID ? `${props.testID}-thread` : undefined} />
+              </If>
+            </View>
+            {/* The trailing metadata, ending on the row's trailing edge. Quick
+                actions take its place while they show. */}
+            <View
+              testID={props.testID ? `${props.testID}-meta` : undefined}
+              class={cx("flex-row items-center gap-2", laneActions() ? metaHidden() : "", "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none")}
+            >
+              {props.meta}
+              <If when={props.time}>
+                {/* A right-aligned lane as wide as "Dec 30": the star before it
+                    keeps one column from row to row. */}
+                <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : "")}
+                  style={{ minWidth: scaled(46), textAlign: "right" }}>
+                  {props.time}
+                </Text>
+              </If>
+            </View>
+            <If when={laneActions()}>
+              {/* Quick actions over the sender line's trailing metadata (Folio:
+                  the subject keeps its full width). Shown on hover, the keyboard
+                  focus, or when the list asks; hidden, they take no press. */}
+              <View
+                class={cx("absolute right-0 top-0 bottom-0 justify-center")}
+                style={{ pointerEvents: "box-none" }}
+              >
+                <View
+                  testID={props.testID ? `${props.testID}-actions` : undefined}
+                  class={cx(
+                    "flex-row items-center gap-1 pl-2",
+                    shown()
+                      ? "opacity-100"
+                      : cx(
+                          "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto",
+                          "group-focus-visible:opacity-100 focus-within:opacity-100 focus-within:pointer-events-auto",
+                        ),
+                    "transition-opacity duration-[120ms] ease-out motion-reduce:transition-none",
+                  )}
+                >
+                  {quick().map((action) => (
+                    <LaneAction action={action} testID={props.testID ? `${props.testID}-${action.name}` : undefined} />
+                  ))}
+                </View>
+              </View>
+            </If>
+          </View>
+          {/* The title keeps its full width: the quick actions sit on the sender line. */}
+          <View class={cx("flex-row items-center gap-1")}>
+            <Text
+              class={cx(
+                TYPE.body,
+                "flex-1 min-w-0 line-clamp-1",
+                // Unread: the subject alone carries a medium weight.
+                // A read subject a step under its sender: who, then what.
+                props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground/90",
+              )}
+            >
+              {props.title}
+            </Text>
+            {props.actions}
+          </View>
+          <If when={props.detail}>
+            <View class="flex-row items-center gap-2">
+              <Text class={cx(TEXT.caption, "flex-1 min-w-0 line-clamp-1", props.selected ? SELECTED_CAPTION : "")}>{props.detail}</Text>
+              {props.detailTrail}
+            </View>
+          </If>
+          <If when={props.footer}>
+            <View class={cx("flex-row items-center", sizedBox("pt-1", "pt", 4))}>{props.footer}</View>
+          </If>
         </View>
-        <If when={props.detail}>
-          <Text class={cx(TEXT.caption, "line-clamp-1", props.selected ? SELECTED_CAPTION : "")}>{props.detail}</Text>
-        </If>
-      </View>
+      </If>
     </View>
   );
 }
