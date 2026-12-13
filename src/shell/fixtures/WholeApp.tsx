@@ -69,6 +69,11 @@ const ROWS: Summary[] = [
   row("m6", { from: { name: "Radia Perlman" }, subject: "Spanning tree poem", snippet: "I think that I shall never see a graph more lovely than a tree.", dateMs: NOW - 40 * 24 * 60 * MIN }),
 ];
 
+let offlineSam = {
+  accountId: SAM, enabled: true, supported: true, state: "downloading", reason: null, downloaded: 1240, total: 8500, totalExact: true,
+  failed: 0, bytesUsed: 482344960, budgetBytes: 10 * 1024 ** 3, retryAt: null, lastSyncedAt: null, sequence: 1,
+};
+
 function answer(method: string, params: any): unknown {
   switch (method) {
     case "system.info":
@@ -84,6 +89,21 @@ function answer(method: string, params: any): unknown {
       return { records: [], due: [] };
     case "contacts.suggest":
       return [{ name: "Ann Lee", email: "ann@example.net" }];
+    // Keep mail on this computer: Sam's IMAP mailbox downloading, Jane's Gmail not yet supported.
+    case "offline.status":
+      return { accounts: [offlineSam, { ...offlineSam, accountId: JANE, supported: false, enabled: false, state: "disabled", downloaded: 0, total: 0, bytesUsed: 0 }] };
+    case "offline.pause":
+      offlineSam = { ...offlineSam, state: "paused", sequence: offlineSam.sequence + 1 };
+      return offlineSam;
+    case "offline.resume":
+      offlineSam = { ...offlineSam, state: "downloading", sequence: offlineSam.sequence + 1 };
+      return offlineSam;
+    case "offline.configure":
+      offlineSam = { ...offlineSam, enabled: params?.enabled === true, state: params?.enabled ? "downloading" : "disabled",
+        budgetBytes: Number(params?.budgetBytes ?? offlineSam.budgetBytes), sequence: offlineSam.sequence + 1 };
+      return offlineSam;
+    case "offline.environment":
+      return {};
     default:
       return null;
   }

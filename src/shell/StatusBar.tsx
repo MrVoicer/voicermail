@@ -13,6 +13,22 @@ import { keyContext } from "../keys/router";
 import { Button, cx, FILL, Kbd, LINE, sizedBox, StatusButton, TEXT, TYPE } from "../ui";
 import { AccountMenu } from "./AccountMenu";
 import { downloads } from "../features/reader/downloads";
+import { active as offlineActive, startOffline, stateText } from "../mail/offline";
+
+/** The status bar's line for downloaded mail: one account's state, or the
+ * accounts' sum while several download ("" when none is busy). */
+function offlineLine(): string {
+  const busy = offlineActive();
+  if (busy.length === 0) return "";
+  if (busy.length === 1) return stateText(busy[0]);
+  const downloading = busy.filter((s) => s.state === "downloading");
+  if (downloading.length > 0 && downloading.every((s) => s.totalExact)) {
+    const done = downloading.reduce((n, s) => n + s.downloaded, 0);
+    const total = downloading.reduce((n, s) => n + s.total, 0);
+    return "Downloading mail · " + done.toLocaleString("en-US") + " of " + total.toLocaleString("en-US");
+  }
+  return stateText(busy[0]) + " · " + busy.length + " mailboxes";
+}
 import type { Mode } from "./layout";
 
 /** "3 selected", as the Qt bar said it. */
@@ -27,6 +43,7 @@ export interface StatusBarProps {
 }
 
 export function StatusBar(props: StatusBarProps) {
+  startOffline();
   const hintsWidth = signal(0);
   const barWidth = signal(0);
   const leftWidth = signal(0);
@@ -92,6 +109,15 @@ export function StatusBar(props: StatusBarProps) {
             label="Go to the message whose attachments are saving"
             text={"Saving attachments · " + downloads.running()!.saved + " of " + downloads.running()!.ids.length}
             onPress={() => downloads.goTo(downloads.running()!)}
+          />
+        </If>
+        {/* Keep mail on this computer: how far the download got, and a press to its settings. */}
+        <If when={offlineLine() !== ""}>
+          <StatusButton
+            testID="status-offline"
+            label="Downloaded mail settings"
+            text={offlineLine()}
+            onPress={() => app.push("settings", { section: "offline" })}
           />
         </If>
         <If when={(report().activity ?? "") !== "" && !app.showPage()}>

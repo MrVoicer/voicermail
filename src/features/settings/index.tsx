@@ -31,6 +31,7 @@ import { settings } from "./store";
 import { AnalyticsSetting } from "../analytics";
 import { CalendarSettings } from "../calendar";
 import { ContactsSettings } from "./ContactsSettings";
+import { OfflineSettings } from "./OfflineSettings";
 
 export { settings } from "./store";
 
@@ -42,6 +43,7 @@ const SECTIONS = [
   { id: "notifications", title: "Notifications" },
   { id: "writing", title: "Writing" },
   { id: "mailboxes", title: "Mailboxes" },
+  { id: "offline", title: "Downloaded mail" },
   { id: "calendars", title: "Calendars" },
   { id: "contacts", title: "Contacts" },
   { id: "oauth", title: "Google OAuth client" },
@@ -71,6 +73,10 @@ export function SettingsPage() {
     current.set(id);
     refs[id]?.reveal({ vertical: "start" });
   }
+
+  // Opened for one section (the status bar's "Downloading mail" opens Downloaded mail).
+  const asked = String((app.nav()[app.nav().length - 1] as any)?.section ?? "");
+  if (SECTIONS.some((s) => s.id === asked)) setTimeout(() => go(asked as SectionId), 120);
 
   const railSections = SECTIONS.filter((s) => s.id !== "mailClient" || hasMailClient);
   // The rail is one Tab stop: Up / Down, Home / End move to a section and scroll to it.
@@ -159,6 +165,9 @@ export function SettingsPage() {
           <SettingSection testID="settings-section-mailboxes" title="Mailboxes" viewRef={ref("mailboxes")}>
             <IdentityFields />
             <MailboxList />
+          </SettingSection>
+          <SettingSection testID="settings-section-offline" title="Downloaded mail" viewRef={ref("offline")}>
+            <OfflineSettings />
           </SettingSection>
           {/* The calendar's component brings its own headings; its top stands in for the rail, as in Qt. */}
           <View testID="settings-section-calendars" ref={ref("calendars")}>
