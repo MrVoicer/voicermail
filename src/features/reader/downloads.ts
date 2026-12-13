@@ -41,6 +41,8 @@ export interface Batch {
   /** Its whole path, once the first file is written. */
   folderPath: string;
   ids: string[];
+  /** The files this batch has saved into its folder (its count is `saved`). */
+  done: string[];
   saved: number;
   failed: number;
   running: boolean;
@@ -108,26 +110,44 @@ async function fetchAndStore(s: Source, file: Images.Attachment, folder: { name:
   return { path, folder: typeof stored?.folder === "string" ? stored.folder : "" };
 }
 
+/** Single saves in flight, by file: a Download all waits for them. */
+const singles = new Map<string, Promise<string>>();
+
+/** Records `id` as saved by the batch of `s` (begun at `startedAt`). */
+function batchSaved(s: Source, startedAt: number, id: string, path: string, folderName: string) {
+  const now = untracked(batches)[messageKey(s)];
+  if (!now || now.startedAt !== startedAt || now.done.includes(id)) return;
+  const done = [...now.done, id];
+  patchBatch(s, { done, saved: done.length, folderName, folderPath: now.folderPath || parent(path) });
+}
+
 /** One file into Downloads (a card's Save). Resolves with its path, "" when it failed. */
-async function saveOne(s: Source, file: Images.Attachment): Promise<string> {
+function saveOne(s: Source, file: Images.Attachment): Promise<string> {
   const id = String(file.attachmentId ?? "");
-  const state = untracked(files)[fileKey(s, id)]?.state;
-  if (id === "" || state === "saving" || state === "queued") return "";
-  // A file a Download all could not save goes, on its retry, to that
-  // batch's folder and counts toward it, so the batch's "the other N" and
-  // its counts stay true.
-  const key = messageKey(s);
-  const owner = untracked(batches)[key];
-  const inBatch = !!owner && !owner.running && owner.ids.includes(id) && owner.folderPath !== "";
+  const k = fileKey(s, id);
+  const state = untracked(files)[k]?.state;
+  if (id === "" || state === "saving" || state === "queued") return Promise.resolve("");
+  const run = saveSingle(s, file, id).finally(() => singles.delete(k));
+  singles.set(k, run);
+  return run;
+}
+
+async function saveSingle(s: Source, file: Images.Attachment, id: string): Promise<string> {
+  // A file of a finished Download all goes, on its retry, to that batch's
+  // folder (made now if none of its files got there) and counts toward it,
+  // so its "the other N" and its counts stay true.
+  const owner = untracked(batches)[messageKey(s)];
+  const inBatch = !!owner && !owner.running && owner.ids.includes(id) && !owner.done.includes(id);
   setFile(s, id, { state: "saving", path: "" });
   try {
-    const { path } = await fetchAndStore(s, file, inBatch ? { name: owner!.folderName, fresh: false } : null);
-    setFile(s, id, { state: "saved", path });
-    const now = untracked(batches)[key];
-    if (inBatch && now && now.startedAt === owner!.startedAt && !now.running) {
-      patchBatch(s, { saved: Math.min(now.ids.length, now.saved + 1), failed: Math.max(0, now.failed - 1) });
+    const result = await fetchAndStore(s, file, inBatch ? { name: owner!.folderName, fresh: owner!.folderPath === "" } : null);
+    setFile(s, id, { state: "saved", path: result.path });
+    if (inBatch) {
+      batchSaved(s, owner!.startedAt, id, result.path, result.folder || owner!.folderName);
+      const now = untracked(batches)[messageKey(s)];
+      if (now && now.startedAt === owner!.startedAt) patchBatch(s, { failed: Math.max(0, now.failed - 1) });
     }
-    return path;
+    return result.path;
   } catch {
     setFile(s, id, { state: "failed", path: "" });
     return "";
@@ -143,21 +163,23 @@ async function saveAll(s: Source, all: readonly Images.Attachment[], folderName:
   const key = messageKey(s);
   const before = untracked(batches)[key];
   if (before?.running) return;
-  const ids = all.map((f) => String(f.attachmentId ?? "")).filter((id) => id !== "");
+  const ids = [...new Set(all.map((f) => String(f.attachmentId ?? "")).filter((id) => id !== ""))];
   if (ids.length === 0) return;
-  // A finished batch pressed again (Download all again) starts a new folder.
-  const resume = !!before && (before.cancelled || before.failed > 0) && before.saved < before.ids.length;
+  // A batch with files still to save carries on in its folder; a finished
+  // one pressed again (Download all again) starts a new folder.
+  const resume = !!before && before.done.length < before.ids.length;
   const batch: Batch = resume
     ? { ...before!, running: true, cancelled: false, failed: 0 }
-    : { readerId: s.readerId, accountId: s.accountId, sourceId: s.sourceId, mailbox: untracked(app.mailbox), folderName, folderPath: "", ids, saved: 0, failed: 0, running: true, cancelled: false, startedAt: Date.now() };
+    : { readerId: s.readerId, accountId: s.accountId, sourceId: s.sourceId, mailbox: untracked(app.mailbox), folderName, folderPath: "", ids, done: [], saved: 0, failed: 0, running: true, cancelled: false, startedAt: Date.now() };
   batches.set({ ...untracked(batches), [key]: batch });
-  const todo = all.filter((f) => {
+  const todo = all.filter((f, i) => {
     const id = String(f.attachmentId ?? "");
-    return id !== "" && (!resume || untracked(files)[fileKey(s, id)]?.state !== "saved");
+    return id !== "" && all.findIndex((g) => String(g.attachmentId ?? "") === id) === i && !batch.done.includes(id);
   });
+  // A card's own save still going finishes first: the file is never written twice at once.
+  await Promise.all(todo.map((f) => singles.get(fileKey(s, String(f.attachmentId))) ?? null));
   for (const f of todo) setFile(s, String(f.attachmentId), { state: "queued", path: "" });
-  let folder = { name: batch.folderName, fresh: !resume || batch.folderPath === "" };
-  let saved = resume ? batch.saved : 0;
+  let folder = { name: batch.folderName, fresh: batch.folderPath === "" };
   let failed = 0;
   for (const f of todo) {
     if (untracked(batches)[key]?.cancelled) break;
@@ -167,8 +189,7 @@ async function saveAll(s: Source, all: readonly Images.Attachment[], folderName:
       const result = await fetchAndStore(s, f, folder);
       if (result.folder !== "") folder = { name: result.folder, fresh: false };
       setFile(s, id, { state: "saved", path: result.path });
-      saved++;
-      patchBatch(s, { saved, folderName: folder.name, folderPath: parent(result.path) });
+      batchSaved(s, batch.startedAt, id, result.path, folder.name);
     } catch {
       setFile(s, id, { state: "failed", path: "" });
       failed++;
@@ -182,9 +203,21 @@ async function saveAll(s: Source, all: readonly Images.Attachment[], folderName:
     if (now[k]?.state === "queued") delete now[k];
   }
   files.set(now);
-  const end = untracked(batches)[key]!;
   patchBatch(s, { running: false });
-  void announceIfAway(end, saved, failed);
+  const end = untracked(batches)[key]!;
+  forgetOldBatches();
+  void announceIfAway(end, end.saved, failed);
+}
+
+/** Finished batches remembered for their summary lines; the oldest go first. */
+const KEEP_BATCHES = 50;
+function forgetOldBatches() {
+  const all = Object.entries(untracked(batches));
+  const finished = all.filter(([, b]) => !b.running).sort((a, b) => a[1].startedAt - b[1].startedAt);
+  if (finished.length <= KEEP_BATCHES) return;
+  const next = { ...untracked(batches) };
+  for (const [key] of finished.slice(0, finished.length - KEEP_BATCHES)) delete next[key];
+  batches.set(next);
 }
 
 /** A long batch that ends while the window is in the background says so on

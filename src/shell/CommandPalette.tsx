@@ -46,7 +46,7 @@ export function paletteFromMenu(menu: readonly MenuItem[]): PaletteItem[] {
 /** The place a command was chosen for: if any of it changes before the
  * command can run, it does not run (it would act on something else). */
 function context(): string {
-  return JSON.stringify([app.accountId(), app.mailbox(), app.query(), app.selectedId(), app.checked(), app.page()]);
+  return JSON.stringify([app.accountId(), app.mailbox(), app.query(), app.selectedId(), app.cursorId(), app.checked(), app.page()]);
 }
 
 let runToken = 0;

@@ -10,12 +10,19 @@ import { listStore } from "./store";
  * if the person is still on the same one by then (one press, not two). */
 function nextAfterMore() {
   const from = untracked(() => app.selectedId());
+  const view = untracked(() => app.accountId() + "\u0000" + app.mailbox() + "\u0000" + app.query());
   const length = untracked(() => listStore.messages().length);
   listStore.loadMore();
   let waited = 0;
   const check = () => {
+    // Only for the same message in the same list: another view, or a move,
+    // and the press is spent.
     if (untracked(() => app.selectedId()) !== from) return;
-    if (untracked(() => listStore.messages().length) > length) {
+    if (untracked(() => app.accountId() + "\u0000" + app.mailbox() + "\u0000" + app.query()) !== view) return;
+    // New mail arriving at the top is not the next page: step only when the
+    // open message is no longer the last.
+    const list = untracked(() => listStore.messages());
+    if (list.length > length && list[list.length - 1]?.id !== from) {
       listStore.moveCursor(1);
       return;
     }

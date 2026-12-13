@@ -253,8 +253,13 @@ function reset() {
   stopThumbnails();
 }
 
+/** The account the open message was opened under ("" in the unified view,
+ * where the id carries it). */
+let openedIn = "";
+
 function open(id: string) {
   serial++;
+  openedIn = untracked(() => app.accountId());
   live = false;
   markedRead = false;
   if (cancelCurrent) cancelCurrent();
@@ -388,8 +393,7 @@ async function prepareRound(id: string, round: number) {
       const resource = await call<any>("reader.open", {
         accountId: at.accountId, id: at.sourceId, requestId: requestPrefix + "-ahead-" + ++requestSerial, cacheOnly, now: Date.now(), options,
       }).catch(() => null);
-      // A read that ends after the person moved on is still a good copy to
-      // keep; the round itself stops here.
+      if (round !== preparing) return;
       if (resource && resource.nativeContent) {
         remember(at, true, resource);
         break;
@@ -458,7 +462,7 @@ function markOpenRead() {
     readTimer = null;
     readTimerFor = "";
     // Checked again when it fires: still this message, still wanted.
-    if (markedRead || untracked(() => openId()) !== id || untracked(() => prefs.markRead()) === "manual") return;
+    if (!started || markedRead || untracked(() => openId()) !== id || untracked(() => prefs.markRead()) === "manual") return;
     const row = untracked(() => listStore.rowFor(id));
     if (row && row.unread) markedRead = listStore.act("markRead", [id], { quiet: true, stay: true });
   };
@@ -578,9 +582,9 @@ function reopenFresh(at: { accountId: string; sourceId: string }, mine: number) 
   kept.delete(keptKey(at, false));
   const options = readerOptions();
   call<any>("reader.open", {
-    accountId: at.accountId, id: at.sourceId, requestId: requestPrefix + "-" + ++requestSerial, now: Date.now(), options,
+    accountId: at.accountId, id: at.sourceId, requestId: requestPrefix + "-" + ++requestSerial, cacheOnly: false, now: Date.now(), options,
   }).then((resource) => {
-    if (mine !== serial) return;
+    if (mine !== serial || untracked(() => openId()) === "") return;
     if (!resource || !resource.nativeContent) {
       note("Could not prepare this message for display");
       return;
@@ -1393,12 +1397,20 @@ export function useReader() {
   started = true;
   cleanup(() => {
     started = false;
+    // Nothing waits on a reader that is gone: no mark, no preparing ahead.
+    stopReadTimer();
+    if (neighbourTimer) clearTimeout(neighbourTimer);
+    neighbourTimer = null;
+    preparing++;
   });
   void readerPrefs.load();
+  // The same id in another account is another message: the account is part
+  // of what is open.
   effect(() => {
     const id = app.selectedId();
+    const account = app.accountId();
     untracked(() => {
-      if (!pinned && id !== openId()) open(id);
+      if (!pinned && (id !== openId() || account !== openedIn)) open(id);
     });
   });
   // A new message starts its own reconcile; the invitation arriving (or
@@ -1482,6 +1494,12 @@ export function previewMessage(id: string, resource: any) {
 }
 
 export const reader = {
+  /** The open message's star as the person just set it, before the server
+   * answers (a conversation's member has no list row to carry it). */
+  noteStarred: (on: boolean) => {
+    const now = untracked(detail);
+    if (now) detail.set({ ...now, starred: on });
+  },
   id: () => openId(),
   memberPosition: () => memberPosition(),
   openMember,

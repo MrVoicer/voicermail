@@ -501,7 +501,10 @@ function starOpen(): boolean {
   const s = untracked(() => reader.summary());
   const id = untracked(() => reader.id());
   if (!s || id === "") return false;
-  return listStore.act(s.starred === true ? "unstar" : "star", [id]);
+  const on = s.starred !== true;
+  const done = listStore.act(on ? "star" : "unstar", [id]);
+  if (done && !listStore.rowFor(id)) reader.noteStarred(on);
+  return done;
 }
 listSlots.setReaderStar(starOpen);
 
