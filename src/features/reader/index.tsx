@@ -4,6 +4,7 @@
 // drawn, the invitation and the agent's findings, the body, its attachments,
 // and the action bar on the reader's lower edge (MessageReader.qml,
 // ReaderNotice.qml, ReaderBlankSlate.qml, ReaderSkeleton.qml).
+import { ScrollFoot, scrollMore } from "../../ui/ScrollFoot";
 import { computed, effect, reduceMotion, Scroll, signal, Text, untracked, View, type ScrollRef } from "nsh";
 import {
   ActionBar, ActionBarGroup, ActionBarSeparator, ActionBarSpacer, Button, Tooltip, confirmAction, EmptyPane, Icon, Kbd,
@@ -383,6 +384,7 @@ function Footer(props: { compact: boolean; inset: number }) {
 function Message() {
   const width = signal(0);
   const viewport = signal(0);
+  const below = scrollMore();
   let scroll: ScrollRef | null = null;
   let offset = 0;
   let contentHeight = 0;
@@ -438,19 +440,24 @@ function Message() {
   const bodyWidth = () => Math.max(80, width() - inset() * 2);
   return (
     <View class="flex-1" onLayout={(e) => width.set(e.bounds.size.width)}>
+      <View class="flex-1 relative">
       <Scroll
         testID="messageBodyScroller"
         class="flex-1"
         ref={(ref) => (scroll = ref)}
-        onLayout={(e) => viewport.set(e.bounds.size.height)}
+        onLayout={(e) => {
+          viewport.set(e.bounds.size.height);
+          below.viewport(e.bounds.size.height);
+        }}
         onScroll={(e) => {
           offset = e.offset.y;
           contentHeight = e.contentSize.height;
+          below.scrolled(e);
         }}
         contentStyle={{ paddingHorizontal: inset(), paddingTop: inset(), paddingBottom: scaled(32) }}
       >
         {/* Header, notes and cards 8pt apart: one block above the message. */}
-        <View class="gap-2">
+        <View class="gap-2" onLayout={(e) => below.content(e.bounds.size.height + inset() + scaled(32))}>
           <If when={reader.summary()}>
             {(s) => (
               <Header
@@ -501,6 +508,8 @@ function Message() {
           </If>
         </View>
       </Scroll>
+      <ScrollFoot show={below.more()} fill="background" testID="reader-scroll-foot" />
+      </View>
       {/* The bar's end glyphs on the page's edges: its inset less a ToolButton's 7pt. */}
       <Footer compact={compact()} inset={Math.max(0, inset() - scaled(7))} />
     </View>

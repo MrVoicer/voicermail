@@ -20,6 +20,7 @@ import { Sheet as BaseSheet } from "nsh/base";
 import { ToolButton } from "./ActionBar";
 import { escapeMayClose, imeSafe, useEscapeToClose } from "./overlays-stack";
 import { scaled } from "./font";
+import { ScrollFoot, scrollMore } from "./ScrollFoot";
 import { cx, LINE, TEXT } from "./tokens";
 
 export interface OverlayPanelProps {
@@ -53,10 +54,8 @@ export function OverlayPanel(props: OverlayPanelProps) {
   let offset = 0;
   let viewport = 0;
   let content = 0;
-  // More below the fold: the content's foot fades out, so a cut row reads
-  // as "scrolls", not as clipped.
-  const more = signal(false);
-  const measure = () => more.set(content - viewport - offset > 2);
+  // More below the fold: the content's foot fades out (ScrollFoot).
+  const below = scrollMore();
   const scrollKey = (e: KeyEvent) => {
     const page = Math.max(scaled(40), viewport - scaled(40));
     const line = scaled(40);
@@ -118,12 +117,12 @@ export function OverlayPanel(props: OverlayPanelProps) {
             offset = e.offset.y;
             viewport = e.size.height;
             content = e.contentSize.height;
-            measure();
+            below.scrolled(e);
             props.onScroll?.(e);
           }}
           onLayout={(e) => {
             viewport = e.bounds.size.height;
-            measure();
+            below.viewport(viewport);
           }}
           onKeyDown={scrollKey}
           focusable
@@ -135,22 +134,12 @@ export function OverlayPanel(props: OverlayPanelProps) {
         >
           <View class={cx("px-6 py-4")} onLayout={(e) => {
             content = e.bounds.size.height;
-            measure();
+            below.content(content);
           }}>
             {props.children}
           </View>
         </Scroll>
-        {/* The fade: stepped bands of the panel's own fill (no gradients
-            here), over the content's last line while more lies below. */}
-        <If when={more()}>
-          <View testID={props.testID ? `${props.testID}-more` : undefined}
-            class="pointer-events-none absolute left-0 right-0 bottom-0" style={{ height: scaled(40) }}>
-            <View class="flex-1 bg-surface/20" />
-            <View class="flex-1 bg-surface/40" />
-            <View class="flex-1 bg-surface/60" />
-            <View class="flex-1 bg-surface/80" />
-          </View>
-        </If>
+        <ScrollFoot show={below.more()} fill="surface" testID={props.testID ? `${props.testID}-scroll-foot` : undefined} />
       </View>
     </BaseSheet>
   );

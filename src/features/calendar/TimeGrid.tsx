@@ -700,7 +700,9 @@ function EventCard(props: {
         props.item.indent ? "border-transparent shadow-md" : "border-transparent", "hover:border-rule-strong focus-visible:border-primary")}
     >
       {/* Rounded as the card is, so the tint never squares its corners. */}
-      <View class={cx("absolute inset-0 rounded-(--radius)", selected() ? tone().fillSelected : tone().fill)} />
+      {/* Over the transparent border too: else the page color rings the card on today's tint. */}
+      <View class={cx("absolute rounded-(--radius)", selected() ? tone().fillSelected : tone().fill)}
+        style={{ top: -1, left: -1, right: -1, bottom: -1 }} />
       <View class={cx("w-[3px] my-[3px] ml-[3px] rounded-full", tone().bar)} />
       {/* A card shorter than a caption line (a half hour at a small hour
           height, or a large base size) centres one tight line, so neither

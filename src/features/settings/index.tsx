@@ -9,6 +9,7 @@ import { createMotion, platform, reduceMotion, Scroll, signal, Text, View, type 
 import { app } from "../../app/store";
 import { pushKeyLayer } from "../../keys/commands";
 import { startAccounts } from "../accounts/startup";
+import { ScrollFoot, scrollMore } from "../../ui/ScrollFoot";
 import { Button, cx, DISTANCE, enterRise, LINE, NavList, NavRow, scaled, useRovingFocus, SettingSection, sizedBox, TEXT, touchUI } from "../../ui";
 import { IdentityFields, MailboxList, SignatureFields } from "./mailboxes";
 import {
@@ -51,6 +52,7 @@ const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]["id"];
 
 export function SettingsPage() {
+  const below = scrollMore();
   startAccounts();
   void settings.load();
   const refs: Partial<Record<SectionId, ViewRef>> = {};
@@ -126,8 +128,10 @@ export function SettingsPage() {
         </If>
         {/* Rows run to the header's right spine (24pt), so the controls end on
             the edge Compose and the reader's tools do; no column cap. */}
-        <Scroll class="flex-1 min-w-0" contentClass={cx(narrow() ? "px-4" : sizedBox("px-6", "px", 24), "pb-6")}>
-          <View class="w-full" style={motion.style}>
+        <View class="flex-1 min-w-0 relative">
+        <Scroll class="flex-1 min-w-0" contentClass={cx(narrow() ? "px-4" : sizedBox("px-6", "px", 24), "pb-6")}
+          onScroll={below.scrolled} onLayout={(e) => below.viewport(e.bounds.size.height)}>
+          <View class="w-full" style={motion.style} onLayout={(e) => below.content(e.bounds.size.height + scaled(24))}>
           <SettingSection testID="settings-section-general" title="General" viewRef={ref("general")}>
             <GeneralSection />
           </SettingSection>
@@ -176,6 +180,8 @@ export function SettingsPage() {
           </SettingSection>
           </View>
         </Scroll>
+        <ScrollFoot show={below.more()} fill="background" testID="settings-scroll-foot" />
+        </View>
       </View>
     </View>
   );
