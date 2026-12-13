@@ -195,8 +195,8 @@ export function Header(props: HeaderProps) {
           </View>
         </If>
       </View>
-      {/* Under the name, clear of the initial's column (32 + 12pt). */}
-      <View class="gap-1" style={{ marginLeft: scaled(44) }}>
+      {/* Under the name: the initial (32pt, scaled) and its 12pt gap. */}
+      <View class="gap-1" style={{ marginLeft: scaled(32) + 12 }}>
       <If when={details()}>
         <Each of={KINDS} key={(k) => k}>
           {(kind) => <Recipients kind={kind()} summary={props.summary} width={props.width} align={align()} note={props.note} />}
