@@ -13,7 +13,7 @@ import type { Summary } from "../../mail/listModel";
 import * as M from "../../mail/listModel";
 import { rowIsConversation } from "../../mail/unified";
 import { keyContext } from "../../keys/router";
-import { Checkbox, Icon, ControlledContextMenu, ListRow, listRowHeight, cx, scaled, ShortcutTooltip, SwipeRow, touchUI, type RowQuickAction, type SwipeAction, TEXT, TYPE, FILL, RADIUS, sizedBox } from "../../ui";
+import { Checkbox, Icon, ControlledContextMenu, ListRow, listRowHeight, cx, scaled, ShortcutTooltip, SwipeRow, touchUI, type RowQuickAction, type SwipeAction, TEXT, TYPE, FILL, LINE, RADIUS, sizedBox } from "../../ui";
 import { prefs } from "../../app/prefs";
 import { labelIdOfMailbox } from "../../mail/labels";
 import { mailboxStore } from "../mailbox/store";
@@ -52,7 +52,7 @@ export const rowHeightOf = (row: Summary, index = -1, list: readonly Summary[] =
 // ------------------------------------------------------------------ date headings
 
 /** A date heading's band over the first row of its group (Today, Yesterday…). */
-export const HEADING_PT = 30;
+export const HEADING_PT = 36;
 /** "Now" for the headings: moved on by the list every few minutes, so Today
  * becomes Yesterday after midnight without a reload. */
 export const listNow = signal(Date.now());
@@ -118,12 +118,15 @@ export function MessageRow(props: MessageRowProps) {
   return (
     <If when={heading() !== ""} else={<MessageRowBody {...props} />}>
       <View>
+        {/* A group's start reads at a glance: the accent label, heavier than
+            the rows' text, and a rule running on across the list. */}
         <View
           testID={"list-heading-" + props.index()}
-          class={cx("justify-end", sizedBox("px-[21px]", "px", 21), sizedBox("pb-[6px]", "pb", 6))}
+          class={cx("flex-row items-end gap-3", sizedBox("px-[21px]", "px", 21), sizedBox("pb-[7px]", "pb", 7))}
           style={{ height: scaled(HEADING_PT) }}
         >
-          <Text role="header" class={TEXT.section}>{heading()}</Text>
+          <Text role="header" class={cx(TYPE.xs, "uppercase tracking-[0.08em] font-semibold text-primary")}>{heading()}</Text>
+          <View class={cx("flex-1 border-b", LINE.divider)} style={{ marginBottom: scaled(6) }} />
         </View>
         <MessageRowBody {...props} />
       </View>
