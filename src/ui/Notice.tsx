@@ -9,7 +9,7 @@
 // only when they are a narrower and a wider answer to the same question
 // ("Show images" for this message before "Always show" for every message).
 import { createMotion, signal, Text, View, type JSX } from "nsh";
-import { Button as OmButton } from "./Controls";
+import { actionInset, Button as OmButton } from "./Controls";
 import { scaled } from "./font";
 import { Icon, type IconKey } from "./Icon";
 import { enterRise } from "./motion";
@@ -137,7 +137,7 @@ function PlainNotice(props: NoticeProps & { tone: Tone; role: "alert" | undefine
       class={cx(sizedBox("min-h-[30px]", "min-h", 30), "flex-row items-center gap-2 py-1",
         props.tone === "info" ? "" : cx(sizedBox("pl-[14px]", "pl", 14), sizedBox("pr-[2px]", "pr", 2), "bg-surface-raised/50", RADIUS))}
     >
-      <View class="flex-1 min-w-0 flex-row items-center gap-2" style={{ marginRight: props.tone === "info" && !!props.action ? -scaled(8) : 0 }}>
+      <View class="flex-1 min-w-0 flex-row items-center gap-2" style={{ marginRight: props.tone === "info" && !!props.action ? -actionInset() : 0 }}>
         <NoticeBody
           stacked={props.stacked}
           hasActions={!!props.action}

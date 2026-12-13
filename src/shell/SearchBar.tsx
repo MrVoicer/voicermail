@@ -7,6 +7,7 @@ import { app } from "../app/store";
 import { keyReport, registerEscape } from "../keys/commands";
 import { FILL, HEIGHT_PT, IconButton, Input, RADIUS, scaled, sizedBox, Spinner, TEXT, Tooltip, cx } from "../ui";
 import { Icon } from "../ui/Icon";
+import { interfaceFontChoice } from "../ui/theme";
 
 export const SEARCH_PLACEHOLDER = "Search mail";
 /** A phone's field is too narrow for the query example; iOS says just "Search". */
@@ -86,6 +87,9 @@ export function SearchBar(props: SearchBarProps = {}) {
       // The header's text size (13pt), so the placeholder shares the breadcrumb's line.
       size="medium"
       variant="plain"
+      // Inter's field line centres a point above the breadcrumb's baseline
+      // (Mono's lands on it): a point lower, measured.
+      class={!props.phone && interfaceFontChoice() === "sans" ? "pt-[2px]" : undefined}
       value={draft()}
       placeholder={props.phone ? PHONE_SEARCH_PLACEHOLDER : SEARCH_PLACEHOLDER}
       accessibilityLabel="Search mail"

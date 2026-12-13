@@ -6,7 +6,7 @@ import { MailClient } from "omamail-native";
 import { app } from "../../app/store";
 import { AGENTS } from "../../mail/agent/options";
 import * as Google from "../../mail/providers/google";
-import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast, scaled } from "../../ui";
+import { Button, Checkbox, cx, Switch, Hint, SettingRow, Input, SegmentedControl, Select, Stepper, TEXT, toast, scaled, actionInset } from "../../ui";
 import { diagnose } from "../assistant";
 import { googleClient } from "../accounts/flows";
 import { accountsStore } from "../../mail/accounts-store";
@@ -41,7 +41,7 @@ export function GeneralSection() {
         title="Diagnose"
         description="A report with no addresses or message text, for your AI agent."
       >
-        <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
+        <View style={{ marginRight: -actionInset() }}>{/* a quiet button's text on the row's right edge */}
           <Button
             testID="settings-diagnose"
             size="small"
@@ -152,7 +152,7 @@ export function ReadingSection() {
           />
           {/* Only where there is something to reset (a disabled one is a ghost box). */}
           <If when={zoomPercent() !== 100}>
-            <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
+            <View style={{ marginRight: -actionInset() }}>{/* a quiet button's text on the row's right edge */}
               <Button
                 size="small"
                 action
@@ -326,7 +326,7 @@ export function MailClientSection() {
         title={isDefault() ? "Voicermail is the default mail client" : "Set up Voicermail as the default mail client"}
         description="For mailto: links and SUPER+SHIFT+E."
       >
-        <View style={{ marginRight: -scaled(8) }}>{/* a quiet button's text on the row's right edge */}
+        <View style={{ marginRight: -actionInset() }}>{/* a quiet button's text on the row's right edge */}
           <Button
             testID="settings-mail-client-toggle"
             size="small"

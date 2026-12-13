@@ -8,7 +8,7 @@ export { Separator } from "nsh-omarchy";
 export { AppOmarchy as Omarchy } from "./theme";
 // nsh-omarchy controls at the base size (Controls.tsx); same props.
 export {
-  Button, IconButton, Input, Textarea, NumberInput, ListItem, TitleBar,
+  actionInset, Button, IconButton, Input, Textarea, NumberInput, ListItem, TitleBar,
   type ButtonProps, type IconButtonProps, type InputProps, type TextareaProps,
   type NumberInputProps, type ListItemProps, type TitleBarProps,
 } from "./Controls";

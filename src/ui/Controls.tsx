@@ -40,6 +40,11 @@ const PADDING: Record<ControlSize, number> = { small: 8, medium: 12, large: 14 }
 const GAP: Record<ControlSize, number> = { small: 6, medium: 8, large: 8 };
 const TEXT: Record<ControlSize, number> = { small: 12, medium: 13, large: 14 };
 
+/** How far a small quiet (`action`) button's text sits inside its frame: its
+ * padding and its (transparent) border. A row pulls the button out by this,
+ * so its text ends on the row's right edge. */
+export const actionInset = () => scaled(PADDING.small) + 1;
+
 /** `prefix-[Npx]` for each pair, at the current scale (reactive). */
 function sized(pairs: [string, number][]): string {
   return pairs.map(([prefix, points]) => `${prefix}-[${scaled(points)}px]`).join(" ");
