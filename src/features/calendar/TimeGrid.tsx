@@ -303,7 +303,7 @@ export function TimeGrid() {
           {(day) => {
             const today = () => day().isoDate === view.todayIso();
             return (
-              <View class="flex-1 flex-row items-center justify-center gap-1.5 border-l border-divider"
+              <View class={cx("flex-1 flex-row items-center justify-center gap-1.5 border-l border-divider", today() ? "bg-primary/5" : "")}
                 accessibilityLabel={WEEKDAYS[new Date(day().startMs).getDay()] + " " + day().day + (today() ? ", today" : "")}>
                 <Text class={TEXT.caption}>{weekday(day())}</Text>
                 <View class={cx(sizedBox("min-w-[22px]", "min-w", 22), sizedBox("h-[20px]", "h", 20), "px-1 items-center justify-center rounded-(--radius)",
@@ -317,7 +317,7 @@ export function TimeGrid() {
           }}
         </Each>
         </View>
-        <View class={cx("border-b", LINE.divider)} style={{ width: GUTTER() }} />
+        <View class={cx("border-b border-l", LINE.divider)} style={{ width: GUTTER() }} />
       </View>
 
       {/* All-day lane */}
@@ -351,7 +351,9 @@ export function TimeGrid() {
                 const drag = () => allDayDrag();
                 const chosen = () => !!drag() && index() >= Math.min(drag()!.from, drag()!.to)
                   && index() <= Math.max(drag()!.from, drag()!.to);
-                return <View class={cx("flex-1 border-l border-divider", CLASS.wash, chosen() ? "bg-primary/15" : "")} />;
+                // Today's tint runs from its header through the all-day lane to its hours.
+                return <View class={cx("flex-1 border-l border-divider", CLASS.wash,
+                  chosen() ? "bg-primary/15" : day().isoDate === view.todayIso() ? "bg-primary/5" : "")} />;
               }}
             </Each>
           </View>
@@ -360,7 +362,7 @@ export function TimeGrid() {
           </Each>
         </View>
         </View>
-        <View class={cx("border-b", LINE.divider)} style={{ width: GUTTER() }} />
+        <View class={cx("border-b border-l", LINE.divider)} style={{ width: GUTTER() }} />
       </View>
 
       {/* Timeline */}
@@ -481,7 +483,7 @@ export function TimeGrid() {
           </View>
           {/* The scrollbar's gutter carries the hour lines on to the window's
               edge, as the toolbar's rule does (a day's tint stays in its column). */}
-          <View class="relative" style={{ width: GUTTER() }}>
+          <View class="relative border-l border-divider" style={{ width: GUTTER() }}>
             <Each of={Array.from({ length: HOURS }, (_, hour) => hour)} key="index">
               {(hour) => (
                 <View class={cx("absolute left-0 right-0", hour() % hourLabelStep() === 0 ? "bg-divider" : "bg-divider/50")}
@@ -523,7 +525,7 @@ function AllDayBar(props: { segment: SpanSegment; columnWidth: number }) {
       <If when={props.segment.continuesBefore}>
         <Icon name="chevronLeft" size={10} label="Continues from before" class="text-text-secondary" />
       </If>
-      <Text class={cx(TYPE.sm, "line-clamp-1 flex-1", selected() ? "text-bright font-semibold" : "text-foreground")}>
+      <Text class={cx(TYPE.sm, "line-clamp-1 flex-1", selected() ? "text-bright font-semibold" : "text-foreground font-medium")}>
         {(timed() ? "Timed · " : "") + eventTitle(event())}
       </Text>
       <If when={props.segment.continuesAfter}>

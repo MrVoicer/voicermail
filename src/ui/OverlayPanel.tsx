@@ -95,7 +95,8 @@ export function OverlayPanel(props: OverlayPanelProps) {
             {props.title}
           </Text>
           {props.headerAccessory}
-          <View onFocusIn={() => closeFocused.set(true)} onFocusOut={() => closeFocused.set(false)}>
+          {/* The glyph on the content's right edge: out by a ToolButton's 7pt inset. */}
+          <View style={{ marginRight: -scaled(7) }} onFocusIn={() => closeFocused.set(true)} onFocusOut={() => closeFocused.set(false)}>
             <ToolButton
               testID={props.testID ? `${props.testID}-close` : undefined}
               label="Close"
