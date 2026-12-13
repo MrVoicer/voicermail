@@ -83,7 +83,11 @@ export function Dialog(props: DialogProps) {
       onOpenChange={imeSafe((e) => props.onOpenChange?.({ open: e.open }))}
       onOpen={() => props.onOpen?.()}
       backdropClass={SCRIM}
+      backdropTestID={props.testID ? `${props.testID}-backdrop` : undefined}
       class={cx("flex-1 items-center justify-center p-6")}
+      // The popup fills the window to center the card: it must let a press
+      // around the card through to the scrim, or only Escape closes it.
+      style={{ pointerEvents: "box-none" }}
     >
       <If when={props.variant === "finder"}>
         <View

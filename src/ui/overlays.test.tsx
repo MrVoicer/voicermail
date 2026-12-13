@@ -79,3 +79,11 @@ test("a dialog closes on Escape from its focused field", async () => {
   await app.keyboard.press("escape");
   await app.waitFor("Open: none");
 });
+
+test("a press around a dialog's card closes it", async () => {
+  const app = await open(APP, SIZE);
+  await app.press("id:open-dialog");
+  await app.waitFor("id:dlg-field");
+  await app.press("id:dlg-backdrop", { position: { x: 8, y: 8 } });
+  await app.waitFor("Open: none");
+});
