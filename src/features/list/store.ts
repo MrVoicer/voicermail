@@ -991,8 +991,19 @@ effect(() => {
 
 // ------------------------------------------------------------------ notifications
 
-function notificationId(accountId: string, messageId: string): string {
-  return "mail:" + JSON.stringify([accountId, messageId]);
+function notificationId(accountId: string, messageId: string, category: InboxCategory): string {
+  return "mail:" + JSON.stringify([accountId, messageId, category]);
+}
+
+const CATEGORY_LABELS: Record<string, InboxCategory> = {
+  CATEGORY_PROMOTIONS: "promotions",
+  CATEGORY_SOCIAL: "social",
+  CATEGORY_UPDATES: "updates",
+};
+/** The Gmail inbox tab a message is filed under; Primary when it carries none. */
+export function categoryOf(labelIds: readonly string[] | undefined): InboxCategory {
+  for (const label of labelIds ?? []) if (CATEGORY_LABELS[label]) return CATEGORY_LABELS[label];
+  return "primary";
 }
 
 /** Whether the system lets the app notify, asking once when it has not been asked
@@ -1018,7 +1029,7 @@ async function notify(accountId: string, arrivals: Summary[]) {
   if (!notice) return;
   const state = await ensureNotificationPermission();
   if (state !== "granted") return;
-  await Notifications.show({ id: notificationId(accountId, arrivals[0].id), title: notice.title, body: notice.body })
+  await Notifications.show({ id: notificationId(accountId, arrivals[0].id, categoryOf(arrivals[0].labelIds)), title: notice.title, body: notice.body })
     .catch(() => false);
 }
 
@@ -1030,9 +1041,10 @@ function openNotification(id: string) {
   } catch {
     return;
   }
-  if (!Array.isArray(parts) || parts.length !== 2) return;
+  if (!Array.isArray(parts) || parts.length < 2) return;
   const accountId = String(parts[0] ?? "");
   const messageId = String(parts[1] ?? "");
+  const category = INBOX_CATEGORIES.find((c) => c === parts[2]) ?? "primary";
   if (!accountById(accountId) || messageId === "") return;
   batch(() => {
     if (!app.unified() && app.accountId() !== accountId) app.openAccount(accountId);
@@ -1040,6 +1052,8 @@ function openNotification(id: string) {
       app.search("");
       app.openMailbox("inbox");
     }
+    // The list shows the tab the message is filed under, not a stale Primary.
+    categorySignal.set(category);
     app.openPage("mail");
     app.select(notifiedId(app.unified(), accountId, messageId));
   });
