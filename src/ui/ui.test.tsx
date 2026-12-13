@@ -168,11 +168,11 @@ test("the Theme setting draws ink, paper and Omarchy with every role", async () 
   const bg = () => app.viewStyle("id:gallery")?.backgroundColor;
   await app.waitUntil(() => String(bg()).toLowerCase().startsWith("#0e1016"));
   await app.press("id:theme-light");
-  await app.waitUntil(() => String(bg()).toLowerCase().startsWith("#fafaf7"));
+  await app.waitUntil(() => String(bg()).toLowerCase().startsWith("#ffffff"));
   // Omarchy (Tokyo Night off an Omarchy desktop): its own background, and the
   // roles it lacks filled, so a raised fill is drawn rather than nothing.
   await app.press("id:theme-omarchy");
-  await app.waitUntil(() => !["#0e1016", "#fafaf7"].some((c) => String(bg()).toLowerCase().startsWith(c)));
+  await app.waitUntil(() => !["#0e1016", "#ffffff"].some((c) => String(bg()).toLowerCase().startsWith(c)));
   await app.press("id:theme-dark");
   await app.waitUntil(() => String(bg()).toLowerCase().startsWith("#0e1016"));
 });
@@ -184,12 +184,12 @@ test("structural dividers are subtle on ink, paper and Omarchy", async () => {
   await app.waitUntil(() => fill("swatch-divider").startsWith("#171a24"));
   expect(fill("swatch-border").startsWith("#232838")).toBe(true);
   await app.press("id:theme-light");
-  await app.waitUntil(() => fill("swatch-divider").startsWith("#e9e9e4"));
-  expect(fill("swatch-border").startsWith("#d9d9d2")).toBe(true);
+  await app.waitUntil(() => fill("swatch-divider").startsWith("#e8eaed"));
+  expect(fill("swatch-border").startsWith("#c4c7c5")).toBe(true);
   // Omarchy palettes have no divider of their own: it is drawn halfway from the
   // border to the background, quieter than the border (Folio's hairlines).
   await app.press("id:theme-omarchy");
-  await app.waitUntil(() => !fill("swatch-border").startsWith("#d9d9d2") && fill("swatch-divider") !== fill("swatch-border"));
+  await app.waitUntil(() => !fill("swatch-border").startsWith("#c4c7c5") && fill("swatch-divider") !== fill("swatch-border"));
 });
 
 test("the first frame already has every role (no gap at startup)", async () => {
