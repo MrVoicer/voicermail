@@ -2,6 +2,7 @@
 use super::*;
 use base64::engine::general_purpose::{STANDARD_NO_PAD, URL_SAFE_NO_PAD};
 use std::collections::{BTreeMap, BTreeSet};
+pub(crate) mod offline;
 mod parts;
 mod search;
 

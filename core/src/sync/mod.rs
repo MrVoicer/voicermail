@@ -1,4 +1,5 @@
 //! Background mailbox reads. Each account has one cancellable check loop.
+pub(crate) mod offline;
 mod preload;
 use futures_util::future::{BoxFuture, try_join_all};
 use serde::Deserialize;

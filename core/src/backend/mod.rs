@@ -22,6 +22,7 @@ pub struct Session {
     queries: std::sync::Arc<crate::cache::query::QueryCache>,
     renders: std::sync::Arc<std::sync::Mutex<crate::cache::render::RenderCache>>,
     intents: std::sync::Arc<crate::account::intents::IntentStore>,
+    offline: crate::sync::offline::OfflineSync,
 }
 
 impl Default for Session {
@@ -55,6 +56,7 @@ impl Default for Session {
             queries,
             renders: Default::default(),
             intents: Default::default(),
+            offline: Default::default(),
         }
     }
 }
@@ -67,6 +69,9 @@ impl Session {
         #[cfg(not(all(feature = "agent", any(target_os = "macos", target_os = "linux"))))]
         if method.starts_with("agent.") {
             return Err("unknown_method");
+        }
+        if method.starts_with("offline.") {
+            return Box::pin(self.offline.call(method, params)).await;
         }
         if matches!(method, "mail.list" | "mail.read" | "mail.act" | "mail.send") {
             return Box::pin(self.mail_call(method, params)).await;
@@ -585,15 +590,18 @@ impl Session {
     }
 
     /// Subscribes to the notifications `serve` forwards: `mail.updated`,
-    /// outbox changes and `gmail.settled`. Subscribe before the first request
+    /// outbox changes, `gmail.settled` and `offline.progress`. Subscribe before the first request
     /// so a watch that settles before its reply is not missed. Must be called
     /// inside the backend runtime.
     pub fn subscribe(&self) -> Events<'_> {
+        // A long-lived host: kept accounts resume their downloads.
+        self.offline.start();
         Events {
             session: self,
             mail: Some(self.mail.subscribe()),
             outbox: Some(self.outbox.subscribe()),
             gmail: Some(self.gmail.subscribe()),
+            offline: Some(self.offline.subscribe()),
         }
     }
 
@@ -601,7 +609,9 @@ impl Session {
     /// cache. `serve` runs this after the last accepted request has replied;
     /// a host runs it once when it exits, after its own requests finish.
     pub async fn shutdown(&self) -> std::io::Result<()> {
-        // No watch can write after the accepted requests drain or after quit.
+        // No watch can write after the accepted requests drain or after quit;
+        // retained-mail workers stop before the provider sessions they use.
+        self.offline.shutdown().await;
         self.mail.shutdown().await;
         self.gmail.shutdown();
         let outbox_result = self.outbox.shutdown().await;
@@ -618,6 +628,7 @@ pub struct Events<'a> {
     mail: Option<tokio::sync::broadcast::Receiver<crate::sync::Event>>,
     outbox: Option<tokio::sync::broadcast::Receiver<Value>>,
     gmail: Option<tokio::sync::broadcast::Receiver<Value>>,
+    offline: Option<tokio::sync::broadcast::Receiver<Value>>,
 }
 
 impl Events<'_> {
@@ -649,6 +660,11 @@ impl Events<'_> {
                 }
                 event = async { self.gmail.as_mut().unwrap().recv().await }, if self.gmail.is_some() => {
                     if let Some(event) = next(&mut self.gmail, event) {
+                        return Some(event);
+                    }
+                }
+                event = async { self.offline.as_mut().unwrap().recv().await }, if self.offline.is_some() => {
+                    if let Some(event) = next(&mut self.offline, event) {
                         return Some(event);
                     }
                 }

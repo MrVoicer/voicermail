@@ -23,6 +23,14 @@
     "reader.open",
     "reader.render",
     "reader.cancel",
+    "offline.configure",
+    "offline.pause",
+    "offline.resume",
+    "offline.retry",
+    "offline.status",
+    "offline.remove",
+    "offline.environment",
+    "offline.list",
     "accounts.read",
     "accounts.save",
     "providers.list",
@@ -1745,12 +1753,46 @@
       "equals": {
         "message": "outbox_invalid_payload"
       }
+    },
+    {
+      "name": "Keeping mail refuses attachments until they can be kept",
+      "method": "offline.configure",
+      "params": {
+        "accountId": "imap:synthetic@example.invalid",
+        "enabled": true,
+        "attachments": true
+      },
+      "errorCode": -32000,
+      "equals": {
+        "message": "offline_attachments_unsupported"
+      }
+    },
+    {
+      "name": "Kept mail refuses an empty page before reading the store",
+      "method": "offline.list",
+      "params": {
+        "accountId": "imap:synthetic@example.invalid",
+        "mailbox": "folder:INBOX",
+        "limit": 0
+      },
+      "errorCode": -32000,
+      "equals": {
+        "message": "invalid_params"
+      }
     }
   ],
   "unreleased": {
     "methods": [
       "gmail.threadDrafts",
-      "contacts.dav"
+      "contacts.dav",
+      "offline.configure",
+      "offline.pause",
+      "offline.resume",
+      "offline.retry",
+      "offline.status",
+      "offline.remove",
+      "offline.environment",
+      "offline.list"
     ],
     "cases": [
       "IMAP message reads expire legacy UIDs before opening a mailbox",
@@ -1759,7 +1801,9 @@
       "Mailbox address books refuse an account that is not an IMAP mailbox",
       "Mailbox address books answer a missing snapshot without the network",
       "Mailbox address books take a server only on a refresh that names one",
-      "Mailbox address books refresh only a registered mailbox, before any network"
+      "Mailbox address books refresh only a registered mailbox, before any network",
+      "Keeping mail refuses attachments until they can be kept",
+      "Kept mail refuses an empty page before reading the store"
     ]
   }
 }

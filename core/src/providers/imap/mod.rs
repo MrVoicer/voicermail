@@ -8,7 +8,7 @@ use super::SendPhase;
 use base64::{Engine, engine::general_purpose::STANDARD};
 pub(crate) use identity::message_id;
 use identity::{format_id, select, select_current};
-pub(crate) use read::{LOCATORS, Locator, locators};
+pub(crate) use read::{LOCATORS, Locator, locators, offline};
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, OnceLock},
@@ -585,7 +585,28 @@ async fn execute_action(
     }))
 }
 
+/// Interactive `imap.*` calls in flight. Background downloads for retained
+/// mail wait between batches while any is running.
+static INTERACTIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+struct Interactive;
+impl Interactive {
+    fn enter() -> Self {
+        INTERACTIVE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Self
+    }
+}
+impl Drop for Interactive {
+    fn drop(&mut self) {
+        INTERACTIVE.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+/// Whether an interactive IMAP call is running now.
+pub(crate) fn interactive_busy() -> bool {
+    INTERACTIVE.load(std::sync::atomic::Ordering::SeqCst) > 0
+}
+
 pub async fn call(method: &str, p: &Value) -> Result<Value> {
+    let _interactive = Interactive::enter();
     if matches!(method, "imap.modify" | "imap.trash" | "imap.untrash") {
         return execute_action(method, p, &Value::Null, true).await;
     }

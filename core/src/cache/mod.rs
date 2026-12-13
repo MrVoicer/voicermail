@@ -10,6 +10,7 @@ use std::{
 };
 
 mod disk;
+pub(crate) mod offline;
 pub mod query;
 pub mod render;
 pub mod resource;

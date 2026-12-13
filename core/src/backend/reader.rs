@@ -294,13 +294,16 @@ impl Session {
             .map_err(|_| "session_failed")?
             .forget(account);
         let cleared = self.queries.clear_messages(account).await;
+        // Kept mail goes too: its downloads stop and its store is deleted.
+        let retained = self.offline.forget(account).await;
         self.reader
             .lock()
             .map_err(|_| "session_failed")?
             .forget(account);
-        // A file that could not be deleted is reported: its generation is
-        // already stale, so it is never served, but the caller should know.
-        cleared
+        // A file that could not be deleted is reported: its generation (or
+        // binding epoch) is already withdrawn, so it is never served, but the
+        // caller should know.
+        cleared.and(retained)
     }
     /// The attachment locators of the reader's cached copy of the message an
     /// `imap.attachment(s)` call names; none when nothing is cached.
@@ -315,7 +318,10 @@ impl Session {
         };
         match cache::resource::read(&account.to_lowercase(), id).await {
             Ok(Some(resource)) => crate::providers::imap::locators(&resource),
-            _ => HashMap::new(),
+            _ => match self.offline.resource(account, id).await {
+                Some(resource) => crate::providers::imap::locators(&resource),
+                None => HashMap::new(),
+            },
         }
     }
     /// Internal full-resource read shared with AI context; never an IPC result.
@@ -526,7 +532,13 @@ impl Session {
                 .map_err(|_| "worker_failed")?;
             }
             let (resource, fetched) = if cache_only {
-                (cache::resource::read(&account, &id).await?, None)
+                // Kept mail first: it is complete and outlives the disposable
+                // cache. Neither touches the network.
+                let resource = match self.offline.resource(&account, &id).await {
+                    Some(resource) => Some(resource),
+                    None => cache::resource::read(&account, &id).await?,
+                };
+                (resource, None)
             } else {
                 (
                     Some(self.fetch_resource(&account, &id).await?),
@@ -1228,6 +1240,70 @@ mod tests {
             .unwrap();
         assert!(!held(one));
         assert!(held(two));
+        session.queries.shutdown().await.unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test]
+    async fn signing_out_stops_and_deletes_the_accounts_kept_mail() {
+        let root = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("omamail-reader-offline-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("cache")).unwrap();
+        let account = "imap:kept@example.org";
+        let offline = crate::sync::offline::OfflineSync::with(
+            Some(crate::cache::offline::Root::new(root.join("state"))),
+            Arc::new(|_: String| -> futures_util::future::BoxFuture<'static, Result<Value, &'static str>> {
+                Box::pin(async { Err("auth_signed_out") })
+            }),
+            Arc::new(move || Ok(vec![(account.to_owned(), "imap".to_owned())])),
+            Default::default(),
+        );
+        let session = Session {
+            queries: Arc::new(crate::cache::query::QueryCache::at(root.join("cache"))),
+            offline,
+            ..Default::default()
+        };
+        session
+            .dispatch(
+                "offline.environment",
+                &json!({"online":false,"metered":false}),
+            )
+            .await
+            .unwrap();
+        let configured = session
+            .dispatch(
+                "offline.configure",
+                &json!({"accountId":account,"enabled":true}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(configured["enabled"], true);
+        let store = root
+            .join("state/omamail/offline")
+            .join(crate::cache::offline::account_directory(account));
+        assert!(store.join("mail.sqlite3").exists());
+        let generation = session
+            .dispatch("cache.queryRestore", &json!({ "accountId": account }))
+            .await
+            .unwrap()["generation"]
+            .clone();
+        session
+            .dispatch(
+                "cache.queryClear",
+                &json!({"accountId":account,"generation":generation}),
+            )
+            .await
+            .unwrap();
+        assert!(!store.exists());
+        let status = session
+            .dispatch("offline.status", &json!({ "accountId": account }))
+            .await
+            .unwrap();
+        assert_eq!(status["accounts"][0]["enabled"], false);
+        assert_eq!(status["accounts"][0]["state"], "disabled");
+        session.offline.shutdown().await;
         session.queries.shutdown().await.unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }
