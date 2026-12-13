@@ -36,6 +36,9 @@ async function scenes(app: App, tag: string) {
   await k(app, "enter", 600);
   await k(app, "mod+shift+o", 800);
   await shot(app, tag + "-1-mail");
+  // The message's foot: its attachments (thumbnails, then the file list).
+  for (let i = 0; i < 6; i++) await k(app, "shift+j", 250);
+  await shot(app, tag + "-2-attachments");
   await home(app);
   await k(app, "c", 900);
   await shot(app, tag + "-3-compose");

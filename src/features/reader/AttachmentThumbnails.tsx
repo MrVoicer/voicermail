@@ -1,21 +1,21 @@
-// A strip of 64 pt miniatures for the message's picture attachments, above the
-// attachment list. A click opens the picture in the viewer (or in another
-// application when the viewer cannot draw it, as the list does).
+// The message's attachments as cards, always in view under its body: a
+// preview (a picture's miniature, else a tile naming the file's type), the
+// name, the size, and Save. A press on a card opens the file: a
+// picture in the viewer, anything else in its application.
 //
 // A miniature is drawn only from bytes the backend prepares out of the message
 // it already downloaded: opening a message never fetches an attachment for a
 // thumbnail. Larger files (> 4 MiB), formats the viewer cannot draw (HEIC) and
 // messages whose download carries only part locators show a file-type tile.
-import { cleanup, effect, Image, Scroll, signal, Text, untracked, View } from "nsh";
-import { cx, FILL, Icon, LINE, RADIUS, scaled, TEXT, Tooltip } from "../../ui";
+import { cleanup, effect, Image, signal, Text, untracked, View } from "nsh";
+import { cx, FILL, Icon, LINE, RADIUS, scaled, TEXT, TYPE, ToolButton, Tooltip } from "../../ui";
 import * as Images from "../../mail/message/images";
+import { formatSize } from "../../mail/message/mime";
 import { reader } from "./store";
 
-function ThumbnailTile(props: {
-  file: Images.Attachment;
-  index: number;
-  onOpen: (attachment: Images.Attachment) => void;
-}) {
+/** A card's preview square: a picture's miniature (ids by its place among the
+ * pictures, as the strip had them), else a tile naming the file's type. */
+function Preview(props: { file: Images.Attachment; picture: number }) {
   const picture = signal("");
   const failed = signal(false);
 
@@ -28,7 +28,7 @@ function ThumbnailTile(props: {
     untracked(() => {
       picture.set("");
       failed.set(false);
-      if (!Images.thumbnailable(file)) return;
+      if (props.picture < 0 || !Images.thumbnailable(file)) return;
       void reader.attachmentThumbnail(file).then((data) => {
         if (alive && data !== "") picture.set(data);
       });
@@ -36,51 +36,84 @@ function ThumbnailTile(props: {
   });
 
   const name = () => String(props.file.filename || "attachment");
-  const size = () => scaled(64);
+  const size = () => scaled(40);
+  const id = (part: string) => (props.picture >= 0 ? `attachment-thumbnail-${part}${props.picture}` : undefined);
 
   return (
     <View
-      testID={"attachment-thumbnail-" + props.index}
-      role="button"
-      accessibilityLabel={name()}
-      tooltip={<Tooltip label={name()} />}
-      onPress={() => props.onOpen(props.file)}
-      class={cx("items-center justify-center overflow-hidden", RADIUS, FILL.surface, LINE.border, FILL.hover, FILL.pressed)}
+      testID={props.picture >= 0 ? "attachment-thumbnail-" + props.picture : undefined}
+      class={cx("items-center justify-center overflow-hidden", RADIUS, "bg-muted")}
       style={{ width: size(), height: size() }}
     >
       <If
         when={picture() !== "" && !failed()}
         else={
-          <View testID={"attachment-thumbnail-type-" + props.index} class="items-center justify-center gap-0.5">
-            <Icon name="image" size={16} class={TEXT.secondary} />
-            <Text class={cx(TEXT.caption, TEXT.secondary)}>{Images.typeLabel(props.file)}</Text>
+          <View testID={id("type-")} class="items-center justify-center gap-0.5">
+            <Icon name={Images.isImage(props.file) ? "image" : "file"} size={14} class={TEXT.secondary} />
+            <Text class={cx(TYPE.xs, "text-text-secondary font-medium tracking-[0.04em]")}>{Images.typeLabel(props.file)}</Text>
           </View>
         }
       >
         <Image
-          testID={"attachment-thumbnail-image-" + props.index}
+          testID={id("image-")}
           src={picture()}
           accessibilityLabel={name()}
           onError={() => failed.set(true)}
-          style={{ width: Math.max(1, size() - 2), height: Math.max(1, size() - 2) }}
+          style={{ width: size(), height: size() }}
+          class="object-cover"
         />
       </If>
     </View>
   );
 }
 
-export function AttachmentThumbnails(props: {
+function AttachmentCard(props: { file: Images.Attachment; picture: number; onOpen: (attachment: Images.Attachment) => void }) {
+  const name = () => String(props.file.filename || "attachment");
+  const id = () => String(props.file.attachmentId || "");
+  return (
+    <View
+      role="button"
+      focusable
+      accessibilityLabel={"Open " + name()}
+      tooltip={<Tooltip label={name()} />}
+      onPress={() => props.onOpen(props.file)}
+      class={cx("flex-row items-center gap-2.5 p-1.5 max-w-full", RADIUS, FILL.surface, LINE.border, FILL.hover, FILL.pressed, "cursor-pointer")}
+      style={{ width: scaled(264) }}
+    >
+      <Preview file={props.file} picture={props.picture} />
+      <View class="flex-1 min-w-0 gap-0.5">
+        <Text class={cx(TYPE.sm, "text-foreground font-medium line-clamp-1")}>{name()}</Text>
+        {/* The size alone: the tile and the name already say the type. */}
+        <Text class={cx(TEXT.caption, TEXT.secondary, TEXT.figures)}>{formatSize(props.file.size)}</Text>
+      </View>
+      <ToolButton
+        label={reader.saving(id()) ? "Saving…" : "Save to Downloads"}
+        icon="download"
+        iconOnly
+        loading={reader.saving(id())}
+        onPress={() => void reader.saveAttachment(props.file)}
+      />
+    </View>
+  );
+}
+
+/** Every attachment as a card, wrapping across the reading column, under a
+ * caption that counts them. */
+export function AttachmentCards(props: {
   attachments: readonly Images.Attachment[];
   onOpen: (attachment: Images.Attachment) => void;
 }) {
   const pictures = () => Images.thumbnailAttachments(props.attachments);
+  const total = () => props.attachments.reduce((n, f) => n + (Math.floor(Number(f.size ?? 0)) || 0), 0);
+  const count = () => props.attachments.length + (props.attachments.length === 1 ? " attachment" : " attachments");
   return (
-    <If when={pictures().length > 0}>
-      <Scroll horizontal testID="attachment-thumbnails" contentClass="flex-row gap-1.5">
-        <Each of={pictures()} key={(f, i) => String(f.attachmentId || i)}>
-          {(file, i) => <ThumbnailTile file={file()} index={i()} onOpen={props.onOpen} />}
+    <View testID="attachments" class="gap-2">
+      <Text class={cx(TEXT.section)}>{total() > 0 ? count() + " · " + formatSize(total()) : count()}</Text>
+      <View testID="attachment-thumbnails" class="flex-row flex-wrap gap-2">
+        <Each of={[...props.attachments]} key={(f, i) => String(f.attachmentId || i)}>
+          {(file) => <AttachmentCard file={file()} picture={pictures().indexOf(file())} onOpen={props.onOpen} />}
         </Each>
-      </Scroll>
-    </If>
+      </View>
+    </View>
   );
 }

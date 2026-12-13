@@ -21,14 +21,13 @@ import { listStore } from "../list/store";
 import { actionName } from "../../mail/listModel";
 import { mailboxes } from "../../mail/providers/registry";
 import * as Images from "../../mail/message/images";
-import { formatSize } from "../../mail/message/mime";
 import type { BodyMode } from "../../mail/message/html";
 import { imageLinkIndex } from "../../mail/message/html";
 import { Body, zoomLabel } from "./Body";
 import { Header } from "./Header";
 import { InviteCard, SuggestionsCard, ThreadDraftsCard } from "./Cards";
 import { ImageViewer, openViewer } from "./ImageViewer";
-import { AttachmentThumbnails } from "./AttachmentThumbnails";
+import { AttachmentCards } from "./AttachmentThumbnails";
 import { readerPrefs } from "./prefs";
 import { registerReaderAssistant, useEventSuggestions } from "./assistant";
 import { reader, useReader } from "./store";
@@ -119,63 +118,12 @@ const notices = computed<NoticeItem[]>(() => {
 // ------------------------------------------------------------------ attachments
 
 function Attachments(props: { onOpen: (attachment: Images.Attachment) => void }) {
-  const expanded = signal(false);
-  effect(() => {
-    reader.id();
-    untracked(() => expanded.set(false));
-  });
   const files = () => reader.attachments();
   return (
     <If when={files().length > 0}>
-      <View testID="attachments" class="gap-1.5">
-        <AttachmentThumbnails attachments={files()} onOpen={props.onOpen} />
-        <View class="flex-row">
-          {/* ui's outlined ToolButton, so its box is the edge on the page's
-              spine (with the header above and the panel below), open or
-              closed: a ghost would leave its paperclip floating with no edge. */}
-          <ToolButton
-            testID="attachment-toggle"
-            outline
-            icon="attachment"
-            label={files().length + (files().length === 1 ? " attachment" : " attachments") + (expanded() ? " · Hide" : " · Show")}
-            selected={expanded()}
-            onPress={() => expanded.set(!expanded())}
-          />
-        </View>
-        <If when={expanded()}>
-          <View class={cx(LINE.border, RADIUS, sizedBox("max-h-48", "max-h", 192))}>
-            <Scroll contentClass="py-1">
-              <Each of={files()} key={(f, i) => String(f.attachmentId || i)}>
-                {(file) => (
-                  <View class={cx("flex-row items-center gap-2 px-2", sizedBox("h-7", "h", 28))}>
-                    <Icon name={Images.viewable(file()) ? "image" : "file"} size={14} class={TEXT.secondary} />
-                    {/* A long name shrinks with the row and elides, so the size and
-                        Save stay in view on a phone. */}
-                    <View class="flex-1 min-w-0 flex-row">
-                      <Button
-                        label={String(file().filename || "attachment")}
-                        variant="ghost"
-                        size="small"
-                        tooltip={<Tooltip label="Open attachment" />}
-                        accessibilityLabel={"Open " + String(file().filename || "attachment")}
-                        class="shrink min-w-0"
-                        onPress={() => props.onOpen(file())}
-                      />
-                    </View>
-                    <Text class={cx(TEXT.caption, TEXT.figures)}>{formatSize(file().size)}</Text>
-                    <ToolButton
-                      label={reader.saving(String(file().attachmentId || "")) ? "Saving…" : "Save to Downloads"}
-                      icon="download"
-                      iconOnly
-                      loading={reader.saving(String(file().attachmentId || ""))}
-                      onPress={() => void reader.saveAttachment(file())}
-                    />
-                  </View>
-                )}
-              </Each>
-            </Scroll>
-          </View>
-        </If>
+      {/* Clear of the body above, as a section of the message's own. */}
+      <View class="pt-2">
+        <AttachmentCards attachments={files()} onOpen={props.onOpen} />
       </View>
     </If>
   );

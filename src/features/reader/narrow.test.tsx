@@ -62,8 +62,7 @@ for (const palette of ["paper", "ink"] as const) {
     await app.waitFor("text:Hi all, the numbers from this week's nightly builds are below.");
     across(app, "id:message-body", page);
 
-    // The attachments: long names stay in their rows, inside the page.
-    await app.press("id:attachment-toggle");
+    // The attachments: long names elide in their cards, inside the page.
     await app.waitFor("label:Open winter-release-plan-final-review-2026-11-27.pdf");
     across(app, "id:attachments", page);
     for (const label of ["Open winter-release-plan-final-review-2026-11-27.pdf", "Open nightly-crash-report.csv"]) across(app, "label:" + label, "id:attachments");

@@ -167,11 +167,13 @@ test("a one-click POST that fails says why and offers the list's page next", asy
   await app.waitFor("text:The unsubscribe page is open in your browser");
 });
 
-test("attachments fold under their count", async () => {
+test("attachments show as cards under their count: type tile, name and size", async () => {
   const { app } = await openReader();
-  await app.press("text:1 attachment · Show");
   await app.waitFor("text:report.pdf");
+  expect(app.shows("text:1 ATTACHMENT · 2.0 KB")).toBe(true);
+  expect(app.shows("text:PDF")).toBe(true);
   expect(app.shows("text:2.0 KB")).toBe(true);
+  expect(app.shows("label:Save to Downloads")).toBe(true);
 });
 
 test("Move to... opens the picker for the open message", async () => {
@@ -196,7 +198,6 @@ test("a list that takes mail is left with one message, sent on the press", async
 
 test("an attachment that is not a picture is stored privately for opening, then opened from that path", async () => {
   const { app, log } = await openReader();
-  await app.press("text:1 attachment · Show");
   await app.press("label:Open report.pdf");
   await app.waitUntil(() => log.some((r) => r.method === "Backend.openDownload"));
   expect(log.find((r) => r.method === "attachment.store")!.params).toMatchObject({ filename: "report.pdf", data: "UERG", open: true });

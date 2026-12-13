@@ -26,7 +26,6 @@ for (const [scheme, entry] of [["dark", "./fixtures/PreviewDark.tsx"], ["light",
     await shot(app, `.nsh/shots/reader-${scheme}-viewer.png`);
     await app.keyboard.press("escape");
     await app.waitFor("text:Image 1", { state: "gone" });
-    await app.press("text:2 attachments · Show");
     await app.waitFor("text:release-plan.pdf");
     await app.press("text:Original");
     await app.waitFor("text:Original body");
@@ -76,12 +75,11 @@ for (const [scheme, entry] of [["dark", "./fixtures/PreviewDark16.tsx"], ["light
   });
 }
 
-// A short message at base size 16: the expanded attachment panel is in view.
+// A short message at base size 16: the attachment cards are in view.
 for (const [scheme, entry] of [["dark", "./fixtures/PreviewDark16Short.tsx"], ["light", "./fixtures/PreviewLight16Short.tsx"]] as const) {
   test(`the attachment panel fits at Omarchy's base size 16 (${scheme})`, async () => {
     const { app, guard } = await openGuarded(entry, { width: 1000, height: 800 });
     await app.waitFor("text:Release plan attached");
-    await app.press("text:2 attachments · Show");
     await app.waitFor("text:release-plan.pdf");
     for (const selector of ["id:attachments", "label:Open release-plan.pdf", "label:Open burndown.png", "text:471 KB", "text:37 KB"]) unclipped(app, selector);
     for (const selector of ["label:Open release-plan.pdf", "label:Open burndown.png", "text:471 KB", "text:37 KB"]) inside(app, selector, "id:attachments");
@@ -137,14 +135,12 @@ for (const palette of ["ink", "paper", "omarchy-dark", "omarchy-light"] as const
       const storage = { "preview.palette": palette, "preview.base": base, "preview.short": "1" };
       const { app, guard } = await openGuarded("./fixtures/Preview.tsx", { width: 1000, height: 800, storage });
       await app.waitFor("text:Release plan attached");
-      await app.press("text:2 attachments · Show");
       await app.waitFor("text:release-plan.pdf");
       for (const selector of ["label:Open release-plan.pdf", "text:471 KB"]) inside(app, selector, "id:attachments");
-      // One spine: the subject, the attachment toggle and its panel start on the same edge.
+      // One spine: the subject and the attachment cards start on the same edge.
       const spine = app.layout("id:reader-subject")!.x;
-      const toggle = app.layout("id:attachment-toggle")!.x;
       const panel = app.layout("id:attachments")!.x;
-      expect([Math.abs(toggle - spine) <= 0.5, Math.abs(panel - spine) <= 0.5]).toEqual([true, true]);
+      expect(Math.abs(panel - spine) <= 0.5).toBe(true);
       await shot(app, `.nsh/shots/v2/reader-${palette}-${base}-attachments.png`);
       assertGuarded(guard);
     });
@@ -167,8 +163,8 @@ for (const palette of ["ink", "paper"] as const) {
       await app.waitFor("id:reader-to");
       expect(app.shows("text:To: 张伟 <zhangwei@example.com>, 王芳 <wangfang@example.org>")).toBe(true);
       for (const selector of ["id:reader-subject", "id:reader-from", "id:reader-to", "id:reader-time"]) unclipped(app, selector);
-      // Closed, the attachment toggle starts on the header's spine.
-      expect(Math.abs(app.layout("id:attachment-toggle")!.x - app.layout("id:reader-subject")!.x) <= 0.5).toBe(true);
+      // The attachment cards start on the header's spine.
+      expect(Math.abs(app.layout("id:attachments")!.x - app.layout("id:reader-subject")!.x) <= 0.5).toBe(true);
       // The subject keeps a line tall enough for CJK at its size.
       const subject = app.layout("id:reader-subject")!;
       expect(subject.height >= 20 * (Number(base) / 14)).toBe(true);
