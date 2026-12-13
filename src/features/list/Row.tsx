@@ -81,12 +81,14 @@ function labelNames(row: Summary, accountId: string, openLabel: string): string[
 /** One quiet chip: a glyph and a few words (attachment chips, the label pill). */
 function Chip(props: { icon?: "file" | "image" | "attachment"; text: string; testID?: string; maxWidth?: number }) {
   return (
-    <View testID={props.testID} class={cx("flex-row items-center gap-1 shrink min-w-0", sizedBox("h-5", "h", 20), sizedBox("px-1.5", "px", 6), RADIUS, FILL.inset)}
+    // Outlined on the row's own fill, the icon in the accent: a file to notice,
+    // not a dark hole in the row (a sunken fill read as black).
+    <View testID={props.testID} class={cx("flex-row items-center gap-1 shrink min-w-0 border", sizedBox("h-5", "h", 20), sizedBox("px-1.5", "px", 6), RADIUS, "border-rule-strong bg-surface-raised/50")}
       style={props.maxWidth ? { maxWidth: props.maxWidth } : undefined}>
       <If when={props.icon}>
-        <Icon name={props.icon!} size={12} class={TEXT.secondary} />
+        <Icon name={props.icon!} size={12} class="text-primary" />
       </If>
-      <Text class={cx(TYPE.xs, "text-text-secondary line-clamp-1 shrink min-w-0")}>{props.text}</Text>
+      <Text class={cx(TYPE.xs, "text-foreground/85 line-clamp-1 shrink min-w-0")}>{props.text}</Text>
     </View>
   );
 }

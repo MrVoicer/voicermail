@@ -440,6 +440,9 @@ function LaneAction(props: { action: RowQuickAction; testID?: string }) {
   );
 }
 
+/** A read message's sender and subject: a shade under unread's bright, so unread stands out. */
+const READ_TEXT = "text-foreground/75";
+
 /** A message row under the pointer: faint and neutral, never selection-like. */
 const ROW_HOVER = "hover:bg-foreground/5";
 
@@ -530,8 +533,8 @@ export function ListRow(props: ListRowProps) {
             <UnreadDot unread={!!props.unread} size="small" />
           </View>
           <View class="flex-row items-center gap-1.5 shrink-0" style={{ width: scaled(176) }}>
-            <Text class={cx(TYPE.body, "shrink min-w-0 line-clamp-1", props.unread ? "font-medium" : "",
-              props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground")}>
+            <Text class={cx(TYPE.body, "shrink min-w-0 line-clamp-1", props.unread ? "font-semibold" : "",
+              props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : READ_TEXT)}>
               {props.overline ?? ""}
             </Text>
             <If when={(props.threadCount ?? 0) > 1}>
@@ -539,7 +542,7 @@ export function ListRow(props: ListRowProps) {
             </If>
           </View>
           <Text class={cx(TYPE.body, "flex-1 min-w-0 line-clamp-1")}>
-            <Text class={cx(props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground/90")}>{props.title}</Text>
+            <Text class={cx(props.unread ? "font-semibold" : "", props.selected || props.unread ? "text-bright" : READ_TEXT)}>{props.title}</Text>
             <If when={props.detail}>
               <Text class={cx("text-text-secondary", props.selected ? SELECTED_CAPTION : "")}>{"  ·  " + (props.detail ?? "")}</Text>
             </If>
@@ -552,7 +555,7 @@ export function ListRow(props: ListRowProps) {
           >
             {props.meta}
             <If when={props.time}>
-              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : "")}
+              <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : props.unread ? "text-bright font-semibold" : "")}
                 style={{ minWidth: scaled(46), textAlign: "right" }}>
                 {props.time}
               </Text>
@@ -603,9 +606,10 @@ export function ListRow(props: ListRowProps) {
                 class={cx(
                   TYPE.md,
                   "shrink min-w-0 line-clamp-1",
-                  // One weight for names (v3): unread is the brighter colour and
-                  // the dot; a read sender still a step above its preview.
-                  props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : "text-foreground",
+                  // Unread is unmistakable: the dot, the bright colour and a
+                  // heavier weight; a read row steps back, a shade dimmer.
+                  props.unread ? "font-semibold" : "",
+                  props.selected ? (props.passive ? "text-bright" : SELECTED_TEXT) : props.unread ? "text-bright" : READ_TEXT,
                 )}
               >
                 {props.overline ?? ""}
@@ -624,7 +628,7 @@ export function ListRow(props: ListRowProps) {
               <If when={props.time}>
                 {/* A right-aligned lane as wide as "Dec 30": the star before it
                     keeps one column from row to row. */}
-                <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : "")}
+                <Text tooltip={props.timeTooltip} class={cx(TEXT.caption, TEXT.figures, props.selected ? SELECTED_CAPTION : props.unread ? "text-bright font-semibold" : "")}
                   style={{ minWidth: scaled(46), textAlign: "right" }}>
                   {props.time}
                 </Text>
@@ -666,7 +670,7 @@ export function ListRow(props: ListRowProps) {
                 "flex-1 min-w-0 line-clamp-1",
                 // Unread: the subject alone carries a medium weight.
                 // A read subject a step under its sender: who, then what.
-                props.unread ? "font-medium" : "", props.selected || props.unread ? "text-bright" : "text-foreground/90",
+                props.unread ? "font-semibold" : "", props.selected || props.unread ? "text-bright" : READ_TEXT,
               )}
             >
               {props.title}
