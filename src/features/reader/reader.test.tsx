@@ -475,3 +475,31 @@ test("a file that fails is marked, and the button saves only what is left, into 
   const last = log.filter((r) => r.method === "attachment.store").pop()!.params;
   expect([last.filename, last.newFolder]).toEqual(["burndown.png", false]);
 });
+
+test("a message opened a moment ago comes back at once; on IMAP without asking the server again", async () => {
+  const { app, log } = await openReader({ "harness.provider": "imap" });
+  await app.waitFor("text:Read the report");
+  await app.press("id:harness-open-m2");
+  await app.waitUntil(() => log.some((r) => r.method === "reader.open" && r.params.id === "m2"));
+  await app.waitFor("text:Read the report");
+  const before = log.filter((r) => r.method === "reader.open" && r.params.id === "m1").length;
+  await app.press("id:harness-open-m1");
+  // Painted in the same frame: no skeleton, no request for m1.
+  expect(app.shows("id:reader-body-skeleton")).toBe(false);
+  expect(app.shows("text:Read the report")).toBe(true);
+  await new Promise((r) => setTimeout(r, 300));
+  expect(log.filter((r) => r.method === "reader.open" && r.params.id === "m1").length).toBe(before);
+});
+
+test("on Gmail a kept message shows at once and is then checked with the server, not the cache", async () => {
+  const { app, log } = await openReader();
+  await app.waitFor("text:Read the report");
+  await app.press("id:harness-open-m2");
+  await app.waitUntil(() => log.some((r) => r.method === "reader.open" && r.params.id === "m2"));
+  const at = log.length;
+  await app.press("id:harness-open-m1");
+  expect(app.shows("text:Read the report")).toBe(true);
+  await app.waitUntil(() => log.slice(at).some((r) => r.method === "reader.open" && r.params.id === "m1"));
+  const again = log.slice(at).filter((r) => r.method === "reader.open" && r.params.id === "m1");
+  expect(again.every((r) => r.params.cacheOnly === false)).toBe(true);
+});

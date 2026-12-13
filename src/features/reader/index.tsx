@@ -5,7 +5,7 @@
 // and the action bar on the reader's lower edge (MessageReader.qml,
 // ReaderNotice.qml, ReaderBlankSlate.qml, ReaderSkeleton.qml).
 import { ScrollFoot, scrollMore } from "../../ui/ScrollFoot";
-import { computed, effect, reduceMotion, Scroll, signal, Text, untracked, View, type ScrollRef } from "nsh";
+import { cleanup, computed, effect, type JSX, reduceMotion, Scroll, signal, Text, untracked, View, type ScrollRef } from "nsh";
 import {
   ActionBar, ActionBarGroup, ActionBarSeparator, ActionBarSpacer, Button, Tooltip, confirmAction, EmptyPane, Icon, Kbd,
   MenuButton, MenuItem, MenuLabel, MenuSeparator,
@@ -37,6 +37,15 @@ export { reader } from "./store";
 export { readerPrefs } from "./prefs";
 
 /** The page's one inset at base 14: 24, and 12 when the pane is narrow. */
+/** Shows its child only once a load has taken a moment (180 ms): a message
+ * that arrives from the cache never flashes a skeleton on its way in. */
+function Patient(props: { children: JSX.Element }) {
+  const due = signal(false);
+  const timer = setTimeout(() => due.set(true), 180);
+  cleanup(() => clearTimeout(timer));
+  return <If when={due()}>{props.children}</If>;
+}
+
 export function pageInset(width: number): number {
   return width > 0 && width < 420 ? 12 : 24;
 }
@@ -458,7 +467,7 @@ function Message() {
               onDismiss={(key) => reader.onDismissSuggestion?.(key)}
             />
           </If>
-          <If when={reader.painted()} else={<ReaderSkeleton testID="reader-body-skeleton" />}>
+          <If when={reader.painted()} else={<Patient><ReaderSkeleton testID="reader-body-skeleton" /></Patient>}>
             {/* Cards above the body: the body starts 16pt below (the column's gap and this). */}
             <View class={sizedBox("pt-2", "pt", 8)}>
               <Body width={bodyWidth()} onLink={onLink} />
@@ -517,7 +526,7 @@ export function Reader(props: ReaderProps = {}) {
       </If>
       <If when={state() === "loading"}>
         <View class="flex-1 p-6">
-          <ReaderSkeleton testID="reader-skeleton" />
+          <Patient><ReaderSkeleton testID="reader-skeleton" /></Patient>
         </View>
       </If>
       <If when={state() === "error"}>

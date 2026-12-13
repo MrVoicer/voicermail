@@ -276,6 +276,7 @@ function open(id: string) {
     }).then((resource) => {
       if (!current()) return;
       const hit = !!(resource && resource.nativeContent);
+      if (hit) remember(at, options.allowRemoteImages, resource);
       if (hit) apply(resource, cached, options.allowRemoteImages, mine);
       else if (!cached) failed(mine);
       // An IMAP message is fixed by its UID (and the folder's UIDVALIDITY):
@@ -289,8 +290,91 @@ function open(id: string) {
       else failed(mine);
     });
   };
-  read(true);
+  // Kept from a moment ago, or prepared ahead as a neighbour: painted in this
+  // frame, with no skeleton between messages.
+  const options = readerOptions();
+  const kept = recall(at, options.allowRemoteImages);
+  if (kept) {
+    apply(kept, true, options.allowRemoteImages, mine);
+    if (IMMUTABLE_BODIES.has(at.provider)) loading.set(false);
+    else read(false);
+  } else {
+    read(true);
+  }
   markOpenRead();
+  scheduleNeighbours(id);
+}
+
+// ------------------------------------------------------------------ kept and prepared ahead
+
+/** Messages read a moment ago and the ones beside the open one, as the
+ * backend prepared them: going back, or j and k, show at once. */
+const KEEP = 16;
+const kept = new Map<string, any>();
+const keptKey = (at: { accountId: string; sourceId: string }, remote: boolean) =>
+  at.accountId + "\u0000" + at.sourceId + "\u0000" + (remote ? "1" : "0");
+
+function remember(at: { accountId: string; sourceId: string }, remote: boolean, resource: any) {
+  const key = keptKey(at, remote);
+  kept.delete(key);
+  kept.set(key, resource);
+  while (kept.size > KEEP) kept.delete(kept.keys().next().value!);
+}
+function recall(at: { accountId: string; sourceId: string }, remote: boolean): any {
+  const key = keptKey(at, remote);
+  const found = kept.get(key);
+  if (!found) return null;
+  kept.delete(key);
+  kept.set(key, found);
+  return found;
+}
+
+let neighbourTimer: ReturnType<typeof setTimeout> | null = null;
+let preparing = 0;
+
+/** A moment after a message opens (not while j is held down), the messages
+ * above and below it are prepared, one at a time: from the cache when there,
+ * else from the server, which keeps them for next time. */
+function scheduleNeighbours(id: string) {
+  if (neighbourTimer) clearTimeout(neighbourTimer);
+  neighbourTimer = null;
+  if (id === "" || !prefetchEnabled()) return;
+  neighbourTimer = setTimeout(() => {
+    neighbourTimer = null;
+    void prepareNeighbours(id);
+  }, 350);
+}
+
+function prefetchEnabled(): boolean {
+  return started;
+}
+
+async function prepareNeighbours(id: string) {
+  const round = ++preparing;
+  const list = untracked(() => listStore.messages());
+  for (const delta of [1, -1]) {
+    if (round !== preparing || untracked(() => openId()) !== id) return;
+    const next = M.cursorAfterOffset(list, id, delta);
+    if (next === "" || next === id) continue;
+    const found = listStore.ownerOf(next);
+    const account = untracked(() => app.accounts()).find((a) => a.id === found.accountId);
+    if (!account || found.sourceId === "") continue;
+    const at = { accountId: found.accountId, sourceId: found.sourceId };
+    // As a message opens (remote pictures allowed, none fetched yet), so the
+    // open finds this copy.
+    const options = { ...readerOptions(), allowRemoteImages: true, remoteImageData: {} };
+    if (kept.has(keptKey(at, true))) continue;
+    for (const cacheOnly of [true, false]) {
+      const resource = await call<any>("reader.open", {
+        accountId: at.accountId, id: at.sourceId, requestId: requestPrefix + "-ahead-" + ++requestSerial, cacheOnly, now: Date.now(), options,
+      }).catch(() => null);
+      if (resource && resource.nativeContent) {
+        remember(at, true, resource);
+        break;
+      }
+      if (round !== preparing) return;
+    }
+  }
 }
 
 /** Providers whose message bodies never change once stored. */

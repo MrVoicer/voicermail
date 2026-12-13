@@ -4,8 +4,9 @@
 // finished events look for it, as the runner would list it. A Microsoft 365
 // harness asks its mailbox check once, as accounts does at sign-in.
 // `harness.compact` stands the reader alone, as the shell's one-column
-// layout does: Back clears the selection.
-import { mount, signal, Storage } from "nsh";
+// layout does: Back clears the selection. Two unlabelled presses switch
+// between `m1` and `m2`, as picking another row does.
+import { mount, signal, Storage, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { app } from "../../../app/store";
 import { Omarchy } from "../../../ui";
@@ -33,6 +34,10 @@ mount(() => {
         <>
           <Reader onBack={compact() ? () => app.select("") : undefined} />
           <MovePicker />
+          <View class="flex-row">
+            <View role="button" testID="harness-open-m1" class="size-1" onPress={() => app.select("m1")} />
+            <View role="button" testID="harness-open-m2" class="size-1" onPress={() => app.select("m2")} />
+          </View>
         </>
       )}
     </Window>

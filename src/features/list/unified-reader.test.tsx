@@ -100,7 +100,8 @@ test("after Settings and back, the reader still follows the opened row", async (
   // Settings replaces the mail panes, so the reader unmounts and mounts again;
   // the remounted reader must follow the selection as the first one did.
   const { app, calls } = await start(false);
-  const opened = () => calls.filter((c) => c.method === "reader.open" && c.params.cacheOnly === false).map((c) => c.params.id);
+  // The reader's own opens; the neighbours it prepares ahead ("-ahead-") are not opens.
+  const opened = () => calls.filter((c) => c.method === "reader.open" && c.params.cacheOnly === false && !String(c.params.requestId).includes("-ahead-")).map((c) => c.params.id);
   await app.press("text:Jane subject 1");
   await app.waitUntil(() => opened().includes("1:INBOX"));
   await app.keyboard.press("Control+,");
