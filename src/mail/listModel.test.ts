@@ -205,3 +205,27 @@ test("only a finished check can prime arrivals", () => {
   expect(m.snapshotChecked(null)).toBe(false);
   expect(m.snapshotChecked({ checkedAt: 1764400000000 })).toBe(true);
 });
+
+test("dateGroup: today, yesterday, this and last week, then months of this year, then years", () => {
+  // Wednesday 2026-12-16, noon; weeks start on Monday.
+  const now = new Date(2026, 11, 16, 12, 0).getTime();
+  const at = (y: number, m: number, d: number, h = 9) => new Date(y, m, d, h).getTime();
+  expect(m.dateGroup(at(2026, 11, 16, 1), now)).toBe("Today");
+  expect(m.dateGroup(at(2026, 11, 15, 23), now)).toBe("Yesterday");
+  expect(m.dateGroup(at(2026, 11, 14), now)).toBe("This week");
+  expect(m.dateGroup(at(2026, 11, 13), now)).toBe("Last week");
+  expect(m.dateGroup(at(2026, 11, 7), now)).toBe("Last week");
+  expect(m.dateGroup(at(2026, 11, 6), now)).toBe("December");
+  expect(m.dateGroup(at(2026, 10, 30), now)).toBe("November");
+  expect(m.dateGroup(at(2025, 11, 31), now)).toBe("2025");
+  expect(m.dateGroup(0, now)).toBe("Today");
+  // A Sunday start: Sunday the 13th is this week.
+  expect(m.dateGroup(at(2026, 11, 13), now, 0)).toBe("This week");
+});
+
+test("groupHeadingAt names the first row of each group only", () => {
+  const now = new Date(2026, 11, 16, 12, 0).getTime();
+  const dated = (d: Date) => ({ id: String(d.getTime()), date: d, dateMs: d.getTime() } as any);
+  const list = [dated(new Date(2026, 11, 16, 9)), dated(new Date(2026, 11, 16, 8)), dated(new Date(2026, 11, 15, 9)), dated(new Date(2026, 10, 2))];
+  expect(list.map((_, i) => m.groupHeadingAt(list, i, now))).toEqual(["Today", "", "Yesterday", "November"]);
+});

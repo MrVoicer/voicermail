@@ -92,7 +92,6 @@ function MailboxRow(props: { box: MailboxEntry; collapsed: boolean; reserveFold?
       <NavRow
         testID={`mailbox-${props.box.key}`}
         rowRef={dropRef("mailbox", () => props.box.key, () => isDropMailbox(props.box.key))}
-        pointerFocus={false}
         rovingKey={mailboxRovingKey(props.box.key)}
         label={props.box.label}
         icon={iconKey(props.box.icon)}
@@ -156,8 +155,7 @@ function LabelRowView(props: {
           <NavRow
             testID={combined() ? `label-${props.accountId}-${props.row.path}` : `label-${props.row.path}`}
             rowRef={dropRef("label", () => props.row.id, () => props.row.selectable && !combined())}
-            pointerFocus={false}
-        rovingKey={rovingKey()}
+            rovingKey={rovingKey()}
             unread={!open() && props.row.unread > 0}
             label={props.row.name}
             icon={props.monitored ? "eye" : "label"}

@@ -148,16 +148,19 @@ test("the layout button also sets the message list: Compact from the header", as
   await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? 0) >= tall - 1);
 });
 
-test("after clicking a mailbox the arrows walk its messages, not the sidebar", async () => {
+test("the arrows follow the pane clicked last: a mailbox walks the sidebar, a message the list", async () => {
   const app = await openApp();
-  await app.press("id:mailbox-inbox");
-  await app.press("id:message-row-0");
+  // A mailbox clicked: Down moves to the next mailbox, as a native sidebar does.
   await app.press("id:mailbox-inbox");
   await app.keyboard.press("Down");
-  const moved = () => [0, 1, 2].some((i) => app.accessibility("id:message-row-" + i)?.selected === true);
-  await app.waitUntil(() => moved() || app.accessibility("id:mailbox-unread")?.selected === true);
-  expect(moved()).toBe(true);
-  expect(app.accessibility("id:mailbox-unread")?.selected).not.toBe(true);
+  await app.waitUntil(() => app.accessibility("id:mailbox-unread")?.selected === true);
+  // Back to Inbox, then a message clicked: Down now walks the messages.
+  await app.press("id:mailbox-inbox");
+  await app.waitFor("text:Ada Lovelace");
+  await app.press("id:message-row-0");
+  await app.waitUntil(() => app.accessibility("id:message-row-0")?.selected === true);
+  await app.keyboard.press("Down");
+  await app.waitUntil(() => app.accessibility("id:message-row-1")?.selected === true);
   expect(app.accessibility("id:mailbox-inbox")?.selected).toBe(true);
 });
 
@@ -171,4 +174,28 @@ test("with no reading pane the list is one line a message, whatever the density"
   expect(app.shows("id:list-density-compact")).toBe(false);
   await app.press("id:reading-pane-right");
   await app.waitUntil(() => (app.layout("id:message-row-1")?.height ?? 0) >= tall - 1);
+});
+
+test("the list is grouped under date headings, newest first", async () => {
+  const app = await openApp();
+  await app.waitFor("id:list-heading-0");
+  expect(app.shows("id:list-heading-0 >> text:TODAY")).toBe(true);
+  // Only a group's first row carries a heading.
+  expect(app.shows("id:list-heading-1")).toBe(false);
+});
+
+test("a message read in the list's place says where it sits, and steps to the next and previous", async () => {
+  const app = await openApp();
+  await app.press("id:reading-pane");
+  await app.press("id:reading-pane-off");
+  await app.press("id:message-row-1");
+  await app.waitFor("id:list-position");
+  expect(app.shows("text:2 of 6")).toBe(true);
+  await app.press("id:list-next");
+  await app.waitFor("text:3 of 6");
+  await app.press("id:list-previous");
+  await app.waitFor("text:2 of 6");
+  await app.press("id:reader-back");
+  await app.press("id:reading-pane");
+  await app.press("id:reading-pane-right");
 });

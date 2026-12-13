@@ -69,10 +69,6 @@ export interface NavRowProps {
    * `focusable`).
    */
   rovingKey?: string;
-  /** A pointer press focuses the row, so the arrows walk its list (default
-   * true). False where the arrows belong to another pane after a click: the
-   * mail sidebar, whose clicked mailbox the message list then walks. */
-  pointerFocus?: boolean;
   onPress?: () => void;
   /** A secondary click asked for its menu: the row is its anchor. */
   onContextMenu?: () => void;
@@ -209,7 +205,7 @@ export function NavRow(props: NavRowProps) {
         // sidebar does: the arrows work at once, and a focus that follows a
         // pointer shows no ring (focus-visible is the keyboard's). The next
         // frame: a roving list makes the pressed row its stop first.
-        if (e.clickCount > 0 && props.pointerFocus !== false) setTimeout(() => view?.focus(), 0);
+        if (e.clickCount > 0) setTimeout(() => view?.focus(), 0);
       }}
       onContextMenu={props.onContextMenu ? () => props.onContextMenu!() : undefined}
       tooltip={showTip() ? <OmTooltip label={tip()} /> : undefined}

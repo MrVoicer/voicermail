@@ -8,6 +8,7 @@ import { hasCommand, keyReport, runCommand } from "../keys/commands";
 import { Button, cx, LINE, MenuButton, MenuItem, MenuLabel, MenuSeparator, touchUI, scaled, sizedBox, TEXT, TitleBar, ToolButton, Tooltip, TYPE, uiScale } from "../ui";
 import { LIST_DENSITIES, prefs, READING_PANES, type ListDensity, type ReadingPane } from "../app/prefs";
 import { AppMenu } from "./AppMenu";
+import { listSlots } from "../app/listSlots";
 import type { Mode } from "./layout";
 import { releaseSearchFocus, SearchBar } from "./SearchBar";
 
@@ -124,6 +125,11 @@ export function Header(props: HeaderProps) {
         </If>
         <If when={mailTools()}>
           <View class={cx("flex-row items-center justify-end gap-2", wide() ? "flex-1 basis-0" : "", listStart() > 0 ? "grow" : "")}>
+            {/* A message in the list's place: where it sits in the list, and
+                the next and previous without going back (j and k too). */}
+            <If when={(props.mode === "compact" || prefs.readingPane() === "off") && app.readerOpen() && !app.showPage() && !app.calendarVisible()}>
+              {listSlots.position()}
+            </If>
             <ReleasesSearch>
               <ToolButton
                 icon="refresh"

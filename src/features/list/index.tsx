@@ -2,15 +2,16 @@
 // label, search or the unified view (port of omarchy/ui/components/MessageList*.qml
 // and the list's half of App.qml). Data and actions live in ./store.ts; this
 // file draws them and answers the list's keys.
-import { effect, List, signal, Text, untracked, View, type ListRef } from "nsh";
+import { cleanup, effect, List, signal, Text, untracked, View, type ListRef } from "nsh";
 import { app } from "../../app/store";
 import * as M from "../../mail/listModel";
 import { registerCommand, reportKeyState } from "../../keys/commands";
 import {
   ActionBar, ActionBarGroup, ActionBarSpacer, Button, EmptyPane, LINE, ListSkeleton, LoadingRow, Notice, TEXT, ToolButton, cx, scaled, sizedBox, touchUI, SegmentedControl, type SegmentOption,
 } from "../../ui";
-import { hoveredId, listWidth, MessageRow, rowHeight, rowHeightOf } from "./Row";
+import { hoveredId, listNow, listWidth, MessageRow, rowHeight, rowHeightOf } from "./Row";
 import { listStore } from "./store";
+import "./Position";
 
 const FILTERS: readonly SegmentOption<"all" | "unread">[] = [
   { value: "all", label: "All", tooltip: "Every message here · u" },
@@ -38,7 +39,7 @@ export function MessageList() {
       if (!position) return;
       // Rows have their own heights (with or without a snippet): a row's
       // position is the sum of those before it.
-      const heights = untracked(() => list.map(rowHeightOf));
+      const heights = untracked(() => list.map((row, i) => rowHeightOf(row, i, list)));
       const pad = untracked(() => scaled(LIST_PAD));
       const yOf = (i: number) => heights.slice(0, i).reduce((sum, h) => sum + h, 0);
       const contentY = yOf(position.index) + position.offset;
@@ -56,6 +57,10 @@ export function MessageList() {
       if (Math.abs(target - contentY) > 0.5) ref.scrollToOffset({ offset: target, animated: true });
     });
   });
+
+  // The date headings move on with the clock (Today is Yesterday after midnight).
+  const clock = setInterval(() => listNow.set(Date.now()), 5 * 60 * 1000);
+  cleanup(() => clearInterval(clock));
 
   // A reload that drops the hovered row forgets it.
   effect(() => {

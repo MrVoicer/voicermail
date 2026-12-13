@@ -1,0 +1,32 @@
+// "3 of 4,417" with the previous and next message, in the header while a
+// message is read in the list's place (no reading pane, or a narrow window).
+import { Text, View } from "nsh";
+import { app } from "../../app/store";
+import { listSlots } from "../../app/listSlots";
+import { cx, TEXT, ToolButton } from "../../ui";
+import { listStore } from "./store";
+
+/** "3 of 4,417" and the previous and next message, for a message read in the list's place. */
+export function ListPosition() {
+  const list = () => listStore.messages();
+  const at = () => list().findIndex((row) => row.id === app.selectedId());
+  const total = () => Math.max(list().length, listStore.estimate());
+  const known = () => total().toLocaleString("en-US") + (listStore.hasMore() && listStore.estimate() <= list().length ? "+" : "");
+  return (
+    <If when={at() >= 0}>
+      <View testID="list-position" class="flex-row items-center gap-0.5">
+        <Text class={cx(TEXT.caption, TEXT.figures, "pr-1")}>{(at() + 1).toLocaleString("en-US") + " of " + known()}</Text>
+        <ToolButton testID="list-previous" label="Previous message" icon="chevronLeft" iconOnly shortcut="k" disabled={at() <= 0} onPress={() => listStore.moveCursor(-1)} />
+        <ToolButton testID="list-next" label="Next message" icon="chevronRight" iconOnly shortcut="j"
+          disabled={at() >= list().length - 1 && !listStore.hasMore()}
+          onPress={() => {
+            if (at() >= list().length - 1) listStore.loadMore();
+            else listStore.moveCursor(1);
+          }} />
+      </View>
+    </If>
+  );
+}
+
+
+listSlots.setPosition(() => <ListPosition />);

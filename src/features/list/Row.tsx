@@ -6,7 +6,7 @@
 // the row's id, so a cell reused for another message shows that message's
 // state. Every row has the same height; quick actions overlay the trailing
 // metadata in place, so text never moves when they appear.
-import { platform, signal, Text, untracked, View } from "nsh";
+import { platform, signal, Text, untracked, View, type ViewRef } from "nsh";
 import { Haptics } from "nsh/mobile";
 import { app } from "../../app/store";
 import type { Summary } from "../../mail/listModel";
@@ -20,6 +20,7 @@ import { mailboxStore } from "../mailbox/store";
 import { messageDrag } from "../mailbox/drag";
 import { RowMenu } from "./RowMenu";
 import { listStore } from "./store";
+import { firstWeekday } from "../calendar/time";
 
 /** Compact rows: the setting, never on a touch screen (a finger needs the
  * three-line target). */
@@ -44,8 +45,22 @@ export function attachmentsOf(row: Summary): { count: number; files: { filename:
  * one pitch for every row (a row without a preview keeps its line, empty),
  * and a chip line more for a message with attachments. Known from the row's
  * content, so the cursor's reveal needs no measuring. */
-export const rowHeightOf = (row: Summary): number =>
-  compactRows() ? listRowHeight(true, false, true) : listRowHeight(true, attachmentsOf(row).count > 0);
+export const rowHeightOf = (row: Summary, index = -1, list: readonly Summary[] = []): number =>
+  (compactRows() ? listRowHeight(true, false, true) : listRowHeight(true, attachmentsOf(row).count > 0)) +
+  (index >= 0 && headingAt(list, index) !== "" ? scaled(HEADING_PT) : 0);
+
+// ------------------------------------------------------------------ date headings
+
+/** A date heading's band over the first row of its group (Today, Yesterday…). */
+export const HEADING_PT = 30;
+/** "Now" for the headings: moved on by the list every few minutes, so Today
+ * becomes Yesterday after midnight without a reload. */
+export const listNow = signal(Date.now());
+
+/** The heading row `index` of `list` opens, "" for none. */
+export function headingAt(list: readonly Summary[], index: number): string {
+  return M.groupHeadingAt(list, index, listNow(), firstWeekday());
+}
 /** The estimate for rows not laid out yet: the common row, with a snippet. */
 export const rowHeight = (): number => listRowHeight(true, false, compactRows());
 
@@ -97,6 +112,24 @@ export interface MessageRowProps {
 }
 
 export function MessageRow(props: MessageRowProps) {
+  const heading = () => headingAt(listStore.messages(), props.index());
+  return (
+    <If when={heading() !== ""} else={<MessageRowBody {...props} />}>
+      <View>
+        <View
+          testID={"list-heading-" + props.index()}
+          class={cx("justify-end", sizedBox("px-[21px]", "px", 21), sizedBox("pb-[6px]", "pb", 6))}
+          style={{ height: scaled(HEADING_PT) }}
+        >
+          <Text role="header" class={TEXT.section}>{heading()}</Text>
+        </View>
+        <MessageRowBody {...props} />
+      </View>
+    </If>
+  );
+}
+
+function MessageRowBody(props: MessageRowProps) {
   const id = () => props.item().id;
   const touch = touchUI();
   const row = () => props.item();
@@ -212,8 +245,12 @@ export function MessageRow(props: MessageRowProps) {
     return parts.filter((p) => p !== "").join(", ");
   };
 
-  function press(e: { modifiers: { control: boolean; platform: boolean; shift: boolean } }) {
+  let rowNode: ViewRef | null = null;
+  function press(e: { clickCount?: number; modifiers: { control: boolean; platform: boolean; shift: boolean } }) {
     app.setKeyboardDriven(false);
+    // A click makes the list the focused pane, as clicking a mailbox makes the
+    // sidebar: the arrows then walk the messages, not the mailboxes.
+    if (!touch && (e.clickCount ?? 0) > 0) setTimeout(() => rowNode?.focus(), 0);
     if (touch && untracked(selectionMode)) {
       listStore.toggleCheck(untracked(id));
       return;
@@ -285,6 +322,7 @@ export function MessageRow(props: MessageRowProps) {
       passive={selected() && !checked() && !menuOpen() && keyContext() === "reader"}
       checked={checked()}
       onPress={press}
+      rowRef={(r) => (rowNode = r)}
       onLongPress={touch ? longPress : undefined}
       onMouseUp={(e) => {
         if (e.button === "middle" && caps().archive) listStore.actSlot("archive", [id()]);

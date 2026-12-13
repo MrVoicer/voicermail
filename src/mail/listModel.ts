@@ -40,6 +40,10 @@ export interface Summary {
   isDraft?: boolean;
   labelIds?: string[];
   thread?: ThreadBlock | null;
+  /** How many attachments the message has; 0 when none or unknown. */
+  attachmentCount?: number;
+  /** Up to three of them; may be empty while `attachmentCount` is not. */
+  attachments?: { filename: string; mimeType: string }[];
   /** Content direction of the subject, when the backend resolved one. */
   direction?: string;
   /** Unified rows: the owning account, its own id and the mailbox label drawn. */
@@ -671,4 +675,51 @@ export function senderText(summary: Summary | null | undefined): string {
   const from = summary?.from;
   if (!from) return "";
   return String(from.display || from.name || from.email || "");
+}
+
+// ------------------------------------------------------------------ date groups
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Midnight of `ms`'s local day. */
+function dayStart(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/**
+ * The heading a message's date falls under in the list, newest first: Today,
+ * Yesterday, This week, Last week, then each earlier month of this year by
+ * name, then each earlier year. Weeks start on `weekStart` (0 Sunday, 1
+ * Monday). A message with no date, or dated after today, goes under Today.
+ */
+export function dateGroup(ms: number | null | undefined, nowMs: number, weekStart = 1): string {
+  const today = dayStart(nowMs);
+  if (!ms || !Number.isFinite(ms) || ms >= today) return "Today";
+  const day = 24 * 60 * 60 * 1000;
+  // Calendar days, not 24-hour spans: a clock change is not a day.
+  const daysAgo = Math.round((today - dayStart(ms)) / day);
+  if (daysAgo === 1) return "Yesterday";
+  const weekday = new Date(today).getDay();
+  const intoWeek = (weekday - weekStart + 7) % 7;
+  if (daysAgo <= intoWeek) return "This week";
+  if (daysAgo <= intoWeek + 7) return "Last week";
+  const d = new Date(ms);
+  const now = new Date(nowMs);
+  return d.getFullYear() === now.getFullYear() ? MONTH_NAMES[d.getMonth()] : String(d.getFullYear());
+}
+
+/** A summary's time in ms (`dateMs`, else `date`), 0 when it has none. */
+export function summaryMs(row: Summary): number {
+  if (typeof row.dateMs === "number" && Number.isFinite(row.dateMs)) return row.dateMs;
+  return row.date ? row.date.getTime() : 0;
+}
+
+/** The heading row `index` opens, or "" when it shares its group with the row above. */
+export function groupHeadingAt(list: readonly Summary[], index: number, nowMs: number, weekStart = 1): string {
+  const row = list[index];
+  if (!row) return "";
+  const group = dateGroup(summaryMs(row), nowMs, weekStart);
+  if (index === 0) return group;
+  return dateGroup(summaryMs(list[index - 1]), nowMs, weekStart) === group ? "" : group;
 }
