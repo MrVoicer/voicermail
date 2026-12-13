@@ -791,3 +791,15 @@ export function groupHeadingAt(list: readonly Summary[], index: number, nowMs: n
   if (index === 0) return group;
   return dateGroup(summaryMs(list[index - 1]), nowMs, weekStart) === group ? "" : group;
 }
+
+/**
+ * A file name cut in the middle so its type survives ("engine-table-….xlsx"):
+ * at most `max` characters, the extension (up to 5 after its dot) kept whole.
+ */
+export function middleEllipsis(name: string, max: number): string {
+  if (name.length <= max) return name;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && name.length - dot <= 6 ? name.slice(dot) : "";
+  const head = Math.max(1, max - ext.length - 1);
+  return name.slice(0, head) + "…" + ext;
+}

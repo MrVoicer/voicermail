@@ -164,7 +164,7 @@ function MessageRowBody(props: MessageRowProps) {
     <View testID={"message-row-" + props.index() + "-attachments"} class="flex-row items-center gap-1.5 flex-1 min-w-0"
       accessibilityLabel={files().count === 1 ? "1 attachment" : files().count + " attachments"}>
       <If when={files().files.length > 0} else={<Chip icon="attachment" text={files().count === 1 ? "1 attachment" : files().count + " attachments"} />}>
-        {files().files.slice(0, 2).map((f) => <Chip icon={fileIcon(f.mimeType)} text={f.filename} maxWidth={scaled(180)} />)}
+        {files().files.slice(0, 2).map((f) => <Chip icon={fileIcon(f.mimeType)} text={M.middleEllipsis(f.filename, 18)} maxWidth={scaled(180)} />)}
         <If when={files().count > Math.min(2, files().files.length)}>
           <Chip fixed text={"+" + (files().count - Math.min(2, files().files.length))} />
         </If>
@@ -177,7 +177,7 @@ function MessageRowBody(props: MessageRowProps) {
       <View class="flex-row items-center gap-1 shrink-0" testID={"message-row-" + props.index() + "-labels"}>
         <Chip text={labels()[0]} maxWidth={scaled(120)} />
         <If when={labels().length > 1}>
-          <Text class={cx(TYPE.xs, "text-text-secondary")}>{"+" + (labels().length - 1)}</Text>
+          <Chip fixed text={"+" + (labels().length - 1)} />
         </If>
       </View>
     </If>

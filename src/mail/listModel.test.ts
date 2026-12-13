@@ -248,3 +248,9 @@ test("a conversation's sender line names everyone who wrote, by first name, with
   // No members (a provider that sends none): the sender, as before.
   expect(m.conversationSenders(m.hydrateSummary({ id: "x", from: { name: "Solo", email: "s@example.com" }, subject: "s" }))).toBe("Solo");
 });
+
+test("file names are cut in the middle, keeping their type", () => {
+  expect(m.middleEllipsis("invoice.pdf", 18)).toBe("invoice.pdf");
+  expect(m.middleEllipsis("engine-tables-volume-two.xlsx", 18)).toBe("engine-table….xlsx");
+  expect(m.middleEllipsis("a-very-long-name-without-extension", 10)).toBe("a-very-lo…");
+});
