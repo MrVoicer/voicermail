@@ -164,6 +164,8 @@ export const BINDINGS: readonly Binding[] = [
   { id: "zoomOut", keys: ["Ctrl+-"], contexts: ["reader"], group: "Reading", label: "Zoom the message out" },
   { id: "zoomReset", keys: ["Ctrl+0"], contexts: ["reader"], group: "Reading", label: "Reset the zoom" },
 
+  { id: "commandPalette", keys: ["Ctrl+K"], contexts: ["list", "reader", "calendar"], group: "Going", label: "Find any command by typing" },
+
   { id: "refresh", keys: ["F5", "Ctrl+R"], contexts: ANY, group: "Mailbox", label: "Check for mail" },
   { id: "settings", keys: ["Ctrl+,"], contexts: ANY, group: "Mailbox", label: "Open settings" },
   { id: "help", keys: ["?"], contexts: MAIL, survivesOverlay: true, group: "Mailbox", label: "Toggle all keybindings", hint: { list: "shortcuts" } },

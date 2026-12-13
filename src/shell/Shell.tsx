@@ -28,6 +28,7 @@ import { EdgeSwipeBack, mailboxTitle, MobileNavBar, MobileToolbar } from "./Mobi
 import { migrateLegacyMailClient, startLaunchLinks } from "./launch";
 import { bodyFor, LIST, listHeightFor, listWidthFor, modeFor, SIDEBAR, sidebarVisible, sidebarWidthFor, type BodyState } from "./layout";
 import { useMenuBar } from "./menuBar";
+import { CommandPalette } from "./CommandPalette";
 import { animateNextLayout } from "./motion";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { hidesOnClose } from "./windowFocus";
@@ -216,6 +217,7 @@ export function Shell(props: ShellProps) {
         <MobileToolbar actions={body() === "list" || body() === "calendar"} />
       </If>
       <ShortcutHelp />
+      <CommandPalette />
       {/* Reminders, the event composer and delete confirm, on every page. */}
       <CalendarService />
       <Toaster />

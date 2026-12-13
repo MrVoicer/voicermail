@@ -91,3 +91,27 @@ test("a reply docks under its message, the list stays; Expand takes the whole wi
   await app.press("id:compose-expand");
   await app.waitUntil(() => !app.shows("id:list-pane") && app.shows("id:compose-back"));
 });
+
+test("Ctrl+K finds a command by a few letters, shows its key, and runs it where you were", async () => {
+  const app = await openApp();
+  await app.press("id:message-row-0");
+  await app.keyboard.press("Control+k");
+  await app.waitFor("id:command-palette-field");
+  // Commands of the open message and the mailboxes, with their keys.
+  expect(app.shows("label:Archive, Message")).toBe(true);
+  await app.type("id:command-palette-field", "starr");
+  await app.waitFor("label:Starred, Go › Mailbox");
+  await app.keyboard.press("Return");
+  await app.waitUntil(() => !app.shows("id:command-palette-field"));
+  await app.waitUntil(() => app.accessibility("id:mailbox-starred")?.selected === true);
+});
+
+test("the finder says when nothing matches, and Escape leaves it", async () => {
+  const app = await openApp();
+  await app.keyboard.press("Control+k");
+  await app.waitFor("id:command-palette-field");
+  await app.type("id:command-palette-field", "zzzz");
+  await app.waitFor("text:No command matches that");
+  await app.keyboard.press("Escape");
+  await app.waitUntil(() => !app.shows("id:command-palette-field"));
+});

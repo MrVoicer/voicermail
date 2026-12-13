@@ -8,6 +8,7 @@ import { chooseMailbox } from "../app/bootstrap";
 import { app } from "../app/store";
 import { hasCommand, keyReport, runCommand, runEscapeLayers, keyLayer } from "./commands";
 import * as Keys from "./keymap";
+import { openPalette } from "./palette";
 import { imeComposing, textInputActive } from "../ui";
 
 /** The id compose gives the window a draft moves to (features/compose). */
@@ -93,6 +94,7 @@ const SHELL: Record<string, (event: { slot: number }) => void> = {
   help: () => app.toggleHelp(),
   search: () => app.focusSearch(),
   settings: () => app.openPage("settings"),
+  commandPalette: () => openPalette(),
   // A new message, as the header's Compose does; a feature that edits the
   // draft under the cursor (Drafts) registers "compose" and wins.
   compose: () => app.openOverlay("compose"),

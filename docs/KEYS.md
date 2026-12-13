@@ -143,6 +143,7 @@ Generated from `src/keys/keymap.ts`. `scripts/check-keys.ts` (`node scripts/chec
 | `zoomIn` | `Ctrl++`, `Ctrl+=` | reader | Zoom the message in |
 | `zoomOut` | `Ctrl+-` | reader | Zoom the message out |
 | `zoomReset` | `Ctrl+0` | reader | Reset the zoom |
+| `commandPalette` | `Ctrl+K` | mail+calendar | Find any command by typing |
 | `refresh` | `F5`, `Ctrl+R` | all | Check for mail |
 | `settings` | `Ctrl+,` | all | Open settings |
 | `help` | `?` | mail | Toggle all keybindings |

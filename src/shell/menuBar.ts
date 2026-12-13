@@ -33,6 +33,16 @@ type Action = Exclude<MenuItem, { type: "separator" }>;
 /** The binding each command item runs, for the test that every key is on the menu. */
 const commandIds = new WeakMap<MenuItem, string[]>();
 
+/** The key each command item runs as (the palette runs it the same way). */
+const commandKeys = new WeakMap<MenuItem, string>();
+
+/** The binding and key sequence a command item runs, or null for a role or a link. */
+export function commandOf(item: MenuItem): { id: string; sequence: string } | null {
+  const ids = commandIds.get(item);
+  const sequence = commandKeys.get(item);
+  return ids && ids.length === 1 && sequence ? { id: ids[0], sequence } : null;
+}
+
 /** The binding ids `item` runs (none for a role or a link). */
 export function commandsOf(item: MenuItem): string[] {
   return commandIds.get(item) ?? [];
@@ -62,6 +72,7 @@ export function command(label: string, id: string, sequence?: string): Action {
     onSelect: () => void runLive(id, key),
   };
   commandIds.set(item, [id]);
+  commandKeys.set(item, key);
   return item;
 }
 
@@ -220,6 +231,7 @@ export function menuBar(): MenuItem[] {
         command("Scroll Up", "scrollUp"),
         SEP,
         command("Only Unread Messages", "unreadOnly"),
+        command("Find a Command…", "commandPalette"),
         SEP,
         {
           label: "Mailbox",
