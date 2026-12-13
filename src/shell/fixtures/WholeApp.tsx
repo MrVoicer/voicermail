@@ -17,6 +17,7 @@ import { batch, keymap, mount } from "nsh";
 import { Window } from "nsh/desktop";
 import { prefs } from "../../app/prefs";
 import { usePreviewBackend } from "../../backend/client";
+import { startOffline } from "../../mail/offline";
 import { previewMode } from "../../features/accounts/flows";
 import { registerAssistantHost } from "../../features/assistant/host";
 import { assistant } from "../../features/assistant/store";
@@ -119,6 +120,8 @@ useMemoryCalendarConfig(FIXTURE_CALENDARS);
 previewMode();
 settings.preview();
 usePreviewBackend(answer);
+// Its preview backend answers downloaded mail's status.
+startOffline();
 listStore.preview({ [JANE]: ROWS, [SAM]: [] });
 seedMailboxPreview({
   labels: {

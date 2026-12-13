@@ -7,8 +7,11 @@ test("a stored file reads back normalized as Model.windowPrefs does", () => {
     bodyZoom: 1.23, bodyMode: "original", headerDetails: true, windowOpen: true,
   }))).toEqual({
     sidebarCollapsed: true, sidebarWidth: 200, listWidth: 380, listHeight: 0, readingPane: "right", listDensity: "comfortable", markRead: "open", collapsedFolders: ["Work", "3"],
-    bodyZoom: 1.25, bodyMode: "original", headerDetails: true, windowOpen: true,
+    bodyZoom: 1.25, bodyMode: "original", headerDetails: true, windowOpen: true, groupConversations: true,
   });
+  // Grouping is on unless the file turns it off.
+  expect(windowPrefs('{"groupConversations":false}').groupConversations).toBe(false);
+  expect(windowPrefs('{"groupConversations":"no"}').groupConversations).toBe(true);
 });
 
 test("anything malformed is the default", () => {
@@ -32,7 +35,7 @@ test("a write keeps the keys the window does not own", () => {
   expect(mergeWindowPrefs(file, value)).toEqual({
     calendarsShown: true,
     sidebarCollapsed: false, sidebarWidth: 210, listWidth: 0, listHeight: 0, readingPane: "right", listDensity: "comfortable", markRead: "open", collapsedFolders: ["Archive"],
-    bodyZoom: 1, bodyMode: "original", headerDetails: false, windowOpen: false,
+    bodyZoom: 1, bodyMode: "original", headerDetails: false, windowOpen: false, groupConversations: true,
   });
 });
 

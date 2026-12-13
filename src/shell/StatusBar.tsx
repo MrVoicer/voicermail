@@ -13,7 +13,7 @@ import { keyContext } from "../keys/router";
 import { Button, cx, FILL, Kbd, LINE, sizedBox, StatusButton, TEXT, TYPE } from "../ui";
 import { AccountMenu } from "./AccountMenu";
 import { downloads } from "../features/reader/downloads";
-import { active as offlineActive, startOffline, stateText } from "../mail/offline";
+import { active as offlineActive, stateText } from "../mail/offline";
 
 /** The status bar's line for downloaded mail: one account's state, or the
  * accounts' sum while several download ("" when none is busy). */
@@ -43,7 +43,6 @@ export interface StatusBarProps {
 }
 
 export function StatusBar(props: StatusBarProps) {
-  startOffline();
   const hintsWidth = signal(0);
   const barWidth = signal(0);
   const leftWidth = signal(0);

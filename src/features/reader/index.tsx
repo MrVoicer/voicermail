@@ -33,7 +33,7 @@ import { ImageViewer, openViewer } from "./ImageViewer";
 import { AttachmentCards } from "./AttachmentThumbnails";
 import { readerPrefs } from "./prefs";
 import { registerReaderAssistant, useEventSuggestions } from "./assistant";
-import { reader, useReader } from "./store";
+import { NOT_DOWNLOADED, reader, useReader } from "./store";
 
 export { reader } from "./store";
 export { readerPrefs } from "./prefs";
@@ -448,7 +448,7 @@ function Message() {
           <If when={!reader.summary() && reader.error() !== ""}>
             <View testID="reader-member-error" class={cx("flex-row items-center gap-3 rounded-lg border px-3 py-2", LINE.divider)}>
               <Icon name="error" size={16} label="" class="text-danger" />
-              <Text class={cx(TEXT.body, "flex-1")}>{reader.error() + ". The message may have moved, or the connection dropped."}</Text>
+              <Text class={cx(TEXT.body, "flex-1")}>{reader.error() + (reader.error() === NOT_DOWNLOADED ? ". It opens once you're back online." : ". The message may have moved, or the connection dropped.")}</Text>
               <Button label="Try again" onPress={() => reader.retry()} />
             </View>
           </If>
@@ -563,7 +563,9 @@ export function Reader(props: ReaderProps = {}) {
           instant
           testID="reader-error"
           title={reader.error()}
-          description="The message may have moved, or the connection dropped."
+          description={reader.error() === NOT_DOWNLOADED
+            ? "You're offline. It opens once this computer reaches the server, or when the download gets to it."
+            : "The message may have moved, or the connection dropped."}
           icon="error"
           tone="danger"
           actions={<Button label="Try again" onPress={() => reader.retry()} />}

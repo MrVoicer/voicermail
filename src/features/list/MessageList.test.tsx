@@ -65,7 +65,8 @@ function backend(options: Options = {}) {
       "Backend.nextEvent": () => null,
       "Backend.shutdown": () => undefined,
       "Backend.os": () => "linux",
-      "Backend.readConfig": (name: string) => name === "analytics.json" ? "false" : null,
+      // Message by message: these are about Gmail's message listing.
+      "Backend.readConfig": (name: string) => name === "analytics.json" ? "false" : name === "window.json" ? JSON.stringify({ groupConversations: false }) : null,
       "Backend.writeConfig": () => undefined,
     },
   };

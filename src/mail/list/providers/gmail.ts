@@ -3,6 +3,9 @@
 // settle by `gmail.settled`, or fail as lost after 180 s.
 import { labelChangesFor, pageOf, pageSize, sentenceFor, type MailClient, type Rpc } from "./shared";
 
+/** Conversations per page: 25 is 1,010 of Gmail's 6,000 quota units a minute. */
+const THREAD_PAGE = 25;
+
 /** Gmail mutations answer `{queued, ticket}` and settle by `gmail.settled`. */
 export function gmailClient(rpc: Rpc, accountId: string): MailClient {
   const parked = new Map<string, { resolve: () => void; reject: (code: string) => void; timer: number }>();
@@ -29,7 +32,21 @@ export function gmailClient(rpc: Rpc, accountId: string): MailClient {
   }
   return {
     provider: "gmail",
-    async list(query, limit, pageToken) {
+    async list(query, limit, pageToken, grouped = false) {
+      if (grouped) {
+        // Each conversation costs Gmail 40 quota units to read: pages stay small.
+        const answer: any = await rpc.call("gmail.threads", {
+          query: String(query ?? ""), pageToken: String(pageToken ?? ""), pageSize: Math.min(pageSize(limit), THREAD_PAGE), accountId,
+        });
+        const rows: Record<string, unknown>[] = (Array.isArray(answer?.threads) ? answer.threads : []).filter((t: any) => t && typeof t === "object" && String(t.id ?? "") !== "");
+        return {
+          ids: rows.map((r) => String(r.id)),
+          nextPageToken: String(answer?.nextPageToken ?? ""),
+          estimate: Math.max(0, Math.floor(Number(answer?.resultSizeEstimate)) || 0),
+          warning: "",
+          rows,
+        };
+      }
       return pageOf(await rpc.call("gmail.list", { query: String(query ?? ""), pageToken: String(pageToken ?? ""), pageSize: pageSize(limit), accountId }));
     },
     async read(ids) {

@@ -51,6 +51,8 @@ export interface WindowPrefs {
   headerDetails: boolean;
   /** The window was open when the app last stopped (the Qt bar plugin reopens it). */
   windowOpen: boolean;
+  /** Gmail lists a conversation as one row; off, every message is its own row. */
+  groupConversations: boolean;
 }
 
 export const WINDOW_DEFAULTS: Readonly<WindowPrefs> = {
@@ -66,6 +68,7 @@ export const WINDOW_DEFAULTS: Readonly<WindowPrefs> = {
   bodyMode: "reader",
   headerDetails: false,
   windowOpen: false,
+  groupConversations: true,
 };
 
 const KEYS = Object.keys(WINDOW_DEFAULTS) as (keyof WindowPrefs)[];
@@ -123,6 +126,7 @@ export function windowPrefs(raw: unknown): WindowPrefs {
     bodyMode: bodyModeOf(data.bodyMode, legacy),
     headerDetails: data.headerDetails === true,
     windowOpen: data.windowOpen === true,
+    groupConversations: data.groupConversations !== false,
   };
 }
 
@@ -305,6 +309,7 @@ export const prefs = {
   bodyMode: read("bodyMode"),
   headerDetails: read("headerDetails"),
   windowOpen: read("windowOpen"),
+  groupConversations: read("groupConversations"),
 
   setSidebarCollapsed(value: boolean) {
     patch({ sidebarCollapsed: value === true });
@@ -359,6 +364,9 @@ export const prefs = {
   },
   setHeaderDetails(value: boolean) {
     patch({ headerDetails: value === true });
+  },
+  setGroupConversations(value: boolean) {
+    patch({ groupConversations: value === true });
   },
   setWindowOpen(value: boolean) {
     patch({ windowOpen: value === true });

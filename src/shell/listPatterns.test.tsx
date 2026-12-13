@@ -71,11 +71,12 @@ test("compact rows: one line per message, from Settings", async () => {
   await app.keyboard.press("escape");
 });
 
-test("a conversation's message says where it sits: 1 of 3", async () => {
+test("a conversation's message says where it sits: 3 of 3, the newest", async () => {
   const app = await openApp();
   await app.press("text:Grace Hopper");
   await app.waitFor("id:reader-thread-position");
-  expect(app.shows("text:1 of 3")).toBe(true);
+  // Oldest first: the row's message is the conversation's newest.
+  expect(app.shows("text:3 of 3")).toBe(true);
 });
 
 test("a reply docks under its message, the list stays; Expand takes the whole window", async () => {

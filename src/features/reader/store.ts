@@ -7,7 +7,8 @@
 // Nothing here fetches a sender's resource itself. Remote pictures go through
 // `public.image` (the backend's public-host worker); every message shows its
 // pictures, and everything that reaches the body is data the backend prepared.
-import { batch, cleanup, computed, effect, openUrl, signal, untracked } from "nsh";
+import { batch, cleanup, computed, effect, network, openUrl, signal, untracked } from "nsh";
+import { statusOf as offlineStatusOf } from "../../mail/offline";
 import { dock } from "../../app/dock";
 import { accountEvents } from "../../app/accountEvents";
 import { Backend } from "omamail-native";
@@ -422,10 +423,17 @@ async function prepareRound(id: string, round: number) {
 /** Providers whose message bodies never change once stored. */
 const IMMUTABLE_BODIES = new Set(["imap", "outlook"]);
 
+/** The sentence a message that could not be read shows. */
+export const NOT_DOWNLOADED = "This message hasn't been downloaded yet";
+
 function failed(mine: number) {
   if (mine !== serial) return;
   loading.set(false);
-  if (!untracked(() => painted())) error.set("Could not open that message");
+  if (untracked(() => painted())) return;
+  // Offline, an account that keeps its mail lacks only this one message.
+  const kept = offlineStatusOf(owner().accountId);
+  const offlineNow = untracked(() => network()).online === false;
+  error.set(kept && kept.enabled && offlineNow ? NOT_DOWNLOADED : "Could not open that message");
 }
 
 function apply(resource: any, cached: boolean, allowedAtRead: boolean, mine: number) {

@@ -23,6 +23,20 @@ function fakeRpc(answers: Record<string, (params: any) => any>) {
   return { rpc, calls, emit: (method: string, params: any) => listeners.get(method)?.(params) };
 }
 
+test("gmail grouped lists conversations as summarized rows, 25 at most", async () => {
+  const thread = { id: "t1", count: 2, unread: true, flagged: false, memberIds: ["m1", "m2"], complete: true, members: [], drafts: [] };
+  const { rpc, calls } = fakeRpc({
+    "gmail.threads": () => ({ threads: [{ id: "m2", subject: "Plan", thread }, null, { subject: "no id" }], nextPageToken: "p2", resultSizeEstimate: 40 }),
+  });
+  const client = clientFor(rpc, "acct", "gmail");
+  const page = await client.list("in:inbox", 100, "p1", true);
+  expect(calls[0]).toEqual({ method: "gmail.threads", params: { query: "in:inbox", pageToken: "p1", pageSize: 25, accountId: "acct" } });
+  expect(page.ids).toEqual(["m2"]);
+  expect(page.nextPageToken).toBe("p2");
+  expect(page.estimate).toBe(40);
+  expect(page.rows).toEqual([{ id: "m2", subject: "Plan", thread }]);
+});
+
 test("gmail lists, reads each id and batches label changes", async () => {
   const { rpc, calls } = fakeRpc({
     "gmail.list": () => ({ ids: ["a", "b"], threadIds: [], nextPageToken: "n", estimate: 9 }),

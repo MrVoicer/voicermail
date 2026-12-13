@@ -175,6 +175,13 @@ export function ReadingSection() {
           onChange={(value) => prefs.setListDensity(value as ListDensity)}
         />
       </SettingRow>
+      <CheckRow
+        testID="settings-group-conversations"
+        title="Group messages into conversations"
+        description="A conversation is one row in the list, and its messages read together. Gmail mailboxes for now."
+        checked={prefs.groupConversations()}
+        onChange={(e) => prefs.setGroupConversations(e.checked)}
+      />
       <SettingRow
         title="Mark as read"
         description="When an opened message stops counting as unread. After 2 seconds lets you glance at one and move on."

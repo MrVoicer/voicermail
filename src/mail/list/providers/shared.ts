@@ -16,6 +16,9 @@ export interface ListPage {
   estimate: number;
   /** A sentence when the listing is incomplete ("The mailbox search could not be completed"). */
   warning: string;
+  /** Rows already summarized by the listing (a conversation listing), in
+   * `ids` order: no read follows. */
+  rows?: Record<string, unknown>[];
 }
 
 export interface ReadResult {
@@ -32,7 +35,8 @@ export interface ChangeResult {
 
 export interface MailClient {
   readonly provider: string;
-  list(query: string, limit: number, pageToken: string): Promise<ListPage>;
+  /** `grouped`: one row per conversation, where the provider lists them so. */
+  list(query: string, limit: number, pageToken: string, grouped?: boolean): Promise<ListPage>;
   read(ids: string[]): Promise<ReadResult>;
   /** Sends one action for these ids: a label change, or trash / untrash. */
   act(action: string, ids: string[], sourceLabelId?: string): Promise<ChangeResult>;

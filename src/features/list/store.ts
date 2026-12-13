@@ -26,6 +26,8 @@ import { openMovePicker } from "../mailbox/MessagePicker";
 import { toast } from "../../ui";
 import { PendingFlags } from "../../mail/pendingFlags";
 import { bringToFront } from "../../shell/windowFocus";
+import { prefs } from "../../app/prefs";
+import { statusOf as offlineStatusOf } from "../../mail/offline";
 import { onSent } from "../../mail/compose/sentEvents";
 
 // ------------------------------------------------------------------ settings
@@ -261,12 +263,20 @@ async function loadSource(account: AccountRef, append: boolean, options: { skipC
       hearBinds();
       paint();
     }
+    // Paging on through kept mail, where an offline page left off.
+    if (append && before.nextPageToken.startsWith(OFFLINE_CURSOR)) {
+      await keptPage(account, query, pageSize, before.nextPageToken.slice(OFFLINE_CURSOR.length), true, stale);
+      return;
+    }
     const limit = append ? pageSize : M.reloadLimit(pageSize, before.query === query ? before.rows.length : 0);
-    const page = await client.list(query, limit, append ? before.nextPageToken : "");
+    const page = await client.list(query, limit, append ? before.nextPageToken : "", untracked(() => prefs.groupConversations()));
     if (stale()) return;
-    const read = page.ids.length > 0 ? await client.read(page.ids) : { messages: [], warning: "" };
+    // A conversation listing arrives summarized; a message listing is read row by row.
+    const read = page.rows || page.ids.length === 0 ? { messages: [], warning: "" } : await client.read(page.ids);
     if (stale()) return;
-    const rows = pendingFlags.apply(account.id, inPageOrder(page.ids, await summarize(read.messages)), flagSource(account));
+    const now = new Date();
+    const summaries = page.rows ? page.rows.map((raw) => M.hydrateSummary(raw, now)) : await summarize(read.messages);
+    const rows = pendingFlags.apply(account.id, inPageOrder(page.ids, summaries), flagSource(account));
     if (stale()) return;
     live = true;
     waitingPaints.delete(account.id);
@@ -289,12 +299,44 @@ async function loadSource(account: AccountRef, append: boolean, options: { skipC
     // (offline, the cached rows under the error), as Qt's did.
     failed = true;
     if (isSignedOut(error)) reportSignedIn(account.id, false);
+    // The server is out of reach: mail kept on this computer still lists.
+    const query = untracked(() => sourceOf(account.id)).query || (await resolveQuery(account).catch(() => ""));
+    if (!stale() && query !== "" && await keptPage(account, query, untracked(() => settingsSignal()).pageSize, "", append, stale)) return;
+    if (stale()) return;
     const text = errorCode(error) || "Could not load messages";
     // A cached continuation was never revalidated: paging with it could skip rows.
     patchSource(account.id, append
       ? { loading: false, loadingMore: false, error: friendly(account, text) }
       : { loading: false, loadingMore: false, nextPageToken: "", error: friendly(account, text) });
   }
+}
+
+/** A page token that continues through kept mail rather than the server. */
+const OFFLINE_CURSOR = "offline:";
+
+/** Lists a page of the mail kept on this computer for `query`, in place of
+ * the server's; false when the account keeps none or the store can't answer. */
+async function keptPage(account: AccountRef, query: string, limit: number, cursor: string, append: boolean, stale: () => boolean): Promise<boolean> {
+  const kept = offlineStatusOf(account.id);
+  if (!kept || kept.downloaded <= 0) return false;
+  let answer: any;
+  try {
+    answer = await call("offline.list", { accountId: account.id, mailbox: query, limit: Math.max(1, Math.min(500, limit)), now: Date.now(), ...(cursor ? { cursor } : {}) });
+  } catch {
+    return false;
+  }
+  if (stale()) return true;
+  const now = new Date();
+  const rows = (Array.isArray(answer?.messages) ? answer.messages : []).map((raw: Record<string, unknown>) => M.hydrateSummary(raw, now));
+  const next = String(answer?.nextCursor ?? "");
+  patchSource(account.id, (s) => ({
+    rows: append ? s.rows.concat(rows.filter((r: Summary) => M.indexById(s.rows, r.id) < 0)) : rows,
+    nextPageToken: next ? OFFLINE_CURSOR + next : "",
+    estimate: Math.max(0, Number(answer?.total) || 0),
+    query, loading: false, loadingMore: false, loaded: true, error: "",
+    warning: "Can't reach the server. Showing mail downloaded to this computer.",
+  }));
+  return true;
 }
 
 /** Flag changes sent but not yet shown by the server: a reload keeps them (pendingFlags.ts). */
@@ -429,6 +471,23 @@ effect(() => {
     for (const a of accounts) next[a.id] = { ...sourceOf(a.id), rows: [], nextPageToken: "", loaded: false, loading: true, error: "", query: "" };
     sourcesSignal.set(next);
     for (const a of accounts) void loadSource(a, false);
+  });
+});
+
+// Grouping turned on or off lists the view again. Only once the preferences
+// are read: a preview that never reads window.json never subscribes.
+let lastGrouping: boolean | null = null;
+effect(() => {
+  if (!prefs.loaded()) return;
+  const grouped = prefs.groupConversations();
+  if (lastGrouping === null || lastGrouping === grouped) {
+    lastGrouping = grouped;
+    return;
+  }
+  lastGrouping = grouped;
+  untracked(() => {
+    if (previewRows) return;
+    for (const a of viewAccounts()) void loadSource(a, false);
   });
 });
 

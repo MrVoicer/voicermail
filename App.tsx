@@ -4,6 +4,7 @@ import { mount } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { shutdown } from "./src/backend/client";
 import { Analytics } from "./src/features/analytics";
+import { startOffline } from "./src/mail/offline";
 import { Shell } from "./src/shell/Shell";
 import { bringToFront, hidesOnClose } from "./src/shell/windowFocus";
 import { followOmarchyFont, Omarchy, themeReady } from "./src/ui";
@@ -18,6 +19,8 @@ mount(() => {
   // The backend is told to stop before the process goes.
   Application.setQuitMode("lastWindowClosed");
   const hide = hidesOnClose();
+  // Downloaded mail's progress, for the status bar and Settings.
+  startOffline();
   Application.on("reopen", () => {
     bringToFront();
   });
