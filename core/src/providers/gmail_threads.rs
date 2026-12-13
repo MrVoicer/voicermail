@@ -1,10 +1,13 @@
 //! `gmail.threads`: one page of native Gmail conversations, each a list-row
 //! summary of its newest eligible member plus the conversation's members.
 //!
-//! Membership comes from Gmail's own threads (`threads.list`, then
-//! `threads.get` with `format=metadata` per thread), never from grouping one
-//! page of `messages.list`, which would give partial counts and the same
-//! conversation on two pages. No body is ever requested.
+//! The page's order comes from `messages.list` (newest first: each
+//! conversation where its newest listed message falls, as Gmail on the web
+//! sorts; `threads.list` would place it by its first message instead).
+//! Membership comes from Gmail's own thread (`threads.get` with
+//! `format=metadata`), so counts are whole. A conversation also on an earlier
+//! page answers the same row again; the list keeps one. No body is ever
+//! requested.
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
@@ -24,7 +27,7 @@ pub(super) const METADATA_HEADERS: &[&str] = &[
 pub(super) const CONCURRENCY: usize = 4;
 
 /// Quota units Google charges for `threads.get` with `format=metadata`
-/// (120 with `format=full`). `threads.list` costs 10 and is charged by
+/// (120 with `format=full`). `messages.list` costs 5 and is charged by
 /// `quota_cost("gmail.threads")`. Source: Gmail API usage limits,
 /// developers.google.com/workspace/gmail/api/reference/quota.
 pub(super) const THREAD_GET_COST: u32 = 40;

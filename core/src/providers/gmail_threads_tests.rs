@@ -205,7 +205,7 @@ mod http {
 
     const ACCOUNT: &str = "reader@example.com";
 
-    /// A loopback Google: the token endpoint, `threads.list`, and one
+    /// A loopback Google: the token endpoint, `messages.list`, and one
     /// `threads.get` per thread id, each answered after `delay`.
     struct Peer {
         origin: String,
@@ -276,7 +276,7 @@ mod http {
                         let path = target.split('?').next().unwrap();
                         let answer = if path == "/token" {
                             json!({"access_token":"synthetic-access-token","expires_in":3600})
-                        } else if path == "/gmail/v1/users/me/threads" {
+                        } else if path == "/gmail/v1/users/me/messages" {
                             list.clone()
                         } else {
                             let id = path.rsplit('/').next().unwrap();
@@ -355,7 +355,10 @@ mod http {
         let mut listed = Vec::new();
         for n in 0..count {
             let id = format!("t{n}");
-            listed.push(json!({"id":id,"snippet":"","historyId":"1"}));
+            // messages.list, newest first: the reply, then the first message
+            // of the same conversation, which is answered once.
+            listed.push(json!({"id":format!("{id}b"),"threadId":id}));
+            listed.push(json!({"id":format!("{id}a"),"threadId":id}));
             let base = 1_700_000_000_000i64 - n as i64 * 10_000;
             let mut first = message(&format!("{id}a"), base, "Ada <ada@example.com>", &["INBOX"]);
             first["threadId"] = json!(id);
@@ -369,7 +372,7 @@ mod http {
             threads.insert(id.clone(), json!({"id":id,"messages":[first, reply]}));
         }
         (
-            json!({"threads":listed,"nextPageToken":"page-2","resultSizeEstimate":42}),
+            json!({"messages":listed,"nextPageToken":"page-2","resultSizeEstimate":42}),
             threads,
         )
     }
@@ -417,7 +420,7 @@ mod http {
         );
         let lists: Vec<_> = targets
             .iter()
-            .filter(|t| t.starts_with("/gmail/v1/users/me/threads?"))
+            .filter(|t| t.starts_with("/gmail/v1/users/me/messages?"))
             .collect();
         assert_eq!(lists.len(), 1);
         assert!(lists[0].contains("q=in%3Ainbox"));
@@ -442,9 +445,10 @@ mod http {
             (2..=CONCURRENCY).contains(&most),
             "{most} reads in flight at once"
         );
-        // threads.list (10) and six threads.get in metadata format (40 each).
+        // messages.list (5) and six threads.get in metadata format (40 each):
+        // a conversation listed twice is read once.
         let account = session.account(ACCOUNT).unwrap();
-        assert_eq!(account.charged.load(Ordering::SeqCst), 10 + 6 * 40);
+        assert_eq!(account.charged.load(Ordering::SeqCst), 5 + 6 * 40);
         assert_eq!(peer.in_flight.load(Ordering::SeqCst), 0);
     }
 

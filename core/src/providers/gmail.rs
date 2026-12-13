@@ -269,8 +269,8 @@ fn quota_cost(method: &str) -> u32 {
     match method {
         // getProfile, labels.list / labels.get, settings.sendAs.list
         "gmail.labels" | "gmail.labelCounts" | "gmail.profile" | "gmail.sendAs" => 1,
-        // threads.list; each threads.get it leads to is charged separately.
-        "gmail.threads" => 10,
+        // messages.list; each threads.get it leads to is charged separately.
+        "gmail.threads" => 5,
         // messages.get in metadata; a full read is charged by `read_cost`.
         "gmail.read" => 20,
         "gmail.attachment" => 20,
@@ -354,7 +354,7 @@ impl Session {
             .map(|row| resources::normalize("gmail.read", row))
             .collect())
     }
-    /// The conversations a `threads.list` answer names, each read with
+    /// The conversations a `messages.list` answer names (each once, newest first), each read with
     /// `threads.get` (`format=metadata`), at most `threads::CONCURRENCY` at a
     /// time and each paced by its own quota cost. Listing order is kept.
     /// Dropping the future drops every request still in flight.
@@ -365,21 +365,24 @@ impl Session {
         query: &str,
     ) -> Result<Value, &'static str> {
         use futures_util::{StreamExt, TryStreamExt};
-        let listed = match answer.get("threads") {
+        let listed = match answer.get("messages") {
             None => &[][..],
             Some(Value::Array(values)) if values.len() <= 100 => values.as_slice(),
             _ => return Err("gmail_invalid_response"),
         };
-        let ids = listed
-            .iter()
-            .map(|thread| {
-                thread["id"]
-                    .as_str()
-                    .filter(|id| gmail_http::validate_path_part(id).is_ok())
-                    .map(str::to_owned)
-                    .ok_or("gmail_invalid_response")
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        // Each conversation once, where its newest listed message falls (the
+        // listing is newest first). One also on an earlier page answers the
+        // same row again, which the list already holds.
+        let mut ids: Vec<String> = Vec::new();
+        for message in listed {
+            let id = message["threadId"]
+                .as_str()
+                .filter(|id| gmail_http::validate_path_part(id).is_ok())
+                .ok_or("gmail_invalid_response")?;
+            if !ids.iter().any(|known| known == id) {
+                ids.push(id.to_owned());
+            }
+        }
         let mut metadata = vec![("format".to_owned(), "metadata".to_owned())];
         for header in threads::METADATA_HEADERS {
             metadata.push(("metadataHeaders".into(), (*header).into()));
@@ -585,11 +588,11 @@ impl Session {
                     "pageToken".into(),
                     field(params, "pageToken", false)?.into(),
                 ));
-                if method == "gmail.threads" {
-                    vec!["threads"]
-                } else {
-                    vec!["messages"]
-                }
+                // Conversations too are found by listing messages: Gmail
+                // sorts messages by date, but its threads.list places a
+                // conversation by its first message, so a long one answered
+                // today would sit pages down, among the day it began.
+                vec!["messages"]
             }
             "gmail.read" => {
                 let full = match params.get("full") {
