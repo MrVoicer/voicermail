@@ -14,7 +14,7 @@ import {
   touchUI,
 } from "../../ui";
 import { app } from "../../app/store";
-import { registerCommand } from "../../keys/commands";
+import { hasCommand, registerCommand } from "../../keys/commands";
 import { openMovePicker } from "../mailbox";
 import * as Keys from "../../keys/keymap";
 import { dock } from "../../app/dock";
@@ -34,6 +34,7 @@ import { AttachmentCards } from "./AttachmentThumbnails";
 import { readerPrefs } from "./prefs";
 import { registerReaderAssistant, useEventSuggestions } from "./assistant";
 import { NOT_DOWNLOADED, reader, useReader } from "./store";
+import { askAboutMessage, assistant } from "../assistant";
 
 export { reader } from "./store";
 export { readerPrefs } from "./prefs";
@@ -202,6 +203,13 @@ function Footer(props: { compact: boolean; inset: number; width: number }) {
   const reply = () => <ToolButton testID="reader-reply" label="Reply" icon="reply" iconOnly={!wordedReply()} shortcut="r" onPress={() => reader.compose("reply")} />;
   const replyAll = () => <ToolButton testID="reader-reply-all" label="Reply all" icon="replyAll" iconOnly={!wordedAnswers()} shortcut="a" onPress={() => reader.compose("replyAll")} />;
   const forward = () => <ToolButton testID="reader-forward" label="Forward" icon="forward" iconOnly={!wordedAnswers()} shortcut="f" onPress={() => reader.compose("forward")} />;
+  // The AI dock about this message, whatever rows are ticked; the dock's
+  // own Alt+G asks about the ticked rows, so the tooltip names no key.
+  const askAi = () => (
+    <If when={hasCommand("askAgent") && assistant.available()}>
+      <ToolButton testID="reader-ask-ai" label="Ask AI about this message…" icon="sparkles" iconOnly onPress={() => askAboutMessage(id(), String(summary()?.subject ?? ""))} />
+    </If>
+  );
   const archive = () => (
     <If when={caps().archive}>
       <ToolButton
@@ -252,6 +260,8 @@ function Footer(props: { compact: boolean; inset: number; width: number }) {
         {replyAll()}
         {gap()}
         {forward()}
+        {gap()}
+        {askAi()}
         {gap()}
       </If>
       <If when={caps().archive}>
@@ -309,6 +319,7 @@ function Footer(props: { compact: boolean; inset: number; width: number }) {
             {reply()}
             {replyAll()}
             {forward()}
+            {askAi()}
           </ActionBarGroup>
           <ActionBarSeparator />
         </If>
