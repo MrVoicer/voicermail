@@ -8,7 +8,7 @@
 //   the model and the "start fresh chats" cutoff.
 // - `runner` (service.ts): job state for the list's glyphs and the reader's
 //   event suggestions (`jobFor`, `eventLooks`, `wantsAttention`).
-export { AssistantDock, askAboutCurrent, clampDock, dockWidths } from "./AssistantDock";
+export { AssistantDock, askAboutCurrent, askAboutCurrentLabel, askAboutMessage, canAskAboutCurrent, clampDock, dockWidths } from "./AssistantDock";
 export { registerAssistantHost, type AssistantHost, type AssistantComposer, type DeliveryState, type MessageSummary } from "./host";
 export { assistant } from "./store";
 export { aiSettings, AI_DEFAULTS, parseAiSettings, type AiSettings } from "./settings";

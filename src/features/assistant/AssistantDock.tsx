@@ -5,7 +5,7 @@
 import {
   LayoutAnimation, List, Text, View, cleanup, createMotion, effect, reduceMotion, signal, windowSize,
 } from "nsh";
-import { COMMAND_LABELS, commandMatches, historyLabel, historyParts, isActive, progressText, stateLabel, workingParts, detailText, type ChatRow } from "../../mail/agent";
+import { COMMAND_LABELS, commandMatches, historyLabel, historyParts, isActive, pluralizeMessages, progressText, stateLabel, workingParts, detailText, type ChatRow } from "../../mail/agent";
 import { app } from "../../app/store";
 import { registerCommand, registerEscape, reportKeyState } from "../../keys/commands";
 import {
@@ -38,6 +38,28 @@ export function clampDock(stored: number, width: number): number {
 
 function glide() {
   if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(DURATION.normal, "easeInEaseOut", "opacity"));
+}
+
+/** Whether `askAboutCurrent` has something to ask about. */
+export function canAskAboutCurrent(): boolean {
+  return app.composing() || app.checked().length > 1 || app.selectedId() !== "";
+}
+
+/** What `askAboutCurrent` would ask about, as a button's label. */
+export function askAboutCurrentLabel(): string {
+  if (app.composing()) return "Ask AI about this draft…";
+  const ticked = app.checked().length;
+  if (ticked > 1) return "Ask AI about " + pluralizeMessages(ticked) + "…";
+  if (app.selectedId() !== "") return "Ask AI about this message…";
+  return "Ask AI… (open a message or tick several first)";
+}
+
+/** Asks about one message, as the reader's own button does: that message,
+ * whatever rows are ticked. */
+export function askAboutMessage(id: string, subject: string) {
+  if (String(id || "") === "") return;
+  glide();
+  assistant.openFor(id, String(subject || ""), app.accountId());
 }
 
 /** Asks about what the owner is looking at: the draft, the ticked rows or the open message. */

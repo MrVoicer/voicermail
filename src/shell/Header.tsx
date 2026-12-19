@@ -11,6 +11,7 @@ import { AppMenu } from "./AppMenu";
 import { listSlots } from "../app/listSlots";
 import type { Mode } from "./layout";
 import { releaseSearchFocus, SearchBar } from "./SearchBar";
+import { askAboutCurrentLabel, assistant, canAskAboutCurrent } from "../features/assistant";
 
 export interface HeaderProps {
   mode: Mode;
@@ -146,6 +147,22 @@ export function Header(props: HeaderProps) {
             <If when={wide() && !app.calendarVisible()}>
               <ReleasesSearch>
                 <ReadingPaneMenu />
+              </ReleasesSearch>
+            </If>
+            {/* The AI dock about what is open: the message, or the ticked
+                rows (Alt+G). Off until there is one to ask about; absent
+                where no AI runs. */}
+            <If when={hasCommand("askAgent") && assistant.available()}>
+              <ReleasesSearch>
+                <ToolButton
+                  testID="header-ask-ai"
+                  icon="sparkles"
+                  iconOnly
+                  label={askAboutCurrentLabel()}
+                  disabled={!ready() || !canAskAboutCurrent()}
+                  shortcut="alt-g"
+                  onPress={() => runCommand("askAgent")}
+                />
               </ReleasesSearch>
             </If>
             <ReleasesSearch>
