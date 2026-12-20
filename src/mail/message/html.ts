@@ -799,7 +799,9 @@ function inBox(node: HtmlNode, state: SerializeState, body: () => void) {
   // A block fills the width around it; only a table, as wide as it says, is
   // placed: centred by its own `align` or an `align` attribute's centring around it.
   const centred = table && !fills && (own === "center" || (outer.align === "center" && outer.byAttribute));
-  if (bg === "" && !centred && box.align === outer.align && box.fg === outer.fg) {
+  // Flattened form cells can share their card's background but have their own padding.
+  const padding = hasAttribute(node, "style") ? paddingOf(node) : "";
+  if (bg === "" && padding === "" && !centred && box.align === outer.align && box.fg === outer.fg) {
     // Nothing to draw, but what passes down (an attribute's centring) may differ.
     state.box = box;
     body();
@@ -812,9 +814,8 @@ function inBox(node: HtmlNode, state: SerializeState, body: () => void) {
   if (box.fg !== outer.fg && box.fg !== "") open += attribute("fg", box.fg);
   if (box.align !== outer.align) open += attribute("align", box.align || "left");
   if (centred) open += attribute("place", "center");
+  if (padding !== "") open += attribute("padding", padding);
   if (bg !== "") {
-    const padding = paddingOf(node);
-    if (padding !== "") open += attribute("padding", padding);
     const radius = pixels(styleValue(node, "border-radius"), BOX_RADIUS_LIMIT);
     if (radius > 0) open += attribute("radius", String(radius));
     const width = numeric(attributeValue(node, "width"), 4096) || String(pixels(styleValue(node, "width"), 4096) || "");

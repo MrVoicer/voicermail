@@ -379,6 +379,18 @@ test("a painted band in a centred card fills the card, as a block does", () => {
   expect(out.includes('place="center" padding="24')).toBe(false);
 });
 
+test("Original keeps form values aligned with labels when only the label has its own background", () => {
+  // A one-column form after the sanitizer has flattened its layout table.
+  const card = el("div", { bgcolor: "#ffffff", "data-table": "" },
+    el("div", { bgcolor: "#f8f8f8", style: "padding:8px 12px" }, "Name"),
+    el("div", { style: "padding:12px 12px 16px" }, "Example"),
+    el("div", { style: "padding-left:12px; padding-right:12px" }, "Second line"));
+  const out = html.toHtml(root(card));
+  expect(out.includes('padding="8 12 8 12"><div>Name</div>')).toBe(true);
+  expect(out.includes('<omamail-box padding="12 12 16 12"><div>Example</div>')).toBe(true);
+  expect(out.includes('<omamail-box padding="0 12 0 12"><div>Second line</div>')).toBe(true);
+});
+
 test("sender colours are checked: no url, no unreadable text, nothing inside a link or a data cell", () => {
   expect(html.cssColor("#abc")).toBe("#aabbcc");
   expect(html.cssColor("RGB(255, 0, 10)")).toBe("#ff000a");
