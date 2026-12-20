@@ -35,7 +35,9 @@ function openMessage(accountId: string, messageId: string) {
 
 function summaryFor(accountId: string, messageId: string): MessageSummary | null {
   const open = openMessage(accountId, messageId);
-  if (open) return open as MessageSummary;
+  // Unified reader IDs include the account prefix. agent.context requires
+  // the provider's ID on both the request and its corresponding summary.
+  if (open) return { ...open, id: messageId } as MessageSummary;
   for (const row of untracked(() => listStore.messages())) {
     const owner = listStore.ownerOf(row.id);
     if (owner.accountId === accountId && owner.sourceId === messageId) return { ...row, id: messageId } as MessageSummary;
@@ -82,6 +84,7 @@ export function registerReaderAssistant() {
     hasAccount: (accountId) => untracked(() => app.accounts()).some((a) => a.id === accountId),
     accountEmail: (accountId) => String(untracked(() => app.accounts()).find((a) => a.id === accountId)?.email ?? ""),
     mailboxKey: () => untracked(() => app.mailbox()),
+    openMessage: () => app.readerOpen() && reader.id() !== "" ? reader.owner() : null,
     summary: summaryFor,
     bodyText: (accountId, messageId) => (openMessage(accountId, messageId) ? untracked(() => reader.bodyText()) : ""),
     replyEnvelope,

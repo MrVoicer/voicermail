@@ -74,11 +74,13 @@ export function askAboutCurrent() {
     glide();
     return assistant.openForSelection(checked, app.accountId());
   }
-  const id = app.selectedId();
+  const current = host().openMessage();
+  const id = current?.sourceId ?? app.selectedId();
   if (id === "") return;
-  const summary = host().summary(app.accountId(), id);
+  const accountId = current?.accountId ?? app.accountId();
+  const summary = host().summary(accountId, id);
   glide();
-  assistant.openFor(id, String((summary && (summary as any).subject) || ""), app.accountId());
+  assistant.openFor(id, String(summary?.subject ?? ""), accountId);
 }
 
 /** "Sending · ", "Paused · " or "Pending · ": where a queued follow-up is. */

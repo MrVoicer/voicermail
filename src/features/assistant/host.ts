@@ -40,6 +40,8 @@ export interface AssistantHost {
   accountEmail(accountId: string): string;
   /** The mailbox the list shows for that account (`agent.context`'s `folder`). */
   mailboxKey(accountId: string): string;
+  /** The visible reader member can differ from the selected list row. */
+  openMessage(): { accountId: string; sourceId: string } | null;
   /** The list's row for a message, if it has one loaded. */
   summary(accountId: string, messageId: string): MessageSummary | null;
   /** The reader's plain body text when that message is open, else "". */
@@ -55,6 +57,7 @@ function none(): AssistantHost {
     hasAccount: () => true,
     accountEmail: () => "",
     mailboxKey: () => "",
+    openMessage: () => null,
     summary: () => null,
     bodyText: () => "",
     replyEnvelope: async () => null,

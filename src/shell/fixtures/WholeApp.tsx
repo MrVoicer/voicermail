@@ -13,7 +13,7 @@
 // mod+shift+f / mod+shift+g set the interface font to Mono / Sans.
 import "../../features/compose/fixtures/syntheticBackend";
 import "../../features/reader/fixtures/memory";
-import { batch, keymap, mount } from "nsh";
+import { batch, keymap, mount, signal, Text } from "nsh";
 import { Window } from "nsh/desktop";
 import { prefs } from "../../app/prefs";
 import { usePreviewBackend } from "../../backend/client";
@@ -79,8 +79,19 @@ let offlineSam = {
   failed: 0, bytesUsed: 482344960, budgetBytes: 10 * 1024 ** 3, retryAt: null, lastSyncedAt: null, sequence: 1,
 };
 
+// Most scenes intentionally exercise missing message bodies. The AI
+// context tests opt into synthetic bodies for individual conversation cards.
+let withBodies = false;
+const contextRequests = signal<string[]>([]);
+
 function answer(method: string, params: any): unknown {
   switch (method) {
+    case "reader.open":
+      if (!withBodies) return null;
+      return { nativeSummary: { id: params.id, subject: "Opened " + params.id }, nativeContent: { body: { text: "Read " + params.id }, attachments: [] }, hasHtml: false };
+    case "agent.context":
+      contextRequests.set([...contextRequests(), params.accountId + "/" + params.ids.join(",") + "/" + params.summaries.map((s: any) => s.id).join(",")]);
+      throw new Error("preview_offline");
     case "system.info":
       return { name: "omamail", version: "0.13.0", protocol: 1, apiVersion: 10, methods: [], capabilities: { agent: true } };
     case "accounts.read":
@@ -213,6 +224,8 @@ mount(() => {
   keymap.bind("mod+shift+p", () => setThemeMode("light"), { when: "always" });
   keymap.bind("mod+shift+b", () => setOmarchyFont({ family: null, baseSize: 16 }), { when: "always" });
   keymap.bind("mod+shift+n", () => setOmarchyFont({ family: null, baseSize: 14 }), { when: "always" });
+  keymap.bind("mod+shift+r", () => { withBodies = true; }, { when: "always" });
+  keymap.bind("mod+shift+u", () => app.openAccount(""), { when: "always" });
   keymap.bind("mod+shift+o", () => showMessage(), { when: "always" });
   // Interface font for the polish shots: mono (Folio) and the system's sans.
   keymap.bind("mod+shift+f", () => settings.setInterfaceFont("Mono"), { when: "always" });
@@ -232,7 +245,10 @@ mount(() => {
   }, { when: "always" });
   return (
     <Window id="main" title="Omamail" defaultSize={{ width: 1280, height: 800 }}>
-      {() => <Shell launchLinks={false} />}
+      {() => <>
+        <Shell launchLinks={false} />
+        <If when={contextRequests().length > 0}><Text>{"Context " + contextRequests().join(" ")}</Text></If>
+      </>}
     </Window>
   );
 });

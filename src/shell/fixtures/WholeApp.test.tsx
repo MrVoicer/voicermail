@@ -91,3 +91,39 @@ test("the status line is 28 tall, holds the sidebar's toggle, and leaves the add
   await app.waitFor("id:account-switcher");
   assertGuarded(guard);
 });
+
+test("Ask AI submits only the open conversation member to the context service", async () => {
+  const { app, guard } = await openGuarded("./WholeApp.tsx", { width: 1280, height: 800, platform: "linux" });
+  await app.waitFor("text:Compiler review on Thursday");
+  await app.keyboard.press("mod+shift+r");
+  await app.press("text:Compiler review on Thursday");
+  await app.waitFor("id:conversation-card-m2b");
+  await app.press("id:conversation-card-m2b");
+  await app.waitFor("text:Opened m2b");
+  await app.press("id:header-ask-ai");
+  await app.waitFor("label:Message AI");
+  await app.type("label:Message AI", "Summarize this");
+  await app.keyboard.press("enter");
+  await app.waitUntil(() => app.texts().some((t) => t.startsWith("Context ")));
+  expect(app.texts().find((t) => t.startsWith("Context "))).toBe("Context jane@example.com/m2b/m2b");
+  assertGuarded(guard);
+});
+
+test("Alt+G in All mailboxes asks for the account and member reached with P", async () => {
+  const { app, guard } = await openGuarded("./WholeApp.tsx", { width: 1280, height: 800, platform: "linux" });
+  await app.waitFor("text:Compiler review on Thursday");
+  await app.keyboard.press("mod+shift+r");
+  await app.keyboard.press("mod+shift+u");
+  await app.waitUntil(() => app.accessibility("id:account-footer")?.name?.startsWith("All mailboxes") === true);
+  await app.press("text:Compiler review on Thursday");
+  await app.waitFor("text:Opened m2");
+  await app.keyboard.press("p");
+  await app.waitFor("text:Opened m2c");
+  await app.keyboard.press("alt+g");
+  await app.waitFor("label:Message AI");
+  await app.type("label:Message AI", "Summarize this");
+  await app.keyboard.press("enter");
+  await app.waitUntil(() => app.texts().some((t) => t.startsWith("Context ")));
+  expect(app.texts().find((t) => t.startsWith("Context "))).toBe("Context jane@example.com/m2c/m2c");
+  assertGuarded(guard);
+});
