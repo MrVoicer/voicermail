@@ -29,6 +29,9 @@ const drafts = signal<Record<string, string[]>>({ [SAM.id]: [DRAFT_ID], [JANE.id
 /** The message each attachment fetch read its part from. */
 const fileFrom = signal<string[]>([]);
 let nextUid = 8;
+let holdSave = false;
+let releaseSave = () => {};
+let failSave = () => {};
 let releaseRead = () => {};
 let releaseFile = () => {};
 let failFile = () => {};
@@ -65,6 +68,13 @@ setComposeHost({
   saveDraft: async (accountId, payload) => {
     const replaced = String(payload?.draftId ?? "");
     saved.set(replaced);
+    if (holdSave) {
+      holdSave = false;
+      await new Promise<void>((resolve, reject) => {
+        releaseSave = resolve;
+        failSave = () => reject(new Error("offline"));
+      });
+    }
     const mine = (drafts()[accountId] ?? []).filter((id) => id !== replaced);
     drafts.set({ ...drafts(), [accountId]: [...mine, `${nextUid++}:Drafts`] });
     return {};
@@ -77,6 +87,7 @@ function Harness() {
       <Text testID="probe">
         {`saved=[${saved()}] recovered=[${syntheticRecovery()?.draft?.sourceDraftId ?? "none"}] typed=${String(syntheticRecovery()?.draft?.body ?? "").endsWith(" and more")} loading=${compose.forwardLoading()} send=${compose.canSend()} files=${compose.draft().draftAttachments.map((f) => f.filename).join(",")}`}
       </Text>
+      <Text>{`Recovery ${syntheticRecovery()?.draft?.subject ?? "-"} / ${(syntheticRecovery()?.parked ?? []).map((d: any) => d.subject).join(",") || "-"}`}</Text>
       <Text testID="file-from">{`fileFrom=[${fileFrom().join(",")}]`}</Text>
       <Text testID="mailboxes">{`sam=[${(drafts()[SAM.id] ?? []).join(",")}] jane=[${(drafts()[JANE.id] ?? []).join(",")}]`}</Text>
       <Text testID="composed">
@@ -84,6 +95,9 @@ function Harness() {
       </Text>
       <View class="flex-row flex-wrap gap-1">
         <Button testID="load-accounts" label="Load accounts" onPress={() => app.setAccounts([SAM, JANE])} />
+        <Button testID="hold-save" label="Hold save" onPress={() => { holdSave = true; }} />
+        <Button testID="fail-save" label="Fail save" onPress={() => failSave()} />
+        <Button testID="release-save" label="Release save" onPress={() => releaseSave()} />
         <Button testID="hold-read" label="Hold the read" onPress={() => readHeld.set(true)} />
         <Button testID="release-read" label="Release the read" onPress={() => releaseRead()} />
         <Button testID="with-file" label="Draft with a file" onPress={() => withFile.set(true)} />

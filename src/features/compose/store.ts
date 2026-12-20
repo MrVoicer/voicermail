@@ -89,6 +89,9 @@ const openedSignal = signal(false);
 const parkedSignal = signal<Parked[]>([]);
 /** A draft the user had open when a parked one came back: it reopens next. */
 const interruptedSignal = signal<ComposeDraft | null>(null);
+// Provider saves outlive their editor. Each snapshot stays recoverable
+// until its own request settles, even if several saves finish out of order.
+const savingDrafts = new Set<ComposeDraft>();
 /** Drafts waiting to reopen, in order (recovered, or displaced). */
 const recoveryDraftsSignal = signal<ComposeDraft[]>([]);
 const forwardLoadingSignal = signal(false);
@@ -658,8 +661,8 @@ function restoreDraft(saved: ComposeDraft) {
 }
 
 /** The draft closes: the next held one reopens, or compose goes away. */
-function finish() {
-  clearCurrent(true);
+function finish(forgetFiles = true) {
+  clearCurrent(forgetFiles);
   const held = interruptedSignal();
   if (held) {
     interruptedSignal.set(null);
@@ -685,7 +688,7 @@ function closeWindow() {
 
 /** Drafts besides the open one that a recovery record must still keep. */
 function othersRemain(): boolean {
-  return parkedSignal().length > 0 || interruptedSignal() !== null || recoveryDraftsSignal().length > 0;
+  return savingDrafts.size > 0 || parkedSignal().length > 0 || interruptedSignal() !== null || recoveryDraftsSignal().length > 0;
 }
 
 function close() {
@@ -731,34 +734,19 @@ export function saveAndLeave(force = false) {
     return;
   }
   const saved = Draft.snapshot(d);
-  let revision = saveRecovery(saved);
-  // Detach: close (or reopen what was held) without forgetting the files the save needs.
-  clearCurrent(false);
-  // The same order as finish(): the held draft, else the next one set aside.
-  const held = interruptedSignal();
-  const queued = recoveryDraftsSignal();
-  if (held) {
-    interruptedSignal.set(null);
-    restoreDraft(held);
-  } else if (queued.length > 0) {
-    recoveryDraftsSignal.set(queued.slice(1));
-    restoreDraft(queued[0]);
-  } else {
-    close();
-    // close() may have cleared recovery; the record must hold this draft until the save lands.
-    revision = saveRecovery(saved);
-  }
+  savingDrafts.add(saved);
+  saveRecovery(saved);
+  finish(false);
   saveProviderDraft(Draft.fieldsForDraft(saved)).then(
     (result) => {
+      savingDrafts.delete(saved);
       owned(saved.draftAttachments);
-      // Only clear the record when nothing else needs it: an open editor, a
-      // parked send, a held draft or one set aside all keep it.
-      if (openedSignal() || othersRemain()) scheduleRecovery();
-      else clearRecovery(revision);
+      saveRecovery();
       const warning = String(result?.warning || "");
       toast({ title: warning === "" ? "Draft saved" : warning, kind: warning === "" ? "success" : "warning", id: "draft-saved" });
     },
     (error) => {
+      savingDrafts.delete(saved);
       recoverDetachedSave(saved);
       fail("Could not save draft: " + String((error as Error)?.message || error));
     },
@@ -1263,6 +1251,7 @@ function besides(draft: ComposeDraft | null): ComposeDraft[] {
   const held = interruptedSignal();
   if (held && held !== draft) out.push(held);
   for (const r of recoveryDraftsSignal()) if (r !== draft) out.push(r);
+  for (const pending of savingDrafts) if (pending !== draft) out.push(pending);
   return out;
 }
 
@@ -1277,7 +1266,7 @@ function saveRecovery(saved?: ComposeDraft): number {
   // front of the drafts parked behind it: they lead the record instead.
   // (Rust keeps any draft the user touched, meaningful or not; so does this.)
   if (draft && !saved && !draft.userModified && !Draft.meaningful(draft)) draft = null;
-  let rest = besides(null);
+  let rest = besides(draft);
   if (!draft && rest.length > 0) {
     draft = rest[0];
     rest = rest.slice(1);
@@ -1295,17 +1284,15 @@ function saveRecovery(saved?: ComposeDraft): number {
   return localRevision;
 }
 
-function clearRecovery(expectedRevision?: number): boolean {
-  if (expectedRevision !== undefined && expectedRevision !== localRevision) return false;
+function clearRecovery() {
   if (saveTimer !== null) {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
   localRevision++;
-  if (lastText === "") return true;
+  if (lastText === "") return;
   lastText = "";
   writeRecovery(Recovery.INACTIVE);
-  return true;
 }
 
 function writeRecovery(raw: string) {
