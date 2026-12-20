@@ -27,6 +27,8 @@ concurrency:
 
 jobs:
   deploy:
+    # The inherited site and updater distribute Omamail.
+    if: github.repository == 'huacnlee/omamail'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

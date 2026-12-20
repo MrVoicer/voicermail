@@ -36,6 +36,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 APP_ID = "dev.huacnlee.omamail"
+FORK_ID = "dev.mrvoicer.voicermail"
 NAME = "Omamail"
 REPOSITORY = "huacnlee/omamail"
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
@@ -107,7 +108,10 @@ def current_version(root):
     config = read_json(root / "nsh.json")
     version = config.get("version")
     parse(version)
-    if config.get("id") != APP_ID:
+    if config.get("name") == "Voicermail" or config.get("id") == FORK_ID:
+        if config.get("id") != FORK_ID or config.get("name") != "Voicermail" or "updater" in config:
+            fail("Voicermail requires its own name and app id and must omit the updater")
+    elif config.get("id") != APP_ID:
         fail(f"nsh.json id is {config.get('id')!r}, not {APP_ID}")
     for path, pattern in versioned(root):
         found = pattern.findall(path.read_text(encoding="utf-8"))

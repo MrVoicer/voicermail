@@ -7,6 +7,9 @@ set -euo pipefail
 fail() { printf 'publish: %s\n' "$1" >&2; exit 1; }
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
+# This inherited publisher targets Omamail and its updater.
+python3 -c 'import json, sys; sys.exit(json.load(open("nsh.json"))["id"] != "dev.huacnlee.omamail")' ||
+  fail "Omamail publishing is disabled for Voicermail. See README.md for local packaging."
 export GH_REPO="${GH_REPOSITORY:-huacnlee/omamail}"
 repository="$GH_REPO"
 gh auth status >/dev/null 2>&1 || fail "gh is not authenticated; run: gh auth login"

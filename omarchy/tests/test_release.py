@@ -349,7 +349,21 @@ class Versions(unittest.TestCase):
             release.current_version(self.root)
 
     def test_the_repository_versions_agree(self):
-        release.current_version(REPO)
+        config = release.read_json(REPO / "nsh.json")
+        self.assertEqual((config["name"], config["id"]), ("Voicermail", "dev.mrvoicer.voicermail"))
+        self.assertNotIn("updater", config)
+        self.assertEqual(release.current_version(REPO), config["version"])
+
+    def test_voicermail_rejects_an_updater_or_an_upstream_id(self):
+        path = self.root / "nsh.json"
+        config = release.read_json(path)
+        config.update(name="Voicermail", id="dev.mrvoicer.voicermail")
+        wrong_id = dict(config, id="dev.huacnlee.omamail")
+        del wrong_id["updater"]
+        for bad in (config, wrong_id):
+            path.write_text(json.dumps(bad))
+            with self.assertRaisesRegex(release.ReleaseError, "Voicermail"):
+                release.current_version(self.root)
 
 
 if __name__ == "__main__":

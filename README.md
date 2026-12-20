@@ -9,7 +9,30 @@ What differs from Omamail:
 - **No usage statistics:** no consent prompt, no tracking, and the send path is cut in both TSX and Rust, even if an Omamail install recorded an opt-in.
 - **Identity:** app name Voicermail, app id `dev.mrvoicer.voicermail`, no in-app updater (it would install Omamail's releases). Mail data, accounts and keyring entries stay in Omamail's locations (`~/.config/omamail` and so on), so the two apps share accounts; run one at a time.
 
-The rest of this README is Omamail's.
+## Install Voicermail on Linux
+
+Use a local build of this checkout with the NSH nightly, Node and Rust installed. Quit any running copy of Omamail or Voicermail first. The commands below are for a first install. They stop if an installation already exists.
+
+```bash
+(
+  set -eu
+  export MISE_RUST_VERSION=1.98.0
+  package="$(mktemp -d)"
+  nsh package --target linux -o "$package"
+  app="$HOME/.local/share/voicermail"
+  id=dev.mrvoicer.voicermail
+  mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons" "$HOME/.local/bin"
+  mkdir "$app"
+  cp -a "$package/Voicermail/." "$app/"
+  ln -s "$app/Voicermail" "$HOME/.local/bin/voicermail"
+  install -m644 "$app/$id.png" "$HOME/.local/share/icons/$id.png"
+  sed 's/^Exec=Voicermail$/Exec=voicermail/' "$app/$id.desktop" > "$HOME/.local/share/applications/$id.desktop"
+)
+```
+
+Make sure `~/.local/bin` is on your desktop session’s PATH. Launch with `voicermail`. To update, build into a new directory and replace the contents of `~/.local/share/voicermail` with the new package while the app is closed. Keep the old directory until the new build works.
+
+The root `install.sh` and `install.ps1` download **Omamail**. Its publishing workflow and website are disabled on this fork. The following overview describes upstream Omamail.
 
 ---
 
@@ -23,29 +46,7 @@ Screenshots show the native Linux app in its dark theme, using fictional demo ma
 
 **If this helps you, please [sponsor me](https://github.com/sponsors/huacnlee).**
 
-## Install
-
-macOS (Apple silicon) and Linux (x86_64 and aarch64):
-
-```sh
-curl -fsSL https://huacnlee.github.io/omamail/install.sh | sh
-```
-
-Windows (x86_64), in PowerShell:
-
-```powershell
-irm https://huacnlee.github.io/omamail/install.ps1 | iex
-```
-
-The installer picks the latest release for your system and checks it against the release's `SHA256SUMS` before installing. It needs no administrator access, and it replaces Omamail 0.12 or earlier while keeping your accounts and settings. From then on Omamail updates itself. For a specific version, another location, removal or a manual install, see the [installation guide](docs/install.md).
-
-### Omarchy bar entry (optional)
-
-On [Omarchy](https://omarchy.org), the plugin puts an envelope in the bar that opens Omamail, or this page when the app is not installed yet:
-
-```sh
-omarchy plugin add https://github.com/huacnlee/omamail.git --enable
-```
+For upstream Omamail, see [its installation guide](https://github.com/huacnlee/omamail#install).
 
 ## Features
 
