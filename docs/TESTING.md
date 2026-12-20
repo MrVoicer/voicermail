@@ -46,8 +46,8 @@ Use representative equivalence classes and boundary values instead of every comb
 | --- | --- |
 | TypeScript rules, components and flows | `*.test.ts` / `*.test.tsx` beside the module under `src/`; `nsh test` discovers them and runs headless |
 | Behavior that needs the real platform (focus traversal, input methods, screenshots) | `*-macos.test.tsx` beside the module; `nsh test <file> --target macos`. Headless runs reach these too, so each returns early when no real platform is present |
-| Rust rules and state | Unit tests in the module under `core/src/`; `cargo test` in `core/` |
-| Rust process/CLI integration | `core/tests/*.rs`; Cargo discovers integration entry points |
+| Rust rules and state | Run `cargo test --locked --lib` in `core/`. |
+| Rust process/CLI integration | In `core/`, run `cargo test --locked --no-default-features --features standalone,integration-test-credentials --test "*"`. The CLI fixtures need synthetic credentials. The default build uses the platform keyring. |
 | The native module (`ext/omamail-native`) | Unit tests in its modules; `cargo test` in `ext/omamail-native` |
 | Repository checks: the key table and native-module members | `scripts/check-keys.ts` and `scripts/check-native-members.ts`, run with `node` after `nsh check` |
 | The Omarchy notice widget and release tooling | `omarchy/tests/`; `omarchy/scripts/check.sh` |

@@ -26,7 +26,13 @@ impl Sandbox {
         let _spawn = SPAWN.lock().unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_omamail"));
         command
+            // A caller's XDG roots can override HOME. Give each server its own
+            // state and runtime so it cannot observe another outbox or its events.
             .env("HOME", &self.0)
+            .env("OMAMAIL_INTEGRATION_HOME", &self.0)
+            .env("XDG_STATE_HOME", self.0.join("state"))
+            .env("XDG_DATA_HOME", self.0.join("data"))
+            .env("XDG_RUNTIME_DIR", &self.0)
             .env("XDG_CONFIG_HOME", self.0.join("config"))
             .env("XDG_CACHE_HOME", self.0.join("cache"))
             .arg("serve")
@@ -144,7 +150,13 @@ fn backend_replies_before_eof_and_drains_requests_before_quit() {
     for _ in 0..40 {
         let line = receiver.recv_timeout(Duration::from_secs(5)).unwrap();
         let response: serde_json::Value = serde_json::from_str(&line).unwrap();
-        assert!(ids.insert(response["id"].as_u64().unwrap()));
+        let id = response["id"]
+            .as_u64()
+            .expect("expected a numeric reply before the quit barrier");
+        assert!(
+            id < 40 && ids.insert(id),
+            "unexpected or duplicate reply ID"
+        );
     }
     let line = receiver.recv_timeout(Duration::from_secs(5)).unwrap();
     let response: serde_json::Value = serde_json::from_str(&line).unwrap();

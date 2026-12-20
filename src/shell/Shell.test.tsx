@@ -53,7 +53,7 @@ test("? opens the keyboard reference and Escape closes it", async () => {
 
 test("closing the keyboard reference hands the focus back", async () => {
   // Headless runs keep no keyboard focus; run with --target macos to see it.
-  const app = await open("./fixtures/FocusApp.tsx", { platform: "linux" });
+  const app = await open("./fixtures/FocusApp.tsx", { width: 1000, height: 700, platform: "linux" });
   await app.waitFor("text:Probe");
   await app.press("probe");
   const real = app.shows("text:probe has focus");
@@ -68,13 +68,14 @@ test("closing the keyboard reference hands the focus back", async () => {
 });
 
 test("j and k scroll the keyboard reference; the arrows are the panel's own", async () => {
-  const app = await open("./fixtures/FocusApp.tsx", { platform: "linux" });
+  const app = await open("./fixtures/FocusApp.tsx", { width: 1000, height: 700, platform: "linux" });
   await app.waitFor("text:Probe");
   await app.press("probe");
   const real = app.shows("text:probe has focus");
   await app.keyboard.press("shift+/");
   await app.waitFor("text:Keyboard shortcuts");
-  const top = () => app.layout("text:Moving")?.y ?? 0;
+  await app.waitFor("id:help-keys-Moving-0");
+  const top = () => app.layout("id:help-keys-Moving-0")!.y;
   const start = top();
   await app.keyboard.press("j");
   await app.waitUntil(() => top() < start);
