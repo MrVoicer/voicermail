@@ -142,13 +142,14 @@ const messagesSignal = computed<Summary[]>(() => {
 
 const statesSignal = computed(() => viewAccounts().map((a) => {
   const s = sourcesSignal()[a.id];
-  return { label: a.label || a.email, loading: s?.loading ?? true, loaded: s?.loaded ?? false, hasMore: (s?.nextPageToken ?? "") !== "", error: s?.error ?? "" };
+  return { label: a.label || a.email, loading: s?.loading ?? true, loaded: s?.loaded ?? false, hasMore: (s?.nextPageToken ?? "") !== "", error: s?.error ?? "", warning: s?.warning ?? "" };
 }));
 
 const loadingSignal = computed(() => statesSignal().some((s) => s.loading));
 const loadedSignal = computed(() => allLoaded(statesSignal()));
 const hasMoreSignal = computed(() => anyHasMore(statesSignal()));
 const errorSignal = computed(() => (app.unified() ? firstError(statesSignal()) : statesSignal()[0]?.error ?? ""));
+const warningSignal = computed(() => firstError(statesSignal().map((s) => ({ label: app.unified() ? s.label : "", error: s.warning }))));
 const loadingMoreSignal = computed(() => viewAccounts().some((a) => sourcesSignal()[a.id]?.loadingMore === true));
 const estimateSignal = computed(() => viewAccounts().reduce((n, a) => n + (sourcesSignal()[a.id]?.estimate ?? 0), 0));
 
@@ -279,7 +280,10 @@ async function loadSource(account: AccountRef, append: boolean, options: { skipC
     }
     // Paging on through kept mail, where an offline page left off.
     if (append && before.nextPageToken.startsWith(OFFLINE_CURSOR)) {
-      await keptPage(account, query, pageSize, before.nextPageToken.slice(OFFLINE_CURSOR.length), true, stale);
+      const loaded = await keptPage(account, query, pageSize, before.nextPageToken.slice(OFFLINE_CURSOR.length), true, stale);
+      if (!loaded && !stale()) {
+        patchSource(account.id, { loadingMore: false, error: "Could not load more downloaded mail. Try Load more again." });
+      }
       return;
     }
     const limit = append ? pageSize : M.reloadLimit(pageSize, before.query === query ? before.rows.length : 0);
@@ -315,7 +319,13 @@ async function loadSource(account: AccountRef, append: boolean, options: { skipC
     if (isSignedOut(error)) reportSignedIn(account.id, false);
     // The server is out of reach: mail kept on this computer still lists.
     const query = untracked(() => sourceOf(account.id)).query || (await resolveQuery(account).catch(() => ""));
-    if (!stale() && query !== "" && await keptPage(account, query, untracked(() => settingsSignal()).pageSize, "", append, stale)) return;
+    if (!stale() && query !== "" && await keptPage(account, query, untracked(() => settingsSignal()).pageSize, "", append, stale)) {
+      // A late summary-cache read must not overwrite body search results or the offline cursor.
+      live = true;
+      waitingPaints.delete(account.id);
+      afterReload();
+      return;
+    }
     if (stale()) return;
     const text = errorCode(error) || "Could not load messages";
     // A cached continuation was never revalidated: paging with it could skip rows.
@@ -335,7 +345,14 @@ async function keptPage(account: AccountRef, query: string, limit: number, curso
   if (!kept || kept.downloaded <= 0) return false;
   let answer: any;
   try {
-    answer = await call("offline.list", { accountId: account.id, mailbox: query, limit: Math.max(1, Math.min(500, limit)), now: Date.now(), ...(cursor ? { cursor } : {}) });
+    // The offline store parses the user's text itself. Server TEXT criteria
+    // are neither a mailbox scope nor the local search language.
+    const search = untracked(() => labelIdOfMailbox(app.mailbox()) === "" ? app.query().trim() : "");
+    answer = await call("offline.list", {
+      accountId: account.id, mailbox: search ? mailboxQuery(account.provider, "all") : query,
+      ...(search ? { query: search } : {}), limit: Math.max(1, Math.min(500, limit)),
+      now: Date.now(), ...(cursor ? { cursor } : {}),
+    });
   } catch {
     return false;
   }
@@ -482,7 +499,7 @@ effect(() => {
     if (previewRows) return;
     const accounts = viewAccounts();
     const next: Record<string, Source> = { ...sourcesSignal() };
-    for (const a of accounts) next[a.id] = { ...sourceOf(a.id), rows: [], nextPageToken: "", loaded: false, loading: true, error: "", query: "" };
+    for (const a of accounts) next[a.id] = { ...sourceOf(a.id), rows: [], nextPageToken: "", loaded: false, loading: true, loadingMore: false, error: "", warning: "", query: "" };
     sourcesSignal.set(next);
     for (const a of accounts) void loadSource(a, false);
   });
@@ -1127,6 +1144,7 @@ export const listStore = {
   /** Fixture only: shows these rows per account and never asks the backend. */
   preview(rows: Record<string, Summary[]>) {
     previewRows = rows;
+  warning: () => warningSignal(),
     const next: Record<string, Source> = {};
     for (const [accountId, list] of Object.entries(rows)) {
       next[accountId] = { ...untracked(() => sourceOf(accountId)), rows: list, loading: false, loaded: true, error: "", nextPageToken: "" };

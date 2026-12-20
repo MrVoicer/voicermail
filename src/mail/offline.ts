@@ -3,6 +3,7 @@
 // the controls the Settings page and the status bar use. No list or reader
 // import: the shell loads this with the status bar.
 import { effect, network, signal, untracked } from "nsh";
+import { app } from "../app/store";
 import { call, on } from "../backend/client";
 
 export type OfflineState =
@@ -33,6 +34,7 @@ export const BUDGETS = [2, 5, 10, 25, 50].map((gb) => gb * 1024 ** 3);
 const statuses = signal<Record<string, OfflineStatus>>({});
 const errors = signal<Record<string, string>>({});
 let started = false;
+let readSerial = 0;
 
 function accept(raw: any) {
   if (!raw || typeof raw.accountId !== "string" || raw.accountId === "") return;
@@ -86,10 +88,26 @@ async function run(accountId: string, method: string, params: Record<string, unk
 
 /** Starts listening (once): the backend's progress, and the network's state for it. */
 export function startOffline() {
-  if (started) return;
+  if (started) {
+    // Reopening Settings also retries an unavailable status read.
+    if (untracked(() => app.accounts().some((a) => !statusOf(a.id)))) void refresh();
+    return;
+  }
   started = true;
   on("offline.progress", (params) => accept(params));
-  void refresh();
+  let previous = "";
+  effect(() => {
+    const ids = app.accounts().map((a) => a.id);
+    const key = JSON.stringify(ids);
+    if (previous === key) return;
+    previous = key;
+    untracked(() => {
+      const active = new Set(ids);
+      statuses.set(Object.fromEntries(Object.entries(statuses()).filter(([id]) => active.has(id))));
+      errors.set(Object.fromEntries(Object.entries(errors()).filter(([id]) => active.has(id))));
+      void refresh();
+    });
+  });
   // The backend pauses on its own when told the link is down or metered.
   effect(() => {
     const net = network();
@@ -100,9 +118,14 @@ export function startOffline() {
 }
 
 export async function refresh(): Promise<void> {
+  const serial = ++readSerial;
   try {
     const answer: any = await call("offline.status", {});
-    for (const s of Array.isArray(answer?.accounts) ? answer.accounts : []) accept(s);
+    if (serial !== readSerial) return;
+    const active = new Set(app.accounts().map((a) => a.id));
+    for (const s of Array.isArray(answer?.accounts) ? answer.accounts : []) {
+      if (active.has(s?.accountId)) accept(s);
+    }
   } catch {
     // No offline store in this build or fixture: nothing to show.
   }

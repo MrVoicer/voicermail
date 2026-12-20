@@ -204,6 +204,11 @@ export function MessageList() {
           <Notice testID="list-error" tone="danger" text={listStore.error()} action={{ label: "Retry", onPress: () => listStore.refresh() }} />
         </View>
       </If>
+      <If when={listStore.error() === "" && listStore.warning() !== ""}>
+        <View class={cx("px-4 py-2 border-b", LINE.divider)}>
+          <Notice testID="list-warning" text={listStore.warning()} />
+        </View>
+      </If>
       <If when={!skeleton()} else={<ListSkeleton />}>
         <List
           testID="message-list"
@@ -223,7 +228,7 @@ export function MessageList() {
           estimatedItemSize={rowHeight()}
           loadMoreThreshold={0.5}
           onLoadMore={() => {
-            if (listStore.hasMore()) listStore.loadMore();
+            if (listStore.hasMore() && !listStore.error()) listStore.loadMore();
           }}
           empty={() => (
             <If

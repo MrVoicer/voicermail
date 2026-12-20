@@ -167,7 +167,6 @@ fn backoff(inner: &Inner, failures: u32) -> Duration {
 }
 
 async fn cycle(inner: &Arc<Inner>, account: &Arc<Account>, stop: &Arc<Stop>) -> Result<Outcome> {
-    let started = Instant::now();
     // Paused, disabled or offline since the conditions were read: no
     // connection is made.
     if interruption(inner, account, stop)() {
@@ -244,7 +243,7 @@ async fn cycle(inner: &Arc<Inner>, account: &Arc<Account>, stop: &Arc<Stop>) -> 
         inner.refresh(account, Some(stop.clone())).await?;
         inner.emit(account, false);
     }
-    let outcome = download(inner, account, stop, &mut session, started, &interrupted).await?;
+    let outcome = download(inner, account, stop, &mut session, &interrupted).await?;
     // No command is in flight here: a healthy connection serves interactive
     // reads next.
     if session.usable() {
@@ -302,9 +301,11 @@ async fn download(
     account: &Arc<Account>,
     stop: &Arc<Stop>,
     session: &mut Session,
-    started: Instant,
     interrupted: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Outcome> {
+    // Inventory can itself take longer than the reconciliation interval.
+    // Give each completed inventory a fresh window to make download progress.
+    let started = Instant::now();
     loop {
         if interrupted() {
             return Ok(Outcome::Interrupted);

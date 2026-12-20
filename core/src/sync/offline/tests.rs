@@ -30,6 +30,7 @@ struct Model {
     connections: usize,
     /// Body fetches wait for `release` while set.
     hold: bool,
+    list_delay: Duration,
 }
 
 #[derive(Clone)]
@@ -195,6 +196,10 @@ async fn serve(
         } else if upper == "CAPABILITY" {
             b"* CAPABILITY IMAP4rev1\r\nO1 OK caps\r\n".to_vec()
         } else if upper.starts_with("LIST") {
+            let delay = model.lock().unwrap().list_delay;
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
             let model = model.lock().unwrap();
             let mut out = String::new();
             for folder in &model.folders {
@@ -407,6 +412,37 @@ async fn three_folders() -> Peer {
     );
     peer.add("Archive/2025", message(6, BASE, "old receipt", 0));
     peer
+}
+
+#[tokio::test]
+async fn a_slow_inventory_leaves_time_to_download_mail() {
+    let fixture = Fixture::new("slow-list");
+    let peer = Peer::start(vec![("INBOX", "")]).await;
+    peer.add("INBOX", message(1, BASE, "budget", 0));
+    peer.model.lock().unwrap().list_delay = Duration::from_millis(120);
+    let mut timing = quick();
+    timing.reconcile = Duration::from_millis(80);
+    let sync = fixture.sync(&peer, timing);
+    sync.call(
+        "offline.configure",
+        &json!({"accountId":ACCOUNT,"enabled":true}),
+    )
+    .await
+    .unwrap();
+    // By the next inventory the first message must have been downloaded.
+    until(&sync, |s| {
+        s["downloaded"] == 1
+            || peer
+                .log()
+                .iter()
+                .filter(|line| line.starts_with("LIST"))
+                .count()
+                >= 2
+    })
+    .await;
+    let downloaded = status(&sync).await["downloaded"].clone();
+    sync.shutdown().await;
+    assert_eq!(downloaded, 1);
 }
 
 #[tokio::test]
