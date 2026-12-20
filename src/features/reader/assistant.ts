@@ -10,6 +10,7 @@
 import { cleanup, computed, effect, signal, untracked } from "nsh";
 import { app } from "../../app/store";
 import { call } from "../../backend/client";
+import { mailboxStore } from "../mailbox/store";
 import { listStore } from "../list/store";
 import { registerAssistantHost, type MessageSummary } from "../assistant/host";
 import { agentAvailable, runner } from "../assistant/service";
@@ -81,6 +82,10 @@ export function registerReaderAssistant() {
   if (registered) return;
   registered = true;
   registerAssistantHost({
+    labelsChanged(accountId) {
+      void mailboxStore.reloadLabels(accountId);
+      if (app.unified() || app.accountId() === accountId) listStore.refresh();
+    },
     hasAccount: (accountId) => untracked(() => app.accounts()).some((a) => a.id === accountId),
     accountEmail: (accountId) => String(untracked(() => app.accounts()).find((a) => a.id === accountId)?.email ?? ""),
     mailboxKey: () => untracked(() => app.mailbox()),

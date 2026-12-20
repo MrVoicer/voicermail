@@ -68,6 +68,13 @@ export function gmailClient(rpc: Rpc, accountId: string): MailClient {
         })));
       return { messages: answers.filter((m) => !!m), warning };
     },
+    async changeLabel(ids, labelId, remove) {
+      if (!/^Label_[a-zA-Z0-9_-]+$/.test(labelId) || !ids.length || ids.length > 20 ||
+        ids.some((id) => !/^[a-zA-Z0-9_-]{1,256}$/.test(id))) throw new Error("invalid_params");
+      await mutate("gmail.batchModify", {
+        ids, addLabelIds: remove ? [] : [labelId], removeLabelIds: remove ? [labelId] : [],
+      });
+    },
     async act(action, ids, sourceLabelId = "") {
       const failed: string[] = [];
       let error = "";

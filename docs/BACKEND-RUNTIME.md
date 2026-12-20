@@ -54,6 +54,12 @@ The isolated provider launch preserves model/authentication configuration while 
 
 Proposal cards show their saved From, To and optional Cc, Bcc and Reply-To. If routing in the corresponding open composer changes, direct card sending is disabled and rechecked at dispatch. Use this version applies subject/body without replacing the edited recipients; the normal composer Send then reviews and sends the current routing.
 
+### Mailbox requests
+
+The desktop app submits a single-use `agent.jobStart` payload with `mailbox` (provider), `accountId`, `selectionCount` and `prompt`. The worker keeps the account ID local and supplies no message content, identifiers or proposal tools. A completed `agent.jobShow` exposes only job metadata and a validated suggestion. Mailbox jobs cannot continue and do not appear in chat history.
+
+Voicermail resolves the provider query and message IDs for the chosen account. Gmail label creation and membership changes require human approval. The app checks the label identity again before writing and tracks newly added memberships for Undo. Approved arrival rules run only for the current app session.
+
 ## API 7 sender name for IMAP and Outlook
 
 An IMAP or Outlook account entry may carry a top-level `senderName`. `mail.send` uses it, trimmed, as the display name of the mailbox's own address in the From header; aliases keep their own names. An empty or missing value sends the bare address, as before. The app offers the name as "Your name" in Settings → Mailboxes (`src/features/settings/mailboxes.tsx`), and the composer names the From address with it.

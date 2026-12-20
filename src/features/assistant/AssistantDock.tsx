@@ -12,6 +12,8 @@ import {
   Button, EmptyPane, Icon, IconButton, ListItem, RADIUS, SPLIT_HIT, SplitHandle, TEXT, Textarea, ToolButton, cx, DURATION, DISTANCE, enterRise,
   KeyHints, LINE, scaled, sizedBox, type KeyHint, type TextareaRef,
 } from "../../ui";
+import { mailbox } from "./mailbox";
+import { MailboxPanel } from "./MailboxPanel";
 import { ChatText } from "./ChatText";
 import { host } from "./host";
 import { ProposalCard } from "./ProposalCard";
@@ -42,7 +44,7 @@ function glide() {
 
 /** Whether `askAboutCurrent` has something to ask about. */
 export function canAskAboutCurrent(): boolean {
-  return app.composing() || app.checked().length > 1 || app.selectedId() !== "";
+  return app.composing() || app.accounts().length > 0;
 }
 
 /** What `askAboutCurrent` would ask about, as a button's label. */
@@ -51,7 +53,7 @@ export function askAboutCurrentLabel(): string {
   const ticked = app.checked().length;
   if (ticked > 1) return "Ask AI about " + pluralizeMessages(ticked) + "…";
   if (app.selectedId() !== "") return "Ask AI about this message…";
-  return "Ask AI… (open a message or tick several first)";
+  return "Ask AI about a mailbox…";
 }
 
 /** Asks about one message, as the reader's own button does: that message,
@@ -76,7 +78,11 @@ export function askAboutCurrent() {
   }
   const current = host().openMessage();
   const id = current?.sourceId ?? app.selectedId();
-  if (id === "") return;
+  if (id === "") {
+    glide();
+    assistant.openMailbox(false);
+    return;
+  }
   const accountId = current?.accountId ?? app.accountId();
   const summary = host().summary(accountId, id);
   glide();
@@ -125,8 +131,14 @@ export function AssistantDock() {
   effect(() => runner.setSelection(aiSettings.agent(), aiSettings.model(), aiSettings.chatResetAt()));
   effect(() => {
     const next = runner.selectionRevision();
-    if (revision >= 0 && next !== revision) assistant.selectionChanged();
+    if (revision >= 0 && next !== revision) {
+      if (mailbox.session()) assistant.close();
+      assistant.selectionChanged();
+    }
     revision = next;
+  });
+  effect(() => {
+    if (mailbox.reconcile()) assistant.close();
   });
   effect(() => runner.setAccount(app.unified() ? "" : app.accountId()));
   runner.onFailed = (text) => app.setNotice(text);
@@ -151,7 +163,7 @@ export function AssistantDock() {
   let field: TextareaRef | null = null;
   effect(() => {
     assistant.focusTick();
-    if (assistant.open() && !assistant.historyMode()) setTimeout(() => field?.focus(), 0);
+    if (assistant.open() && !mailbox.session() && !assistant.historyMode()) setTimeout(() => field?.focus(), 0);
   });
 
   // Focus anywhere in the dock (the input, a card's field, a button).
@@ -161,7 +173,7 @@ export function AssistantDock() {
   const dismissed = signal("");
   const matches = () => commandMatches(assistant.input());
   const commandsOpen = () =>
-    assistant.open() && !assistant.historyMode() && editing() && assistant.input() !== dismissed() && matches().length > 0;
+    assistant.open() && !mailbox.session() && !assistant.historyMode() && editing() && assistant.input() !== dismissed() && matches().length > 0;
   effect(() => {
     matches();
     commandIndex.set(0);
@@ -182,7 +194,7 @@ export function AssistantDock() {
 
   // Keys go through the shell's table (docs/NSH-PORT.md "Keys and commands").
   registerCommand("askAgent", () => askAboutCurrent());
-  registerCommand("assistantSend", () => void assistant.submit());
+  registerCommand("assistantSend", () => mailbox.session() ? void mailbox.submit() : void assistant.submit());
   registerCommand("assistantChooseCommand", () => chooseCommand(commandIndex()));
   registerCommand("assistantCommandNext", () => {
     const n = matches().length;
@@ -203,6 +215,11 @@ export function AssistantDock() {
     if (!assistant.open() || !within()) return false;
     if (commandsOpen()) {
       dismissed.set(assistant.input());
+      return true;
+    }
+    if (mailbox.session()) {
+      if (mailbox.progress()) mailbox.cancel();
+      else assistant.close();
       return true;
     }
     if (assistant.historyMode()) {
@@ -288,8 +305,11 @@ export function AssistantDock() {
               <ToolButton testID="agent-history-back" icon="back" label="Chat" onPress={() => assistant.leaveHistory()} />
             </If>
             <Icon name="agent" size={16} class={TEXT.secondary} />
-            <Text class={cx(TEXT.title, "line-clamp-1 flex-1")}>{assistant.title()}</Text>
-            <If when={!assistant.historyMode()}>
+            <Text class={cx(TEXT.title, "line-clamp-1 flex-1")}>{mailbox.session() ? "AI · Mailbox" : assistant.title()}</Text>
+            <If when={!mailbox.session() && !assistant.historyMode()}>
+              <If when={assistant.target()?.kind !== "draft" && app.accounts().length > 0}>
+                <ToolButton testID="agent-mailbox" icon="search" label="Mailbox…" onPress={() => assistant.openMailbox()} />
+              </If>
               <ToolButton icon="clock" iconOnly label="History…" onPress={() => assistant.showHistory()} />
             </If>
             <ToolButton
@@ -304,8 +324,11 @@ export function AssistantDock() {
             />
           </View>
 
+          <If when={!!mailbox.session()}>
+            <MailboxPanel editing={(active) => editing.set(active)} />
+          </If>
           {/* History */}
-          <If when={assistant.historyMode()}>
+          <If when={!mailbox.session() && assistant.historyMode()}>
             <View class="flex-1">
               <If when={!runner.listingAtStart || runner.hasMoreJobs()}>
                 <View class="flex-row gap-2 px-4 py-3">
@@ -341,7 +364,7 @@ export function AssistantDock() {
           </If>
 
           {/* Chat */}
-          <If when={!assistant.historyMode()}>
+          <If when={!mailbox.session() && !assistant.historyMode()}>
             <View class="flex-1">
               <List
                 class="flex-1"

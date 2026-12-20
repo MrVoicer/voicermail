@@ -149,9 +149,7 @@ export function Header(props: HeaderProps) {
                 <ReadingPaneMenu />
               </ReleasesSearch>
             </If>
-            {/* The AI dock about what is open: the message, or the ticked
-                rows (Alt+G). Off until there is one to ask about; absent
-                where no AI runs. */}
+            {/* Alt+G opens mailbox search when no message is selected. */}
             <If when={hasCommand("askAgent") && assistant.available()}>
               <ReleasesSearch>
                 <ToolButton

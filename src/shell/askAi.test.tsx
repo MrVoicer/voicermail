@@ -10,10 +10,13 @@ async function openApp() {
 
 const label = (app: Awaited<ReturnType<typeof open>>) => String(app.accessibility("id:header-ask-ai")?.label ?? "");
 
-test("the header's Ask AI waits for a message, then asks about the open one", async () => {
+test("the header offers mailbox search without a selection and asks about an open message", async () => {
   const app = await openApp();
   await app.waitFor("id:header-ask-ai");
-  expect(app.enabled("id:header-ask-ai")).toBe(false);
+  expect(app.enabled("id:header-ask-ai")).toBe(true);
+  await app.press("id:header-ask-ai");
+  await app.waitFor("text:AI · Mailbox");
+  await app.press("label:Close AI");
   await app.press("text:Ada Lovelace");
   await app.waitFor("id:reader-subject");
   await app.waitUntil(() => app.enabled("id:header-ask-ai"));

@@ -126,6 +126,25 @@ if sys.argv[1] == 'run' and '--session' in sys.argv:
         self.assertFalse((self.root/'TERMINAL').exists())
         agent_broker_fixture.shutdown(self.root)
 
+    def test_mailbox_job_is_single_use_and_does_not_supply_mail_or_tools(self):
+        plan = {"action": "label", "query": "invoice", "label": "Receipts"}
+        self.agent("emit({'type':'result','subtype':'success','result':" + repr(json.dumps(plan)) + "})")
+        request = {"mailbox": "gmail", "selectionCount": 0, "accountId": "owner@example.org",
+                   "prompt": "Label invoices Receipts"}
+        ident = self.call("new", value=request)["id"]
+        self.ids.append(ident)
+        shown = self.wait(ident)
+        self.assertTrue(shown["job"]["resultReady"], shown)
+        self.assertEqual(shown["plan"], plan)
+        self.assertFalse(shown["job"]["canContinue"])
+        self.assertEqual(self.call("new", value={"parent": ident, "prompt": "again"}, ok=False),
+                         "agent_parent_not_ready")
+        observed = self.artifacts / ident
+        self.assertNotIn("owner@example.org", (observed / "stdin.txt").read_text())
+        self.assertNotIn("propose_draft", (observed / "argv.json").read_text())
+        self.assertNotIn(ident, json.dumps(self.call("list")))
+        self.assertFalse((self.store / ident / "proposals.json").exists())
+
     def test_background_stdin_result_and_resume(self):
         ident = self.new(draft={'body':'Original'}, draftKey='ada-draft', draftFingerprint='abc')
         shown = self.wait(ident)

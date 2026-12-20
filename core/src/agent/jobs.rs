@@ -113,8 +113,13 @@ pub fn validate_payload(value: &Value) -> Result<Value> {
     {
         return Err("agent_continuation_override");
     }
+    let mailbox = o.contains_key("mailbox");
+    if mailbox && !super::mailbox::validate(value) {
+        return Err("agent_invalid_context");
+    }
     for (k, v) in o {
         match k.as_str() {
+            "mailbox" | "selectionCount" if mailbox => {}
             "mailUpdate" => {
                 if !o.contains_key("parent") {
                     return Err("agent_continuation_override");
@@ -275,7 +280,7 @@ pub fn read_job(store: &Store, id: &str) -> Result<Value> {
             return Err("agent_invalid_preview");
         }
     }
-    if !["draft", "message", "events"].contains(&v["kind"].as_str().unwrap_or(""))
+    if !["draft", "message", "events", "mailbox"].contains(&v["kind"].as_str().unwrap_or(""))
         || !["queued", "running", "done", "failed", "cancelled"]
             .contains(&v["state"].as_str().unwrap_or(""))
     {
@@ -421,7 +426,8 @@ pub(super) fn refresh(store: &Store, id: &str) -> Result<Value> {
         && display["sessionId"] == job["sessionId"];
     job["resultReady"] = json!(ready);
     job["canContinue"] = json!(
-        !active(&job)
+        job["kind"] != "mailbox"
+            && !active(&job)
             && job["stopUnconfirmed"] != true
             && !display["transcript"].as_array().unwrap().is_empty()
             && (job["sessionId"].as_str().unwrap_or("").is_empty()
@@ -634,6 +640,7 @@ fn new_job(context: Value, mut provider: Provider, mut model: String) -> Result<
     if context["messageId"].as_str().unwrap_or("").is_empty()
         && context.get("messages").is_none()
         && !context["draft"].is_object()
+        && context.get("mailbox").is_none()
     {
         return Err("agent_context_required");
     }
@@ -669,7 +676,9 @@ fn new_job(context: Value, mut provider: Provider, mut model: String) -> Result<
         .chars()
         .take(120)
         .collect::<String>();
-    let kind = if context["draft"].is_object() {
+    let kind = if context.get("mailbox").is_some() {
+        "mailbox"
+    } else if context["draft"].is_object() {
         "draft"
     } else if super::events::is_look(&context) {
         "events"
@@ -828,7 +837,9 @@ pub async fn call(method: &str, params: &Value) -> Result<Value> {
     tokio::task::spawn_blocking(move || {
         let store = Store::open()?;
         if method == "agent.jobsList" {
-            let jobs = list(&store)?;
+            // One-shot mailbox suggestions are polled by id, never chat history.
+            let mut jobs = list(&store)?;
+            jobs.retain(|job| job["kind"] != "mailbox");
             let offset = params
                 .get("offset")
                 .map(|value| value.as_u64().ok_or("invalid_params"))
@@ -870,6 +881,21 @@ pub async fn call(method: &str, params: &Value) -> Result<Value> {
         check_id(id)?;
         let mut job = refresh(&store, id)?;
         match method.as_str() {
+            "agent.jobShow" if job["kind"] == "mailbox" => {
+                let mut answer = json!({"job":job});
+                if job["resultReady"] == true {
+                    let context = store
+                        .read_json(id, "context.json", INPUT_LIMIT)?
+                        .ok_or("agent_context_missing")?;
+                    if context["accountId"] != job["accountId"] {
+                        return Err("agent_context_owner_mismatch");
+                    }
+                    let display = saved_display(&store, id)?;
+                    answer["plan"] = super::mailbox::plan(text(&display["output"])?, &context)
+                        .unwrap_or(Value::Null);
+                }
+                Ok(answer)
+            }
             "agent.jobShow" => super::history::page(
                 &store,
                 &job,

@@ -7,6 +7,7 @@ import {
   PendingQueue, canUseDraftChat, chatEntries, conversationWithProposals, draftAnswer, isActive, pluralizeMessages,
   type AgentJob, type ChatRow, type DraftFields, type Proposal,
 } from "../../mail/agent";
+import { mailbox } from "./mailbox";
 import { host } from "./host";
 import { app } from "../../app/store";
 import { agentAvailable, answerAgent, askAgent, askAgentDraft, askAgentMany, cancelContext, contextBusy, contextError, diagnose, runner } from "./service";
@@ -118,7 +119,7 @@ const working = computed(() => {
 
 function watchJob() {
   const current = job();
-  if (!openSignal() || !current) return;
+  if (!openSignal() || mailbox.session() || !current) return;
   const s = submitted();
   if (s.prompt !== "" && s.scope === scope() && String(current.id) !== s.jobId) {
     if (input() === s.prompt) input.set("");
@@ -171,8 +172,16 @@ export const assistant = {
   }),
   draftFields,
 
+  openMailbox(fromChat = true) {
+    const target = fromChat ? targetSignal() : null;
+    const source = target?.kind === "mail" && (app.unified() || app.accountId() === target.accountId) ? target : null;
+    mailbox.open(source?.accountId || app.accountId(), source?.ids);
+    historyMode.set(false);
+    assistant.show();
+  },
   /** Opens the dock about one message. `id` may be a unified id. */
   openFor(id: string, subject: string, accountId: string, restore?: () => void) {
+    mailbox.close();
     const owned = ownedIds([String(id || "")], accountId);
     if (!owned) return;
     const target: DockTarget = { kind: "mail", accountId: owned.accountId, ids: owned.ids, subject: String(subject || "") };
@@ -190,6 +199,7 @@ export const assistant = {
   /** Opens the dock about several messages from one mailbox. Ids may be
    * unified ids; a selection spanning mailboxes is refused. */
   openForSelection(ids: string[], accountId: string, restore?: () => void) {
+    mailbox.close();
     const owned = ownedIds(ids, accountId);
     if (!owned) {
       toast({ title: "Select messages from one mailbox at a time", kind: "error" });
@@ -205,6 +215,7 @@ export const assistant = {
   },
   /** Opens the dock about the draft open in the editor. */
   openForDraft(restore?: () => void) {
+    mailbox.close();
     const fields = host().composer.fields();
     if (!fields || !fields.draftKey) return;
     const before = targetSignal();
@@ -228,6 +239,7 @@ export const assistant = {
   },
   /** Closes the dock and gives the focus back to where it came from. */
   close() {
+    mailbox.close();
     if (!openSignal()) return;
     openSignal.set(false);
     cancelContext();

@@ -40,6 +40,8 @@ export interface MailClient {
   read(ids: string[]): Promise<ReadResult>;
   /** Sends one action for these ids: a label change, or trash / untrash. */
   act(action: string, ids: string[], sourceLabelId?: string): Promise<ChangeResult>;
+  /** Add or undo one Gmail user label without moving a message. */
+  changeLabel?(ids: string[], labelId: string, remove: boolean): Promise<void>;
   /** Abandons work in flight (a new listing replaces the last). */
   cancel(): void;
 }

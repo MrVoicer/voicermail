@@ -21,6 +21,7 @@ import * as listCache from "../../mail/listCache";
 import { cachedFields, droppedFields, onBindDecision } from "../../mail/listCachePaint";
 import { restoreChecks, unifiedBatchOutcome, type GroupResult } from "../../mail/batch";
 import { accountOf, allLoaded, anyHasMore, firstError, groupByAccount, mergeMessages, notifiedId, sourceIdOf, unifiedId } from "../../mail/unified";
+import { labelArrivals } from "../assistant/mailbox";
 import { mailboxStore } from "../mailbox/store";
 import { openMovePicker } from "../mailbox/MessagePicker";
 import { toast } from "../../ui";
@@ -989,7 +990,10 @@ async function onSnapshot(snapshot: any) {
   } else {
     const arrivals = M.newArrivals(summaries, entry.seen, true, entry.floor);
     for (const s of summaries) entry.seen[s.id] = true;
-    if (arrivals.length > 0) void notify(accountId, arrivals);
+    if (arrivals.length > 0) {
+      void notify(accountId, arrivals);
+      if (account?.provider === "gmail") void labelArrivals(accountId, arrivals);
+    }
   }
   // A mailbox in view that changed is read again, quietly.
   if (untracked(() => viewAccounts()).some((a) => a.id === accountId)) {

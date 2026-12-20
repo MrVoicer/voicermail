@@ -59,6 +59,14 @@ For upstream Omamail, see [its installation guide](https://github.com/huacnlee/o
 
 <img width="265" alt="Omamail calendar" src="docs/images/full-calendar.webp" /> <img width="265" alt="Writing a message" src="docs/images/full-compose.webp" /> <img width="265" alt="Compact message list" src="docs/images/mini-list.webp" />
 
+## Search and label mail with AI
+
+Press **Alt+G** with no message open or choose **Mailbox…** in a message chat. In the unified inbox, choose one account. Try “Find invoices from last month.” Voicermail runs the suggested query through the mail provider and shows up to 20 matches at a time. The AI receives your request, the date, provider type and selection count. To ask about email content, check the messages you want, choose **Ask about selected…** and send a question.
+
+For Gmail, try “Create a Receipts label” or “Label invoices from last month Receipts.” Review the label and checked messages before applying. Each page needs its own approval. **Undo** removes the assignments Voicermail added and keeps the label, existing assignments and Inbox placement.
+
+You can also ask “Automatically label new mail with invoice in the subject Receipts.” After approval, Voicermail checks newly detected unread Gmail Inbox messages for a case-insensitive substring in the sender address or subject. This runs locally until you choose **Stop rule** or quit. No further AI requests are needed.
+
 ## Add your mailbox
 
 Choose a provider in Settings. Released builds of Gmail sign in with an included Google OAuth client, and you can use your own instead; Outlook and Microsoft 365 need a Microsoft app registration. HEY uses the official [HEY CLI](https://github.com/basecamp/hey-cli). JMAP and IMAP usually use an app password or API token.

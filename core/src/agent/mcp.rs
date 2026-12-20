@@ -28,7 +28,7 @@ pub fn run(id: &str) -> Result<(), &'static str> {
             let store = Store::open()?;
             let job = jobs::refresh(&store, id)?;
             if job["state"] != "running"
-                || job["kind"] == "events"
+                || matches!(job["kind"].as_str(), Some("events" | "mailbox"))
                 || store.read_json(id, "cancel.json", 64)?.is_some()
             {
                 return Err("agent_proposal_inactive");

@@ -34,6 +34,7 @@ export interface AssistantComposer {
 }
 
 export interface AssistantHost {
+  labelsChanged?(accountId: string): void;
   /** The account is still set up. */
   hasAccount(accountId: string): boolean;
   /** The owner's address in that account (the draft's default sender). */

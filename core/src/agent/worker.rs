@@ -53,7 +53,12 @@ pub async fn run(id: &str) -> Result<(), &'static str> {
         let mut checked = context.clone();
         checked.as_object_mut().ok_or(INVALID)?.remove("parent");
         super::jobs::validate_payload(&checked)?;
-        let prompt = if super::events::is_look(&context) {
+        let prompt = if job["kind"] == "mailbox" {
+            if !super::mailbox::validate(&context) || job["accountId"] != context["accountId"] {
+                return Err("agent_invalid_context");
+            }
+            super::mailbox::prompt(&context)
+        } else if super::events::is_look(&context) {
             super::events::prompt(&context)
         } else {
             let resumed = !job["resume"].as_str().unwrap_or("").is_empty();
@@ -96,7 +101,7 @@ pub async fn run(id: &str) -> Result<(), &'static str> {
         (job, parser, prompt, store.path().to_owned())
     };
     let provider = Provider::of_job(&job)?;
-    let proposals = job["kind"] != "events";
+    let proposals = matches!(job["kind"].as_str(), Some("message" | "draft"));
     let resume_id = job["resume"].as_str().unwrap_or("").to_owned();
     let resume = resume_id.as_str();
     let model = job["model"].as_str().unwrap_or("");
