@@ -254,3 +254,19 @@ test("file names are cut in the middle, keeping their type", () => {
   expect(m.middleEllipsis("engine-tables-volume-two.xlsx", 18)).toBe("engine-table….xlsx");
   expect(m.middleEllipsis("a-very-long-name-without-extension", 10)).toBe("a-very-lo…");
 });
+
+test("undo only restores the flags that changed in a conversation", () => {
+  const mixed = m.hydrateSummary({ id: "b", starred: true, unread: true, thread: {
+    id: "t", memberIds: ["a", "b"], flagged: true, unread: true,
+    members: [{ id: "a", starred: true }, { id: "b", unread: true }],
+  } }, new Date());
+  expect(m.undoTargets(mixed, "markRead", ["a", "b"])).toEqual(["b"]);
+  expect(m.undoTargets(mixed, "markUnread", ["a", "b"])).toEqual(["a"]);
+  expect(m.undoTargets(mixed, "star", ["b"])).toEqual(["b"]);
+  const both = m.rowAfterAction(mixed, "star");
+  expect(m.undoTargets(both, "unstar", ["a", "b"])).toEqual(["a", "b"]);
+  const one = m.rowAfterAction(both, "unstar", "", ["a"]);
+  expect(one.starred).toBe(true);
+  expect(one.thread?.members?.map((m) => m.starred)).toEqual([false, true]);
+  expect(m.undoTargets(mixed, "unstar", ["a", "b"])).toEqual(["a"]);
+});

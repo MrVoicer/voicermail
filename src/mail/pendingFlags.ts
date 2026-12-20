@@ -22,6 +22,8 @@ interface Pending {
   at: number;
   /** The conversation's message count when it changed, if it is one. */
   count?: number;
+  /** Provider IDs, even when the visible row is in a unified mailbox. */
+  targets?: string[];
 }
 
 function countOf(row: Summary): number | undefined {
@@ -34,7 +36,7 @@ export function isFlagAction(action: string): boolean {
 }
 
 /** Whether `row` already shows what `action` set. */
-export function shows(row: Summary, action: string): boolean {
+export function shows(row: Pick<Summary, "unread" | "starred">, action: string): boolean {
   if (action === "markRead") return row.unread !== true;
   if (action === "markUnread") return row.unread === true;
   if (action === "star") return row.starred === true;
@@ -48,15 +50,27 @@ export class PendingFlags {
 
   /** `ids` (the provider's) were just changed by `action`; a later change of the same flag replaces it.
    * `rows`, when given, are the rows as they were, in the same order: a conversation's count is kept. */
-  add(accountId: string, ids: readonly string[], action: string, now = Date.now(), rows: readonly Summary[] = []) {
+  add(accountId: string, ids: readonly string[], action: string, now = Date.now(), rows: readonly Summary[] = [],
+    targets?: readonly (readonly string[])[]) {
     if (!isFlagAction(action)) return;
     this.prune(now);
     const byRow = this.byAccount.get(accountId) ?? new Map<string, Pending[]>();
     const opposite = action === "markRead" ? "markUnread" : action === "markUnread" ? "markRead" : action === "star" ? "unstar" : "star";
     ids.forEach((id, i) => {
-      const kept = (byRow.get(id) ?? []).filter((p) => p.action !== action && p.action !== opposite);
+      const ids = targets?.[i];
+      if (ids?.length === 0) return;
       const count = rows[i] ? countOf(rows[i]) : undefined;
-      kept.push(count === undefined ? { action, at: now } : { action, at: now, count });
+      const members = count && rows[i].thread?.members?.length === count && ids ? new Set(ids) : undefined;
+      const kept: Pending[] = [];
+      for (const p of byRow.get(id) ?? []) {
+        if (p.action !== action && p.action !== opposite) kept.push(p);
+        else if (members && p.targets) {
+          // A star on another member is independent of this change.
+          const rest = p.targets.filter((id) => !members.has(id));
+          if (rest.length) kept.push({ ...p, targets: rest });
+        }
+      }
+      kept.push({ action, at: now, count, targets: members ? [...members] : undefined });
       byRow.set(id, kept);
     });
     this.byAccount.set(accountId, byRow);
@@ -100,12 +114,18 @@ export class PendingFlags {
       const kept: Pending[] = [];
       for (const p of list) {
         if (p.count !== undefined && countOf(row) !== p.count) continue;
-        if (shows(row, p.action)) {
+        let agreed = shows(row, p.action);
+        if (p.targets) {
+          const members = new Map(row.thread?.members?.map((m) => [m.id, m]));
+          if (!p.targets.every((id) => members.has(id))) continue;
+          agreed = p.targets.every((id) => shows(members.get(id)!, p.action));
+        }
+        if (agreed) {
           if (!retire) kept.push(p);
           continue;
         }
         kept.push(p);
-        next = rowAfterAction(next, p.action, sourceLabelId);
+        next = rowAfterAction(next, p.action, sourceLabelId, p.targets);
       }
       if (kept.length > 0) pending.set(String(row.id), kept);
       else pending.delete(String(row.id));

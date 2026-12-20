@@ -23,7 +23,7 @@ const DRAFT = {
   bodyText: "Saved body",
 };
 
-type Options = { failModify?: boolean; unread?: number[]; provider?: "imap" | "outlook"; gmail?: "only" | "mixed" };
+type Options = { grouped?: boolean; failModify?: boolean; unread?: number[]; provider?: "imap" | "outlook"; gmail?: "only" | "mixed" };
 
 function backend(options: Options = {}) {
   const calls: { method: string; params: any }[] = [];
@@ -38,10 +38,26 @@ function backend(options: Options = {}) {
         switch (method) {
           case "accounts.read":
             return { result: { revision: "r1", registry: { version: 1, accounts, activeId: "" } } };
+          case "reader.open":
+            if (!options.grouped) return { result: null };
+            return { result: { nativeSummary: { id: params.id, subject: "Reading " + params.id }, nativeContent: { body: { text: "Test" }, attachments: [] }, hasHtml: false } };
+          case "gmail.threads":
+            return { result: { threads: [{ ...gmailRow, starred: true, labelIds: ["SENT"], isSent: true, inInbox: false, thread: {
+              id: "thread", memberIds: ["original", gmailRow.id], flagged: true,
+              members: [{ id: "original", starred: true, labelIds: ["INBOX", "STARRED"] }, { id: gmailRow.id, starred: false, labelIds: ["SENT"] }],
+            } }] } };
           case "gmail.list":
+            if (params.query === "in:drafts") return { result: { ids: ["draft1", "draft2"], estimate: 2 } };
             return { result: { ids: [gmailRow.id], nextPageToken: "", estimate: 1 } };
           case "gmail.read":
+            if (params.id.startsWith("draft")) return { result: {
+              ...DRAFT, id: params.id, subject: params.id, threadId: "thread",
+              thread: { id: "thread", memberIds: [], count: 0 },
+            } };
             return { result: gmailRow };
+          case "gmail.trash":
+          case "gmail.untrash":
+          case "gmail.batchModify":
           case "gmail.modify":
             return { result: {} };
           case "imap.list": {
@@ -65,8 +81,7 @@ function backend(options: Options = {}) {
       "Backend.nextEvent": () => null,
       "Backend.shutdown": () => undefined,
       "Backend.os": () => "linux",
-      // Message by message: these are about Gmail's message listing.
-      "Backend.readConfig": (name: string) => name === "analytics.json" ? "false" : name === "window.json" ? JSON.stringify({ groupConversations: false }) : null,
+      "Backend.readConfig": (name: string) => name === "analytics.json" ? "false" : name === "window.json" ? JSON.stringify({ groupConversations: options.grouped === true }) : null,
       "Backend.writeConfig": () => undefined,
     },
   };
@@ -277,4 +292,76 @@ test("Continue editing opens a saved draft with what was written in it", async (
   expect(fields.cc).toBe("bob@example.net");
   expect(fields.subject).toBe("Saved subject");
   expect(fields.draftId).toBe("7:Drafts");
+});
+
+test("Undo Archive leaves a sent reply out of the Inbox", async () => {
+  const { app, calls } = await start({ gmail: "only", grouped: true });
+  await app.keyboard.press("ctrl+a");
+  await app.keyboard.press("e");
+  await app.waitFor("label:Undo");
+  await app.press("label:Undo");
+  const mutations = () => calls.filter((c) => c.method === "gmail.modify" || c.method === "gmail.batchModify");
+  await app.waitUntil(() => mutations().length === 2);
+  expect(mutations()[0].params.ids).toEqual(["original", "gmail1"]);
+  expect(mutations()[1].params.id).toBe("original");
+  expect(mutations()[1].params.addLabelIds).toEqual(["INBOX"]);
+  expect(mutations()[1].params.removeLabelIds).toEqual([]);
+});
+
+test("a stale Gmail refresh keeps the reader's new star even when a sibling was already starred", async () => {
+  const { app, calls } = await start({ gmail: "only", grouped: true });
+  await app.press("text:Recent Gmail message");
+  await app.waitFor("text:Reading gmail1");
+  const changes = () => calls.filter((c) => c.method === "gmail.modify");
+  await app.keyboard.press("s");
+  await app.waitUntil(() => changes().length === 1);
+  expect(changes()[0].params.addLabelIds).toEqual(["STARRED"]);
+  const loads = () => calls.filter((c) => c.method === "gmail.threads").length;
+  const before = loads();
+  await app.keyboard.press("f5");
+  await app.waitUntil(() => loads() > before);
+  await app.keyboard.press("s");
+  await app.waitUntil(() => changes().length === 2);
+  expect(changes()[1].params.id).toBe("gmail1");
+  expect(changes()[1].params.removeLabelIds).toEqual(["STARRED"]);
+});
+
+test("Undo restores the original star in a mixed conversation", async () => {
+  const { app, calls } = await start({ gmail: "only", grouped: true });
+  await app.keyboard.press("ctrl+a");
+  await app.keyboard.press("s");
+  await app.waitFor("label:Undo");
+  await app.press("label:Undo");
+  const mutations = () => calls.filter((c) => c.method === "gmail.modify" || c.method === "gmail.batchModify");
+  await app.waitUntil(() => mutations().length === 2);
+  expect(mutations()[0].params.ids).toEqual(["original", "gmail1"]);
+  expect(mutations()[1].params.id).toBe("original");
+  expect(mutations()[1].params.addLabelIds).toEqual(["STARRED"]);
+});
+
+test("Gmail Drafts offers Continue editing and trashes only the chosen reply draft", async () => {
+  const { app, calls } = await start({ gmail: "only", grouped: true });
+  await app.press("id:mailbox-drafts");
+  await app.waitFor("text:draft2");
+  await app.rightClick("id:message-row-1");
+  await app.waitFor("text:Continue editing");
+  await app.press("text:Move to trash");
+  await app.waitFor("label:Undo");
+  expect(calls.filter((c) => c.method === "gmail.trash").map((c) => c.params.id)).toEqual(["draft2"]);
+  expect(app.shows("text:draft1")).toBe(true);
+});
+
+test("reader Trash and Undo cover the selected conversation while viewing an older card", async () => {
+  const { app, calls } = await start({ gmail: "only", grouped: true });
+  await app.press("text:Recent Gmail message");
+  await app.waitFor("id:conversation-card-original");
+  await app.press("id:conversation-card-original");
+  await app.waitFor("text:Reading original");
+  expect(app.accessibility("id:reader-trash")?.name).toBe("Move conversation to trash");
+  await app.press("id:reader-trash");
+  await app.waitFor("label:Undo");
+  expect(calls.filter((c) => c.method === "gmail.trash").map((c) => c.params.id)).toEqual(["original", "gmail1"]);
+  await app.press("label:Undo");
+  await app.waitUntil(() => calls.some((c) => c.method === "gmail.untrash"));
+  expect(calls.filter((c) => c.method === "gmail.untrash").map((c) => c.params.id)).toEqual(["original", "gmail1"]);
 });

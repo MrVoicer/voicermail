@@ -60,3 +60,17 @@ test("changes older than MAX_AGE are let go even when their row never comes back
   expect((p as any).byAccount.has("a")).toBe(false);
   expect((p as any).byAccount.has("b")).toBe(true);
 });
+
+test("a stale refresh after Undo only restores the previously unread member", () => {
+  const p = new PendingFlags();
+  const pair = (a: boolean, b: boolean) => row("b", {
+    unread: a || b, thread: { id: "t", count: 2, unread: a || b, flagged: false, memberIds: ["a", "b"],
+      members: [{ id: "a", unread: a }, { id: "b", unread: b }] as any },
+  });
+  p.add("a", ["b"], "markUnread", 0, [pair(false, false)], [["a"]]);
+  const stale = p.apply("a", [pair(false, false)], "", 10)[0];
+  expect(stale.thread?.members?.map((m) => m.unread)).toEqual([true, false]);
+  expect(stale.unread).toBe(true);
+  p.apply("a", [pair(true, false)], "", 20);
+  expect(p.apply("a", [pair(false, false)], "", 30)[0].unread).toBe(false);
+});

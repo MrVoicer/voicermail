@@ -155,3 +155,28 @@ test("web views match core's provider table: web for Gmail and HEY, webBox for G
   // The web inbox URL core builds for a query stays on Gmail's host.
   expect(webMessageUrlAllowed("gmail", "https://mail.google.com/mail/u/0/#search/in%3Ainbox")).toBe(true);
 });
+
+test("Gmail Drafts keeps each draft addressable even with grouping enabled", async () => {
+  const { rpc, calls } = fakeRpc({
+    "gmail.threads": () => ({ threads: [{ id: "sent" }] }),
+    "gmail.list": () => ({ ids: ["d1", "d2"], threadIds: ["thread", "thread"] }),
+    "gmail.trash": () => ({}),
+  });
+  const client = clientFor(rpc, "acct", "gmail");
+  const drafts = await client.list("in:drafts", 25, "", true);
+  expect(drafts.ids).toEqual(["d1", "d2"]);
+  await client.act("trash", [drafts.ids[1]]);
+  expect(calls.slice(1)).toEqual([{ method: "gmail.trash", params: { accountId: "acct", id: "d2" } }]);
+});
+
+test("a grouped Gmail reload reaches the prior depth across overlapping pages", async () => {
+  const { rpc, calls } = fakeRpc({
+    "gmail.threads": ({ pageToken }) => pageToken === ""
+      ? { threads: [{ id: "a" }, { id: "b" }], nextPageToken: "second" }
+      : { threads: [{ id: "b" }, { id: "c" }], nextPageToken: "third" },
+  });
+  const page = await clientFor(rpc, "acct", "gmail").list("in:inbox", 50, "", true, 3);
+  expect(calls.map((c) => c.params.pageToken)).toEqual(["", "second"]);
+  expect(page.ids).toEqual(["a", "b", "c"]);
+  expect(page.nextPageToken).toBe("third");
+});

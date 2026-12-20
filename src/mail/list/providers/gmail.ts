@@ -3,7 +3,8 @@
 // settle by `gmail.settled`, or fail as lost after 180 s.
 import { labelChangesFor, pageOf, pageSize, sentenceFor, type MailClient, type Rpc } from "./shared";
 
-/** Conversations per page: 25 is 1,010 of Gmail's 6,000 quota units a minute. */
+/** One cold page costs up to 1,365 units including attachment names.
+ * Bound a multi-page refresh to four pages (5,460 units before retries). */
 const THREAD_PAGE = 25;
 
 /** Gmail mutations answer `{queued, ticket}` and settle by `gmail.settled`. */
@@ -32,20 +33,29 @@ export function gmailClient(rpc: Rpc, accountId: string): MailClient {
   }
   return {
     provider: "gmail",
-    async list(query, limit, pageToken, grouped = false) {
-      if (grouped) {
-        // Each conversation costs Gmail 40 quota units to read: pages stay small.
-        const answer: any = await rpc.call("gmail.threads", {
-          query: String(query ?? ""), pageToken: String(pageToken ?? ""), pageSize: Math.min(pageSize(limit), THREAD_PAGE), accountId,
-        });
-        const rows: Record<string, unknown>[] = (Array.isArray(answer?.threads) ? answer.threads : []).filter((t: any) => t && typeof t === "object" && String(t.id ?? "") !== "");
-        return {
-          ids: rows.map((r) => String(r.id)),
-          nextPageToken: String(answer?.nextPageToken ?? ""),
-          estimate: Math.max(0, Math.floor(Number(answer?.resultSizeEstimate)) || 0),
-          warning: "",
-          rows,
-        };
+    async list(query, limit, pageToken, grouped = false, reloadDepth = 0) {
+      // A thread's representative excludes drafts when there is a sent or
+      // received message. Drafts must always use individual message IDs.
+      if (grouped && !/^(?:in|label):drafts?(?:\s|$)/i.test(query.trim())) {
+        const size = Math.min(pageSize(limit), THREAD_PAGE);
+        const rows = new Map<string, Record<string, unknown>>();
+        let token = String(pageToken ?? "");
+        let estimate = 0;
+        const seen = new Set<string>();
+        do {
+          seen.add(token);
+          const answer: any = await rpc.call("gmail.threads", {
+            query: String(query ?? ""), pageToken: token, pageSize: size, accountId,
+          });
+          for (const row of Array.isArray(answer?.threads) ? answer.threads : []) {
+            const id = String(row?.id ?? "");
+            if (id && !rows.has(id)) rows.set(id, row);
+          }
+          if (seen.size === 1) estimate = Math.max(0, Math.floor(Number(answer?.resultSizeEstimate)) || 0);
+          token = String(answer?.nextPageToken ?? "");
+          if (seen.has(token)) token = "";
+        } while (!pageToken && token && rows.size < reloadDepth && seen.size < 4);
+        return { ids: [...rows.keys()], nextPageToken: token, estimate, warning: "", rows: [...rows.values()] };
       }
       return pageOf(await rpc.call("gmail.list", { query: String(query ?? ""), pageToken: String(pageToken ?? ""), pageSize: pageSize(limit), accountId }));
     },

@@ -248,6 +248,8 @@ async function loadSource(account: AccountRef, append: boolean, options: { skipC
     const query = append ? before.query : await resolveQuery(account);
     if (stale()) return;
     const pageSize = settingsSignal().pageSize;
+    const gmailDrafts = account.provider === "gmail" && query === mailboxQuery("gmail", "drafts");
+    const grouped = !gmailDrafts && untracked(() => prefs.groupConversations());
     // Cache first (Qt paintFromCache): what the last visit to this query left,
     // and for a typed search every cached row that matches, painted while the
     // live load runs. The live answer replaces it, so a stale preview never
@@ -262,6 +264,8 @@ async function loadSource(account: AccountRef, append: boolean, options: { skipC
         void listCache.preview(account.id, query, pageSize, search).then((cached) => {
           painting = false;
           if (!cached || stale() || live) return;
+          // Older caches could contain sent mail as the representative in Drafts.
+          if (gmailDrafts && cached.summaries.some((r) => !r.isDraft || r.thread?.count)) return;
           const painted = { ...cached, summaries: pendingFlags.apply(account.id, cached.summaries, flagSource(account), Date.now(), false) };
           patchSource(account.id, (s) => cachedFields(s, painted, query, failed));
           afterReload();
@@ -287,14 +291,16 @@ async function loadSource(account: AccountRef, append: boolean, options: { skipC
       return;
     }
     const limit = append ? pageSize : M.reloadLimit(pageSize, before.query === query ? before.rows.length : 0);
-    const page = await client.list(query, limit, append ? before.nextPageToken : "", untracked(() => prefs.groupConversations()));
+    const depth = !append && before.query === query ? Math.min(before.rows.length, M.RELOAD_CEILING) : 0;
+    const page = await client.list(query, limit, append ? before.nextPageToken : "", grouped, depth);
     if (stale()) return;
     // A conversation listing arrives summarized; a message listing is read row by row.
     const read = page.rows || page.ids.length === 0 ? { messages: [], warning: "" } : await client.read(page.ids);
     if (stale()) return;
     const now = new Date();
     const summaries = page.rows ? page.rows.map((raw) => M.hydrateSummary(raw, now)) : await summarize(read.messages);
-    const rows = pendingFlags.apply(account.id, inPageOrder(page.ids, summaries), flagSource(account));
+    const eligible = gmailDrafts ? summaries.filter((r) => r.isDraft && !r.thread?.count) : summaries;
+    const rows = pendingFlags.apply(account.id, inPageOrder(page.ids, eligible), flagSource(account));
     if (stale()) return;
     live = true;
     waitingPaints.delete(account.id);
@@ -524,7 +530,17 @@ effect(() => {
 
 // ------------------------------------------------------------------ actions
 
+/** Provider IDs captured before any optimistic edits or account switches. */
+interface Mutation {
+  id: string;
+  targets: string[];
+  restore: string[] | null;
+}
+
 interface Pending {
+  changes: Mutation[];
+  member: string;
+  query: string;
   accountId: string;
   provider: string;
   /** The acted rows as they were, with the ids the merged list gives them. */
@@ -550,6 +566,8 @@ function defaultTargets(): string[] {
 }
 
 export interface ActOptions {
+  /** The reader's star belongs to one member, even on a collapsed row. */
+  starMember?: string;
   /** No note and no toast: a mark-read on opening, an undo's own change. */
   quiet?: boolean;
   /** The words for a move's destination ("Receipts"). */
@@ -584,20 +602,35 @@ export function act(action: string, ids?: readonly string[], options: ActOptions
   }
   const view = untracked(() => listView());
   const list = untracked(() => messagesSignal());
+  if (options.starMember && (
+    !["star", "unstar"].includes(action) || reached.length !== 1 ||
+    !list.find((r) => r.id === reached[0])?.thread?.memberIds.includes(options.starMember)
+  )) return false;
   const labelId = labelIdOfMailbox(untracked(() => app.mailbox()));
   const label = M.actionLabel(action, (target) => options.labelName || target);
   // The rows as they were, for undo and restore; the rows that will leave.
-  const before: Pending[] = groups.map((g) => ({
-    accountId: g.accountId, provider: accountById(g.accountId)!.provider,
-    rows: M.summariesById(list, g.ids), all: untracked(() => sourceOf(g.accountId)).rows.slice(),
-  }));
+  const before: Pending[] = groups.map((g) => {
+    const source = untracked(() => sourceOf(g.accountId));
+    const all = source.rows.slice();
+    const provider = accountById(g.accountId)!.provider;
+    const known = new Map(all.map((r) => [r.id, r]));
+    const member = options.starMember ? sourceRowId(g.accountId, options.starMember) : "";
+    const changes = g.ids.map((key) => {
+      const id = sourceRowId(g.accountId, key);
+      const row = known.get(id);
+      const targets = member ? [member] : row ? M.actionTargets(row, action) : [id];
+      return { id, targets, restore: row ? M.undoTargets(row, action, targets, provider, labelId) : targets };
+    });
+    return { accountId: g.accountId, provider,
+      rows: M.summariesById(list, g.ids), all, changes, member, query: source.query };
+  });
   const leaving: string[] = [];
   for (const group of before) {
     const account = accountById(group.accountId)!;
     const labels = capabilitiesOf(account.provider).labels;
     const source = labels ? labelId : "";
     for (const row of group.rows) {
-      const after = M.rowAfterAction(row, action, source);
+      const after = M.rowAfterAction(row, action, source, options.starMember ? [options.starMember] : undefined);
       if (!options.stay && !M.survivesAction(view.mailboxKey || "label", action, view.rawQuery, labels, source, after)) leaving.push(row.id);
     }
   }
@@ -615,12 +648,15 @@ export function act(action: string, ids?: readonly string[], options: ActOptions
     if (checked.some((id) => reached.includes(id))) app.setChecked(checked.filter((id) => !reached.includes(id)));
     for (const group of before) applyOptimistic(group, action, labelId, leaving);
   });
-  for (const group of before) pendingFlags.add(group.accountId, group.rows.map((r) => sourceRowId(group.accountId, r.id)), action, Date.now(), group.rows);
+  for (const group of before) {
+    pendingFlags.add(group.accountId, group.changes.map((c) => c.id), action, Date.now(),
+      group.rows, group.changes.map((c) => c.targets));
+  }
   // The cached copy follows the optimistic list at once (Qt `rememberList`),
   // so a cache-first paint before the reply cannot bring the old state back.
   for (const group of before) rememberSource(group.accountId);
   // One request per mailbox; the results come back together.
-  const results = groups.map((group, index) => dispatch(group.accountId, before[index].rows, group.ids, action, labelId));
+  const results = before.map((group) => dispatch(group, action, labelId));
   void Promise.all(results).then((outcomes) => settle(action, label, before, outcomes, options, labelId));
   return true;
 }
@@ -634,37 +670,29 @@ function applyOptimistic(group: Pending, action: string, labelId: string, leavin
   if (!account) return;
   const source = capabilitiesOf(account.provider).labels ? labelId : "";
   patchSource(group.accountId, (s) => {
-    const gone = leaving.map((id) => sourceRowId(group.accountId, id));
+    const gone = new Set(leaving.filter((id) => !app.unified() || accountOf(id) === group.accountId)
+      .map((id) => sourceRowId(group.accountId, id)));
     const touched = new Set(group.rows.map((r) => sourceRowId(group.accountId, r.id)));
-    return { rows: s.rows.filter((r) => !gone.includes(r.id)).map((r) => (touched.has(r.id) ? M.rowAfterAction(r, action, source) : r)) };
+    return { rows: s.rows.filter((r) => !gone.has(r.id)).map((r) => (touched.has(r.id) ? M.rowAfterAction(r, action, source, group.member ? [group.member] : undefined) : r)) };
   });
 }
 
-async function dispatch(accountId: string, rows: Summary[], ids: readonly string[], action: string, labelId: string): Promise<GroupResult> {
-  if (previewRows) return { accountId, ids: ids.map((id) => sourceRowId(accountId, id)), failedIds: [] };
+async function dispatch(group: Pending, action: string, labelId: string, undoing = false): Promise<GroupResult> {
+  const { accountId, changes } = group;
+  const ownIds = changes.map((c) => c.id);
+  const reach = (c: Mutation) => undoing ? c.restore ?? [] : c.targets;
+  const targets = [...new Set(changes.flatMap(reach))];
+  if (previewRows || targets.length === 0) return { accountId, ids: ownIds, failedIds: [], targets };
   const account = accountById(accountId);
-  const ownIds = ids.map((id) => sourceRowId(accountId, id));
   if (!account) return { accountId, ids: ownIds, failedIds: null };
-  const source = capabilitiesOf(account.provider).labels ? labelId : "";
-  // Expansion is the row's: a conversation verb reaches every counted member.
-  const targets: string[] = [];
-  const known = new Map(rows.map((r) => [sourceRowId(accountId, r.id), r]));
-  for (const id of ownIds) {
-    const row = known.get(id);
-    const own = row ? M.actionTargets({ ...row, id, thread: row.thread ? { ...row.thread, memberIds: row.thread.memberIds.map((m) => sourceRowId(accountId, m)) } : null }, action) : [id];
-    for (const t of own) if (!targets.includes(t)) targets.push(t);
-  }
+  // Undo Archive puts mail back in Inbox without removing the current label.
+  const source = !undoing && capabilitiesOf(account.provider).labels ? labelId : "";
   const client = clientOf(account);
   const result = await serialized(accountId, () => client.act(action, targets, source));
   // A failed member fails its row.
   lastErrors.set(accountId, result.error);
   if (result.error !== "" && result.failedIds.length === 0) return { accountId, ids: ownIds, failedIds: null, targets };
-  const failedRows = ownIds.filter((id) => {
-    const row = known.get(id);
-    const own = row ? { ...row, id, thread: row.thread ? { ...row.thread, memberIds: row.thread.memberIds.map((m) => sourceRowId(accountId, m)) } : null } : null;
-    const reach = own ? M.actionTargets(own, action) : [id];
-    return reach.some((t) => result.failedIds.includes(t));
-  });
+  const failedRows = changes.filter((c) => reach(c).some((id) => result.failedIds.includes(id))).map((c) => c.id);
   return { accountId, ids: ownIds, failedIds: failedRows, targets };
 }
 
@@ -684,7 +712,7 @@ function settle(action: string, label: string, before: Pending[], outcomes: Grou
       firstFailure ||= lastErrors.get(outcome.accountId) || "The change was not applied";
       // Put back exactly the rows whose request failed, where they were.
       pendingFlags.drop(outcome.accountId, failed, action);
-      patchSource(outcome.accountId, (s) => ({ rows: M.restoreRows(s.rows, before[i].all, failed) }));
+      patchSource(outcome.accountId, (s) => s.query === before[i].query ? { rows: M.restoreRows(s.rows, before[i].all, failed) } : {});
       if (unified) pendingChecks = pendingChecks.concat(failed.map((id) => unifiedId(outcome.accountId, id)));
       // What the server holds is no longer certain: read it again.
       const account = accountById(outcome.accountId);
@@ -720,7 +748,9 @@ function offerUndo(action: string, label: string, before: Pending[], count: numb
   const text = count > 1 ? M.batchNote(count, label) : label;
   app.setNotice(text);
   const inverse = M.inverseAction(action);
-  if (inverse === "" || !canUndoWithOriginalIds(action, before.map((group) => group.provider))) {
+  const reversible = before.every((g) => g.changes.every((c) => c.restore !== null))
+    && before.some((g) => g.changes.some((c) => c.restore?.length));
+  if (!reversible || inverse === "" || !canUndoWithOriginalIds(action, before.map((group) => group.provider))) {
     toast({ title: text, kind: "success" });
     return;
   }
@@ -734,12 +764,13 @@ function offerUndo(action: string, label: string, before: Pending[], count: numb
 function undo(inverse: string, before: Pending[], labelId: string) {
   batch(() => {
     for (const group of before) {
-      const ids = group.rows.map((r) => sourceRowId(group.accountId, r.id));
-      pendingFlags.add(group.accountId, ids, inverse, Date.now(), group.rows);
-      patchSource(group.accountId, (s) => ({ rows: M.restoreRows(s.rows, group.all, ids) }));
+      const ids = group.changes.map((c) => c.id);
+      pendingFlags.drop(group.accountId, ids, M.inverseAction(inverse));
+      pendingFlags.add(group.accountId, ids, inverse, Date.now(), group.rows, group.changes.map((c) => c.restore ?? []));
+      patchSource(group.accountId, (s) => s.query === group.query ? { rows: M.restoreRows(s.rows, group.all, ids) } : {});
     }
   });
-  void Promise.all(before.map((group) => dispatch(group.accountId, group.rows, group.rows.map((r) => r.id), inverse, labelId)))
+  void Promise.all(before.map((group) => dispatch(group, inverse, labelId, true)))
     .then((outcomes) => {
       for (const outcome of outcomes) refreshCache(outcome.accountId, outcome.targets ?? outcome.ids);
       const failed = outcomes.some((o) => o.failedIds === null || o.failedIds.length > 0);
@@ -963,7 +994,10 @@ async function onSnapshot(snapshot: any) {
   // A mailbox in view that changed is read again, quietly.
   if (untracked(() => viewAccounts()).some((a) => a.id === accountId)) {
     const s = untracked(() => sourceOf(accountId));
-    if (account && !s.loading) void loadSource(account, false);
+    const deepThreadList = account?.provider === "gmail" && untracked(() => prefs.groupConversations()) && s.rows.length > M.RELOAD_CEILING;
+    if (account && !s.loading && !s.loadingMore && !deepThreadList) {
+      void loadSource(account, false, { skipCache: true });
+    }
   }
 }
 
@@ -1110,6 +1144,7 @@ export const listStore = {
   loadingMore: () => loadingMoreSignal(),
   hasMore: () => hasMoreSignal(),
   error: () => errorSignal(),
+  warning: () => warningSignal(),
   estimate: () => estimateSignal(),
   view: listView,
   ownerOf,
@@ -1144,7 +1179,6 @@ export const listStore = {
   /** Fixture only: shows these rows per account and never asks the backend. */
   preview(rows: Record<string, Summary[]>) {
     previewRows = rows;
-  warning: () => warningSignal(),
     const next: Record<string, Source> = {};
     for (const [accountId, list] of Object.entries(rows)) {
       next[accountId] = { ...untracked(() => sourceOf(accountId)), rows: list, loading: false, loaded: true, error: "", nextPageToken: "" };

@@ -179,6 +179,8 @@ const summaryOf = computed<ReaderSummary | null>(() => {
     }
     merged.subject = String(read.subject || row?.subject || "");
   }
+  const member = listStore.rowFor(app.selectedId())?.thread?.members?.find((m) => m.id === id);
+  if (member) merged.starred = member.starred;
   merged.id = id;
   return merged as ReaderSummary;
 });

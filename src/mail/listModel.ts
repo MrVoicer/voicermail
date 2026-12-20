@@ -35,6 +35,7 @@ export interface ThreadMember {
   starred: boolean;
   isSent: boolean;
   isDraft: boolean;
+  inInbox?: boolean;
 }
 
 function memberOf(value: unknown): ThreadMember | null {
@@ -53,6 +54,7 @@ function memberOf(value: unknown): ThreadMember | null {
     starred: m.starred === true,
     isSent: m.isSent === true,
     isDraft: m.isDraft === true,
+    inInbox: Array.isArray(m.labelIds) ? m.labelIds.includes("INBOX") : m.inInbox,
   };
 }
 
@@ -147,6 +149,31 @@ export function actionTargets(row: Summary | null | undefined, action: string): 
   const block = blockOf(row?.thread);
   if (!block || block.count === 0) return own;
   return block.memberIds.slice();
+}
+
+/** Only undo changes we actually made. A conversation row's own flags
+ * aggregate its members, so they cannot tell us which member to restore. */
+export function undoTargets(row: Summary, action: string, targets: string[], provider = "", sourceLabelId = ""): string[] | null {
+  const inbox = provider === "gmail" && (action === "archive" || action === "unarchive");
+  // Moving from a custom label removes it too. Archive alone cannot undo that.
+  if (inbox && action === "unarchive" && labelChangesFor(action, sourceLabelId)?.remove.length) return null;
+  if (!inbox && !["star", "unstar", "markRead", "markUnread"].includes(action)) return targets;
+  const block = blockOf(row.thread);
+  const members = new Map(block?.members?.map((m) => [m.id, m]));
+  const changed: string[] = [];
+  for (const id of targets) {
+    const before = block && block.count > 1 ? members.get(id) : row;
+    if (!before) return null;
+    if (inbox) {
+      const wasInInbox = before === row ? row.inInbox ?? row.labelIds?.includes("INBOX") : before.inInbox;
+      if (typeof wasInInbox !== "boolean") return null;
+      if (wasInInbox !== (action === "unarchive")) changed.push(id);
+      continue;
+    }
+    const wasSet = action === "star" || action === "unstar" ? before.starred : before.unread;
+    if (wasSet !== (action === "star" || action === "markUnread")) changed.push(id);
+  }
+  return changed;
 }
 
 // ------------------------------------------------------------ lookups
@@ -362,7 +389,7 @@ export function survivesAction(mailboxKey: string, action: string, rawQuery: str
 }
 
 /** The row as the action leaves it, for the optimistic edit. */
-export function rowAfterAction(row: Summary, action: string, sourceLabelId = ""): Summary {
+export function rowAfterAction(row: Summary, action: string, sourceLabelId = "", targets?: readonly string[]): Summary {
   const change = labelChangesFor(action, sourceLabelId);
   const next: Summary = { ...row };
   let labels = Array.isArray(row.labelIds) ? row.labelIds.slice() : [];
@@ -381,10 +408,21 @@ export function rowAfterAction(row: Summary, action: string, sourceLabelId = "")
   if (action === "trash") next.inTrash = true;
   if (action === "untrash") next.inTrash = false;
   const block = blockOf(row.thread);
-  if (block && actionScope(action) === "conversation") {
-    if (action === "markRead") block.unread = false;
-    if (action === "markUnread") block.unread = true;
-    if (action === "unstar") block.flagged = false;
+  if (block && (actionScope(action) === "conversation" || action === "star")) {
+    if (block.members && (action === "archive" || action === "unarchive")) {
+      block.members = block.members.map((m) => ({ ...m, inInbox: action === "unarchive" }));
+    }
+    if (action === "markRead" || action === "markUnread" || action === "star" || action === "unstar") {
+      const field = action === "markRead" || action === "markUnread" ? "unread" : "starred";
+      const affected = targets ? new Set(targets) : action === "star" ? new Set([row.id]) : null;
+      const value = next[field];
+      if (block.members) {
+        block.members = block.members.map((m) => !affected || affected.has(m.id) ? { ...m, [field]: value } : m);
+        next[field] = value || block.members.some((m) => m[field]);
+      }
+      if (field === "unread") block.unread = next.unread;
+      else block.flagged = next.starred;
+    }
     next.thread = block;
   }
   return next;
@@ -423,6 +461,7 @@ export function inTrash(summary: Summary | null | undefined, view: ListView | nu
 export function isArchived(summary: Summary | null | undefined, view: ListView | null | undefined): boolean {
   if (!summary || summary.inInbox !== false || inTrash(summary, view)) return false;
   if (summary.isSent === true || summary.isDraft === true) return false;
+  if (summary.thread?.members?.some((m) => m.inInbox)) return false;
   if (summary.inSpam !== true) return true;
   const canSpam = view?.canReportSpamFor ? view.canReportSpamFor(summary.id) : view?.canReportSpam;
   return canSpam === false;

@@ -36,7 +36,7 @@ export interface ChangeResult {
 export interface MailClient {
   readonly provider: string;
   /** `grouped`: one row per conversation, where the provider lists them so. */
-  list(query: string, limit: number, pageToken: string, grouped?: boolean): Promise<ListPage>;
+  list(query: string, limit: number, pageToken: string, grouped?: boolean, reloadDepth?: number): Promise<ListPage>;
   read(ids: string[]): Promise<ReadResult>;
   /** Sends one action for these ids: a label change, or trash / untrash. */
   act(action: string, ids: string[], sourceLabelId?: string): Promise<ChangeResult>;

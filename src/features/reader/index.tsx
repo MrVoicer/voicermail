@@ -187,13 +187,25 @@ function BlankSlate() {
 function Footer(props: { compact: boolean; inset: number; width: number }) {
   const id = () => reader.id();
   const summary = () => reader.summary();
+  // Archive and Trash follow the selected conversation, like E and D.
+  const rowId = () => reader.memberPosition() ? app.selectedId() : id();
+  const filingLabel = (action: string) => {
+    if (!reader.memberPosition()) return actionName(action);
+    switch (action) {
+      case "archive": return "Archive conversation";
+      case "unarchive": return "Move conversation to Inbox";
+      case "trash": return "Move conversation to trash";
+      case "untrash": return "Restore conversation";
+      default: return actionName(action);
+    }
+  };
   const archiveAction = computed(() => {
     listStore.messages();
-    return listStore.keyAction("archive", [id()]) || "archive";
+    return listStore.keyAction("archive", [rowId()]) || "archive";
   });
   const trashAction = computed(() => {
     listStore.messages();
-    return listStore.keyAction("trash", [id()]) || "trash";
+    return listStore.keyAction("trash", [rowId()]) || "trash";
   });
   const caps = computed(() => listStore.capabilitiesFor(id()));
   const answering = () => summary()?.isDraft !== true;
@@ -214,11 +226,11 @@ function Footer(props: { compact: boolean; inset: number; width: number }) {
     <If when={caps().archive}>
       <ToolButton
         testID="reader-archive"
-        label={actionName(archiveAction())}
+        label={filingLabel(archiveAction())}
         icon={archiveAction() === "unarchive" ? "inbox" : "archive"}
         iconOnly
-        shortcut="e"
-        onPress={() => listStore.act(archiveAction(), [id()])}
+        shortcut={app.checked().length ? undefined : "e"}
+        onPress={() => listStore.act(archiveAction(), [rowId()])}
       />
     </If>
   );
@@ -238,11 +250,11 @@ function Footer(props: { compact: boolean; inset: number; width: number }) {
   const trash = () => (
     <ToolButton
       testID="reader-trash"
-      label={actionName(trashAction())}
+      label={filingLabel(trashAction())}
       icon={trashAction() === "untrash" ? "undo" : "trash"}
       iconOnly
-      shortcut="d"
-      onPress={() => listStore.act(trashAction(), [id()])}
+      shortcut={app.checked().length ? undefined : "d"}
+      onPress={() => listStore.act(trashAction(), [rowId()])}
     />
   );
   // A phone, or a pane too narrow for the whole bar: the answers and the
@@ -525,6 +537,9 @@ function starOpen(): boolean {
   const id = untracked(() => reader.id());
   if (!s || id === "") return false;
   const on = s.starred !== true;
+  const selected = untracked(() => app.selectedId());
+  const member = listStore.rowFor(selected)?.thread?.memberIds.includes(id);
+  if (member) return listStore.act(on ? "star" : "unstar", [selected], { starMember: id });
   const done = listStore.act(on ? "star" : "unstar", [id]);
   if (done && !listStore.rowFor(id)) reader.noteStarred(on);
   return done;
