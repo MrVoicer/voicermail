@@ -503,3 +503,17 @@ test("on Gmail a kept message shows at once and is then checked with the server,
   const again = log.slice(at).filter((r) => r.method === "reader.open" && r.params.id === "m1");
   expect(again.every((r) => r.params.cacheOnly === false)).toBe(true);
 });
+
+test("Download all reuses the numbered Windows folder and opens its native path", async () => {
+  const folder = "Planning (2)";
+  const root = "C:\\Users\\Jane\\Downloads\\" + folder;
+  const { app, log } = await openReader({}, previewResource(null), {
+    "attachment.store": (p) => ({ folder, path: root + "\\" + p.filename }),
+  });
+  await app.waitFor("id:attachments-save-all");
+  await app.press("id:attachments-save-all");
+  await app.waitFor("id:attachments-summary");
+  expect(log.filter((r) => r.method === "attachment.store")[1].params.folder).toBe(folder);
+  await app.press("id:attachments-open-folder");
+  expect(log.find((r) => r.method === "Backend.openDownloadFolder")?.params).toBe(root);
+});

@@ -256,6 +256,26 @@ fn windows_exclusive_sharing_lease_blocks_write_rename_delete_and_releases() {
     drop(lock_exclusive(&dir, "lease").unwrap());
 }
 #[test]
+fn windows_download_batches_reuse_only_their_own_folder() {
+    let temp = Temp::new();
+    let dir = temp.private();
+    let (first, name) = download_folder(&dir, "Planning", true).unwrap();
+    assert_eq!(name, "Planning");
+    let (next, name) = download_folder(&dir, "Planning", true).unwrap();
+    assert_eq!(name, "Planning (2)");
+    let (again, _) = download_folder(&dir, &name, false).unwrap();
+    assert_eq!(final_path(&next).unwrap(), final_path(&again).unwrap());
+    assert_ne!(final_path(&first).unwrap(), final_path(&again).unwrap());
+    let outside = temp.0.join("outside");
+    fs::create_dir(&outside).unwrap();
+    let link = temp.0.join("omamail/linked");
+    junction(&link, &outside);
+    assert!(download_folder(&dir, "linked", false).is_err());
+    assert!(fs::read_dir(&outside).unwrap().next().is_none());
+    fs::remove_dir(&link).unwrap();
+}
+
+#[test]
 fn windows_long_unicode_paths_and_unique_exports_preserve_existing_bytes() {
     let temp = Temp::new();
     let long = temp.0.join("資料".repeat(55)).join("長い名前".repeat(35));

@@ -269,9 +269,14 @@ fn folder_param(params: &Value) -> Result<Option<(String, bool)>, &'static str> 
 }
 /// `base/name`: a new one (`name (2)`, … when taken) or the one there, never
 /// through a link.
+#[cfg(unix)]
 fn subfolder(base: &Path, name: &str, fresh: bool) -> Result<(PathBuf, String), &'static str> {
     for n in 1..1000 {
-        let used = if n == 1 { name.to_owned() } else { format!("{name} ({n})") };
+        let used = if n == 1 {
+            name.to_owned()
+        } else {
+            format!("{name} ({n})")
+        };
         let path = base.join(&used);
         match fs::create_dir(&path) {
             Ok(()) => return Ok((path, used)),
@@ -342,8 +347,14 @@ mod tests {
         let (_, used) = subfolder(&root, "Planning", true).unwrap();
         assert_eq!(used, "Planning (2)");
         std::os::unix::fs::symlink("/tmp", root.join("Linked")).unwrap();
-        assert_eq!(subfolder(&root, "Linked", false), Err("attachment_write_failed"));
-        assert_eq!(folder_param(&json!({"folder":"a/../b"})), Ok(Some(("b".into(), false))));
+        assert_eq!(
+            subfolder(&root, "Linked", false),
+            Err("attachment_write_failed")
+        );
+        assert_eq!(
+            folder_param(&json!({"folder":"a/../b"})),
+            Ok(Some(("b".into(), false)))
+        );
         assert_eq!(folder_param(&json!({"folder":7})), Err("invalid_params"));
         assert_eq!(folder_param(&json!({})), Ok(None));
         fs::remove_dir_all(&root).unwrap();
@@ -519,7 +530,16 @@ pub fn store(params: &Value, bytes: &[u8]) -> Result<Value, &'static str> {
     }
     .map_err(|_| "attachment_write_failed")?
     .ok_or("attachment_write_failed")?;
+    let (directory, folder) = match folder_param(params)? {
+        Some((name, fresh)) if !opening => {
+            let (dir, used) =
+                crate::platform::private_fs::download_folder(&directory, &name, fresh)
+                    .map_err(|_| "attachment_write_failed")?;
+            (dir, Some(used))
+        }
+        _ => (directory, None),
+    };
     let path = crate::platform::private_fs::write_unique(&directory, &filename, bytes)
         .map_err(|_| "attachment_write_failed")?;
-    Ok(json!({"ok":true,"path":path,"open":opening}))
+    Ok(json!({"ok":true,"path":path,"open":opening,"folder":folder}))
 }

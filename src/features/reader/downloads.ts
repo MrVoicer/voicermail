@@ -79,7 +79,8 @@ function patchBatch(s: Source, patch: Partial<Batch>) {
 }
 
 function parent(path: string): string {
-  const at = path.lastIndexOf("/");
+  // A backslash can be a literal in a Unix path.
+  const at = path.startsWith("/") ? path.lastIndexOf("/") : Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return at > 0 ? path.substring(0, at) : "";
 }
 

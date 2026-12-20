@@ -587,6 +587,32 @@ pub(crate) fn same_file_version(before: &Metadata, after: &Metadata) -> bool {
     )
 }
 
+/// Open the batch folder relative to Downloads, rejecting junctions. A
+/// fresh batch reserves its name atomically, just like a unique file.
+pub(crate) fn download_folder(parent: &File, name: &str, fresh: bool) -> Result<(File, String)> {
+    for index in 1..1000 {
+        let used = if index == 1 {
+            name.to_owned()
+        } else {
+            format!("{name} ({index})")
+        };
+        let disposition = if fresh {
+            nt::FILE_CREATE
+        } else {
+            nt::FILE_OPEN_IF
+        };
+        match open_at(parent, used.as_ref(), true, disposition, READ, SHARE) {
+            Ok(Some(dir)) => {
+                security::validate(dir.as_raw_handle(), true)?;
+                return Ok((dir, used));
+            }
+            Err("private_fs_exists") if fresh => continue,
+            _ => return Err("cache_unavailable"),
+        }
+    }
+    Err("cache_unavailable")
+}
+
 pub(crate) fn write_unique(dir: &File, filename: &str, bytes: &[u8]) -> Result<PathBuf> {
     check_kind(dir, true)?;
     security::validate(dir.as_raw_handle(), false)?;
